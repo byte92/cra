@@ -6,10 +6,10 @@ import Observation
 import FoundationModels
 #endif
 
-/// Arc Max's Instant Links (#407) on the Mac's own Apple Intelligence model: Shift-Return on a
+/// Arc Max's Instant Links (#407): Shift-Return on a
 /// search in ⌘T turns the typed phrase into a plan (CraCore InstantLinks), searches Google in a
 /// page nobody sees and opens the top results as tabs, a split or a folder. The sidebar shows a row
-/// at the top of Today meanwhile. Only the queries leave the Mac, to the search engine.
+/// at the top of Today meanwhile. A remote planner receives only the submitted phrase.
 @MainActor @Observable
 final class InstantLinksService {
     private init() {}
@@ -71,15 +71,19 @@ extension InstantLinksService {
     /// its error. Changed by the same `cra://debug` key.
     static var failsOnPurpose = ProcessInfo.processInfo.environment["CRA_INSTANT_LINKS_FAIL"] == "1"
 
-    /// Settings ▸ Max ▸ Instant Links is on, and Apple Intelligence can answer.
-    func isAvailable(_ store: SidebarStore) -> Bool {
-        store.settings.instantLinks && (TidyTabsService.fakeModel || TidyTabsService.shared.modelAvailable)
+    func isAvailable(_ store: SidebarStore, space: UUID? = nil) -> Bool {
+        guard store.settings.instantLinks else { return false }
+        if MaxRemote.shared.isRemote {
+            let incognito = space.map { store.isIncognito(space: $0) } ?? store.window().isIncognito
+            return MaxRemote.shared.allows(.instantLinks) && !incognito
+        }
+        return TidyTabsService.fakeModel || TidyTabsService.shared.modelAvailable
     }
 
     /// The model's first answer after launch took 7.7 s, a warm one 2.1: the bar opening loads it. The
     /// session is kept until the next run uses it.
     func prewarm(_ store: SidebarStore) {
-        guard isAvailable(store), !TidyTabsService.fakeModel else { return }
+        guard !MaxRemote.shared.isRemote, isAvailable(store), !TidyTabsService.fakeModel else { return }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *), warmSession == nil {
             let session = LanguageModelSession(instructions: InstantLinks.instructions())
@@ -92,6 +96,9 @@ extension InstantLinksService {
     /// Shift-Return on `phrase`: the row appears, the plan is made, the searches run, the results open
     /// in `space` and the row goes. `engine` is the one the bar searched with.
     func run(phrase: String, space: UUID, engine: ChromiumSearchEngine, store: SidebarStore, host: Host, asNewTab: Bool = false) {
+        guard isAvailable(store, space: space), store.space(space) != nil,
+              !phrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let revision = MaxRemote.shared.revision
         // Only the newest row is drawn as the open one.
         for i in pending.indices { pending[i].current = false }
         let row = Pending(id: UUID(), space: space, current: asNewTab)
@@ -104,7 +111,8 @@ extension InstantLinksService {
         lastFellBack = false
         let started = Date()
         tasks[row.id] = Task { [weak self] in
-            await self?.perform(row.id, phrase: phrase, space: space, engine: engine, store: store, host: host, selectedAtStart: selectedAtStart, started: started)
+            await self?.perform(row.id, phrase: phrase, space: space, engine: engine, store: store, host: host,
+                                selectedAtStart: selectedAtStart, started: started, revision: revision)
         }
         // A model or a page that never answers must not leave the row spinning for good.
         watchdogs[row.id] = Task { [weak self] in
@@ -123,6 +131,16 @@ extension InstantLinksService {
         pending.removeAll { $0.id == id }
     }
 
+    /// Credentials or permissions changed. A cancelled plan must never trigger the fallback search.
+    func cancelAll() {
+        for row in pending { dismiss(row.id) }
+        warmSession = nil
+        lastPlan = nil
+        lastOpenings = []
+        lastOpened = nil
+        lastFellBack = false
+    }
+
     /// The run is over, however it ended: its watchdog has nothing left to watch.
     private func endRun(_ id: UUID) {
         tasks[id] = nil
@@ -135,8 +153,18 @@ extension InstantLinksService {
         pending[i].failed = true
     }
 
-    private func perform(_ id: UUID, phrase: String, space: UUID, engine: ChromiumSearchEngine, store: SidebarStore, host: Host, selectedAtStart: UUID?, started: Date) async {
-        guard let plan = await makePlan(for: phrase, store: store) else {
+    private func perform(_ id: UUID, phrase: String, space: UUID, engine: ChromiumSearchEngine, store: SidebarStore, host: Host,
+                         selectedAtStart: UUID?, started: Date, revision: UInt64) async {
+        func current() -> Bool {
+            tasks[id] != nil && revision == MaxRemote.shared.revision && store.space(space) != nil
+                && isAvailable(store, space: space) && (!MaxRemote.shared.isRemote || !store.isLocked(space: space))
+        }
+        guard !Task.isCancelled, current() else { dismiss(id); return }
+        let remote = MaxRemote.shared.isRemote
+        let proposed = await makePlan(for: phrase, store: store)
+        guard !Task.isCancelled else { return }
+        guard current() else { dismiss(id); return }
+        guard let plan = proposed else {
             CraLog.note("Instant Links: no plan after \(Self.seconds(since: started)) s")
             if !Task.isCancelled { fail(id) }
             return
@@ -149,7 +177,7 @@ extension InstantLinksService {
 
         let incognito = store.isIncognito(space: space)
         let profile = store.profilePath(space: space)
-        async let folderTitle = Self.localizedTitle(for: plan)
+        async let folderTitle = remote ? plan.title : Self.localizedTitle(for: plan)
         var found = [[URL]](repeating: [], count: openings.count)
         await withTaskGroup(of: (Int, [URL]).self) { group in
             for (i, search) in openings.enumerated() {
@@ -162,12 +190,7 @@ extension InstantLinksService {
         let title = await folderTitle
         guard !Task.isCancelled else { return }
         // createTab falls back to the focused space when this one is gone: the results would land elsewhere.
-        guard store.space(space) != nil else {
-            CraLog.note("Instant Links: the space was closed before the results came; opened nothing")
-            pending.removeAll { $0.id == id }
-            endRun(id)
-            return
-        }
+        guard current() else { dismiss(id); return }
 
         var seen = Set<String>()
         let urls = found.flatMap { $0 }.filter { seen.insert($0.absoluteString).inserted }
@@ -197,6 +220,16 @@ extension InstantLinksService {
 
     /// The model's plan for what was typed, after CraCore's rules; nil when it can't answer.
     private func makePlan(for phrase: String, store: SidebarStore) async -> InstantLinks.Plan? {
+        if MaxRemote.shared.isRemote {
+            guard let client = MaxRemote.shared.client(for: .instantLinks) else { return nil }
+            let revision = MaxRemote.shared.revision
+            guard phrase.utf8.count <= 4_096 else { return fallbackPlan(for: phrase, failure: "input limit") }
+            let raw = try? await client.complete(instructions: InstantLinks.remoteInstructions, prompt: phrase)
+            guard !Task.isCancelled, revision == MaxRemote.shared.revision, store.settings.instantLinks else { return nil }
+            guard let raw, let data = MaxRemoteJSON.object(raw), let plan = InstantLinks.remotePlan(data, phrase: phrase)
+            else { return fallbackPlan(for: phrase, failure: "remote planner") }
+            return plan
+        }
         // CRA_INSTANT_LINKS_FAIL=1 fails the model and the fallback alike, so the error row stays testable.
         if Self.failsOnPurpose {
             if TidyTabsService.fakeModel { try? await Task.sleep(for: .seconds(1.6)) }

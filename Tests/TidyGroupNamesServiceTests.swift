@@ -7,7 +7,7 @@ enum TidyGroupNamesServiceTests {
     private static var checks = 0
 
     @MainActor
-    static func main() async {
+    static func main() async throws {
         let data = FileManager.default.temporaryDirectory.appendingPathComponent("cra-group-names-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: data) }
         setenv("CRA_DATA_DIR", data.path, 1)
@@ -20,7 +20,117 @@ enum TidyGroupNamesServiceTests {
         await aGroupIsNamedAfterItsSiteWithoutMax()
         await aSplitsPanesCountForTheName()
         await aPanesLateTitleNamesTheGroup()
+        if let port = CommandLine.arguments.last.flatMap(UInt16.init) { try await remoteGroups(port) }
         print("Tidy group names: \(checks) checks passed")
+    }
+
+    @MainActor
+    private static func remoteGroups(_ port: UInt16) async throws {
+        let remote = MaxRemote.shared
+        let client = try MaxRemoteClient(baseURL: "http://127.0.0.1:\(port)", model: "fixture", apiKey: "test-only")
+        let f = Fixture(), icons = FaviconCache()
+        let store = f.store, names = TidyGroupNamesService(), emoji = GroupEmojiService.shared, colors = GroupAutoColorService()
+        let sid = store.focusedSpaceID(window: nil)
+        store.settings.folderCards = true
+        store.settings.groupEmoji = true
+        store.settings.groupAutoColor = true
+        store.linkGroupChanged = { [weak store] id in
+            if let store { names.groupChanged(id, store: store) }
+        }
+        remote.onChange = { names.cancelAll(); emoji.cancelAll(); colors.cancelAll() }
+        defer {
+            remote.configure(client: nil, isRemote: false, features: [])
+            remote.onChange = nil
+        }
+        func observe() {
+            emoji.sidebarChanged(store: store, favicons: icons)
+            colors.sidebarChanged(store: store, favicons: icons, runtime: { _ in nil })
+        }
+        func card(_ prefix: String, in space: UUID) -> UUID {
+            let folder = store.createFolder(named: "Cards", in: store.space(space)!.todayContainerID)
+            for (site, color) in [("alpha", "#FF0033"), ("beta", "#1877F2")] {
+                let id = store.createTab(url: "https://\(site).example/hidden-path?private", title: "\(prefix) \(site)",
+                                         in: space, select: false, parent: folder.id, index: 0).id
+                store.setThemeColor(id, color)
+            }
+            let fallback = "https://host.example/hidden-title?token"
+            store.createTab(url: fallback, title: fallback, in: space, select: false, parent: folder.id)
+            return folder.id
+        }
+        func linkGroup(_ prefix: String) -> UUID {
+            let page = store.createTab(url: "https://alpha.example/hidden-origin", title: "\(prefix) source", in: sid, select: false)
+            let link = f.click(from: page.id, "https://beta.example/hidden-link?token#secret", title: "\(prefix) link")!
+            return f.group(of: link.id)!.id
+        }
+        remote.configure(client: client, isRemote: true, features: [.tidyTabs])
+        _ = card("hidden-ungranted", in: sid)
+        let blocked = linkGroup("hidden-ungranted")
+        observe()
+        await f.settle()
+        let grants: Set<MaxRemoteFeature> = [.tidyGroupNames, .groupEmoji, .groupAutoColor]
+        remote.configure(client: client, isRemote: true, features: grants)
+        observe()
+        let group = card("Trip", in: sid)
+        let nameID = linkGroup("Travel")
+        // Neither the title nor a candidate color can identify a local page in a mixed group.
+        for parent in [group, nameID] {
+            for address in ["file:///private/document.pdf", "cra://settings", "data:text/plain,example"] {
+                let tab = store.createTab(url: address, title: "hidden-local document", in: sid, select: false, parent: parent)
+                store.setThemeColor(tab.id, "#00CC33")
+            }
+        }
+        let privateSpace = store.addIncognitoWindow(frame: nil).focusedSpaceID!
+        let privateGroup = card("hidden-private", in: privateSpace)
+        names.groupChanged(privateGroup, store: store)
+        observe()
+        f.clock.advance(by: 2.1)
+        for _ in 0..<500 {
+            if store.item(group)?.groupIconKey != nil && store.item(group)?.groupColor != nil && store.item(nameID)?.title == "旅行" { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        expect(store.item(nameID)?.title == "旅行" && store.item(nameID)?.isLinkGroup == true, "apply the validated group name")
+        expect(store.item(group)?.groupIconKey == "emoji-🧑‍🚀", "save the complete joined emoji")
+        expect(store.item(group)?.groupColor == .blue && colors.looks.first(where: { $0.group == group })?.pick == "model",
+               "apply only a color from the group's candidates")
+        expect(colors.looks.first(where: { $0.group == group })?.candidates.count == 2,
+               "only web pages contribute remote color candidates")
+        expect(store.item(privateGroup)?.groupIconKey == nil && store.item(privateGroup)?.groupColor == nil
+               && LinkGroupNames.isDefaultName(store.item(blocked)?.title), "private and ungranted groups stay untouched")
+
+        let bad = [LinkGroupNames.Tab(title: "Malformed input", url: "https://alpha.example/hidden-data"),
+                   LinkGroupNames.Tab(title: "Second tab", url: "https://beta.example/hidden-data")]
+        let name = await TidyGroupNamesService.ask(tabs: bad, language: "English")
+        let symbol = await SelectedGroupEmoji().emoji(titles: ["Malformed input"])
+        let color = await GroupAutoColorService.ask(titles: ["Malformed input"], candidates: [.red, .blue])
+        expect(name == nil && symbol == nil && color == nil, "reject a default name, a non-emoji and a color outside the candidates")
+        let stale = card("hidden-revoked", in: sid)
+        observe()
+        remote.configure(client: client, isRemote: true, features: [])
+        remote.configure(client: client, isRemote: true, features: grants)
+        f.clock.advance(by: 20)
+        for _ in 0..<30 { await Task.yield() }
+        expect(store.item(stale)?.groupIconKey == nil && store.item(stale)?.groupColor == nil,
+               "changing credentials or permissions cancels delayed group work")
+
+        // Lock once while the timers wait, and again after they queued the tasks but before the tasks can run.
+        for queued in [false, true] {
+            let locked = card("hidden-locked", in: sid)
+            let lockedName = linkGroup("hidden-locked")
+            observe()
+            if queued { f.clock.advance(by: 2.1) }
+            store.setLocked(true, forSpace: sid)
+            expect(store.isLocked(item: locked) && store.isLocked(item: lockedName), "fixture locked both groups")
+            f.clock.advance(by: 2.1)
+            for _ in 0..<50 { await Task.yield() }
+            expect(store.item(locked)?.groupIconKey == nil && store.item(locked)?.groupColor == nil
+                   && LinkGroupNames.isDefaultName(store.item(lockedName)?.title),
+                   "a lock prevents delayed or queued group requests")
+            store.setLocked(false, forSpace: sid)
+        }
+        remote.configure(client: nil, isRemote: false, features: [])
+        store.setLocked(true, forSpace: sid)
+        expect(store.canReadMaxGroup(group) && GroupEmoji.titles(of: store.item(group)!, item: store.maxGroupItem)
+                .contains("hidden-local document"), "the on-device model keeps its original inputs")
     }
 
     private static func expect(_ condition: Bool, _ message: String) {

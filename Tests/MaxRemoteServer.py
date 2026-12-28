@@ -50,6 +50,10 @@ class Model(BaseHTTPRequestHandler):
                 {"label": "Site", "icon": "star", "info": "The observatory is open daily."},
                 {"label": "Hours", "icon": "clock", "info": "Visit between 09:30 and 18:00."},
             ]}
+        elif "Field guide to the northern sky" in prompt or "Unusable model result" in prompt:
+            calls.append("responsive")
+            assert not body["stream"] and "example.test" not in prompt
+            result = {"title": "Northern sky" if "Field guide" in prompt else "Bad\nResult"}
         else:
             raise AssertionError("unexpected model request")
         content = json.dumps(result)
@@ -79,5 +83,5 @@ with HTTPServer(("127.0.0.1", 0), Model) as server:
         server.shutdown()
     assert not server.errors, server.errors
     run.check_returncode()
-    assert server.calls == ["tabs", "title", "title", "ask", "preview"], server.calls
-    print("Max remote loopback passed: 4 services, 5 verified requests including one context retry.")
+    assert server.calls == ["tabs", "title", "title", "ask", "preview", "responsive", "responsive"], server.calls
+    print("Max remote loopback passed: 5 services, 7 verified requests including one context retry.")

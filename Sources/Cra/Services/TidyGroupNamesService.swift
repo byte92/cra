@@ -3,10 +3,25 @@ import Foundation
 import FoundationModels
 #endif
 
-/// Max ▸ Tidy Group Names on the Mac's Apple Intelligence model: a folder that ⌘-clicked links make ("Group 1") gets a
+extension SidebarStore {
+    /// All three group services recheck this after their delay and before publishing a result.
+    func canReadMaxGroup(_ id: UUID) -> Bool {
+        !isIncognito(item: id) && (!MaxRemote.shared.isRemote || !isLocked(item: id))
+    }
+
+    /// Filter before extracting titles and colors. A local document can have an ordinary-looking
+    /// title even when its URL would never be sent. Keep folders and splits for recursive traversal.
+    func maxGroupItem(_ id: UUID) -> SidebarItem? {
+        guard let entry = item(id) else { return nil }
+        if MaxRemote.shared.isRemote, let tab = entry.tab, MaxRemotePage.origin(tab.url).isEmpty { return nil }
+        return entry
+    }
+}
+
+/// Max ▸ Tidy Group Names: a folder that ⌘-clicked links make ("Group 1") gets a
 /// short name from its tabs (LinkGroupNames decides when, and what a usable answer is). It waits a moment after the
 /// group changes, so the link's page has its title, asks once per set of tabs, and writes the name with
-/// `SidebarStore.nameLinkGroup`, which keeps the folder a link group. Nothing leaves the Mac.
+/// `SidebarStore.nameLinkGroup`, which keeps the folder a link group.
 @MainActor
 final class TidyGroupNamesService {
     static let shared = TidyGroupNamesService()
@@ -42,12 +57,18 @@ final class TidyGroupNamesService {
         gaveNothing.removeAll()
     }
 
+    private var eligibleModel: Bool {
+        MaxRemote.shared.isRemote ? MaxRemote.shared.allows(.tidyGroupNames) : modelAvailable()
+    }
+
     /// The store saw link group `id` change: look at it once things settle.
     func groupChanged(_ id: UUID, store: SidebarStore) {
-        guard store.settings.tidyGroupNames else { return }
+        guard store.settings.tidyGroupNames, store.canReadMaxGroup(id),
+              !MaxRemote.shared.isRemote || MaxRemote.shared.allows(.tidyGroupNames) else { return }
+        let revision = MaxRemote.shared.revision
         pending[id]?.cancel()
         pending[id] = store.clock.after(Self.settle) { [weak self, weak store] in
-            guard let self, let store else { return }
+            guard let self, let store, revision == MaxRemote.shared.revision else { return }
             self.pending[id] = nil
             self.look(id, store: store)
         }
@@ -56,6 +77,7 @@ final class TidyGroupNamesService {
     private func tabs(of id: UUID, store: SidebarStore) -> (ids: [UUID], tabs: [LinkGroupNames.Tab]) {
         // A split in the group is one row of it (#1339), and its panes are tabs the group shows.
         let items = store.children(of: id).flatMap { $0.isSplit ? store.children(of: $0.id).filter(\.isTab) : $0.isTab ? [$0] : [] }
+            .compactMap { store.maxGroupItem($0.id) }
         return (items.map(\.id), items.map { LinkGroupNames.Tab(title: $0.tab?.savedTitle ?? "", url: $0.tab?.url ?? "") })
     }
 
@@ -66,22 +88,30 @@ final class TidyGroupNamesService {
     }
 
     private func look(_ id: UUID, store: SidebarStore) {
-        guard requests[id] == nil, let folder = store.item(id) else { return }
+        guard requests[id] == nil, let folder = store.item(id), store.canReadMaxGroup(id) else { return }
         let (ids, tabs) = tabs(of: id, store: store)
         guard gaveNothing[id] != ids,
-              LinkGroupNames.asks(enabled: store.settings.tidyGroupNames, modelAvailable: modelAvailable(),
+              LinkGroupNames.asks(enabled: store.settings.tidyGroupNames, modelAvailable: eligibleModel,
                                   isLinkGroup: folder.isLinkGroup, title: folder.title, tabs: tabs,
                                   siteNames: siteNames(of: id, tabs: tabs, store: store)),
               let asked = folder.title else { return }
         let language = LinkGroupNames.language()
         let request = Request(askedTitle: asked)
         requests[id] = request
+        let revision = MaxRemote.shared.revision
         let generate = self.generate
         requests[id]?.task = Task { @MainActor [weak self, weak store] in
+            guard !Task.isCancelled, revision == MaxRemote.shared.revision,
+                  store?.settings.tidyGroupNames == true, store?.canReadMaxGroup(id) == true,
+                  store?.item(id)?.isLinkGroup == true else {
+                if self?.requests[id]?.token == request.token { self?.requests[id] = nil }
+                return
+            }
             let answer = await generate(tabs, language)
             guard let self, self.requests[id]?.token == request.token else { return }
             self.requests[id] = nil
-            guard !Task.isCancelled, let store else { return }
+            guard !Task.isCancelled, revision == MaxRemote.shared.revision, self.eligibleModel,
+                  let store, store.canReadMaxGroup(id) else { return }
             self.answered(answer, for: id, asked: request.askedTitle, tabIDs: ids, store: store)
         }
     }
@@ -103,6 +133,10 @@ final class TidyGroupNamesService {
 
     /// One attempt on the model; a failure leaves the folder as it is.
     static func ask(tabs: [LinkGroupNames.Tab], language: String) async -> String? {
+        if MaxRemote.shared.isRemote {
+            guard let client = MaxRemote.shared.client(for: .tidyGroupNames) else { return nil }
+            return try? await MaxRemoteGroups.name(tabs: tabs, language: language, client: client)
+        }
         if TidyTabsService.fakeModel { return fakeAnswer(tabs) }
         do {
             return try await TidyGroupNamesModel.respond(instructions: LinkGroupNames.instructions(language: language),
@@ -125,6 +159,7 @@ final class TidyGroupNamesService {
 @MainActor
 enum TidyGroupNamesModel {
     static func respond(instructions: String, prompt: String) async throws -> String {
+        guard !MaxRemote.shared.isRemote else { throw CancellationError() }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             try Task.checkCancellation()

@@ -1,8 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The four remote-capable switches require a per-destination grant in addition to the normal
-/// feature switch. Apple-only features never acquire a remote client through the master button.
+/// Each remote feature needs its own grant on this Mac. The Apple master switch never grants network access.
 struct MaxPane: View {
     let nav: SettingsNavigation
     @Environment(SidebarStore.self) private var store
@@ -27,6 +26,7 @@ struct MaxPane: View {
         @Bindable var store = store
         let available = service.status == .available
         let remote = MaxRemote.shared.isRemote
+        let watching = store.settings.notifyMe && (remote ? MaxRemote.shared.allows(.notifyMe) : available)
         let features = [store.settings.tidyTabs, store.settings.tidyTabTitles, store.settings.responsiveTabTitles, store.settings.tidyDownloads, store.settings.tidyGroupNames, store.settings.groupEmoji, store.settings.groupAutoColor, store.settings.fiveSecondPreviews, store.settings.askOnPage, store.settings.instantLinks, store.settings.chatGPTInCommandBar, store.settings.notifyMe]
         SettingsScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -73,52 +73,68 @@ struct MaxPane: View {
                         }
                         SettingsCardDivider()
                         SettingsSwitchRow(InstantLinks.settingsTitle, detail: InstantLinks.settingsDetail,
-                                          isOn: $store.settings.instantLinks, enabled: available) {
+                                          isOn: toggle(.instantLinks, $store.settings.instantLinks), enabled: remote || available) {
                             InstantLinksPicture()
+                        } below: {
+                            if remote { remoteNote(L10n.tr("Sends your search when you press ⇧↩. The resulting queries also go to your search engine.")) }
                         }
                         SettingsCardDivider()
                         SettingsSwitchRow("Responsive tab titles",
                                           detail: "Tab titles too long for the sidebar get a shorter version that fits its width.",
-                                          isOn: $store.settings.responsiveTabTitles, enabled: available) {
+                                          isOn: toggle(.responsiveTabTitles, $store.settings.responsiveTabTitles), enabled: remote || available) {
                             ResponsiveTabTitlesPicture()
+                        } below: {
+                            if remote { remoteNote(L10n.tr("Automatically sends long page titles when they do not fit the sidebar.")) }
                         }
                         SettingsCardDivider()
                         SettingsSwitchRow("Tidy Downloads",
                                           detail: "Keep your many files more organized with smartly renamed downloads — and make them a little easier to find later.",
-                                          isOn: $store.settings.tidyDownloads, enabled: available) {
+                                          isOn: toggle(.tidyDownloads, $store.settings.tidyDownloads), enabled: remote || available) {
                             TidyDownloadsPicture()
+                        } below: {
+                            if remote { remoteNote(L10n.tr("Can send the filename, source page title and domain when downloading. No file contents are uploaded.")) }
                         }
                         SettingsCardDivider()
-                        // Cra's own: the folder ⌘-clicked links make (Settings ▸ Links ▸ "Group links you ⌘-click") named by Max.
+                        // The folder ⌘-clicked links make (Tabs ▸ New tabs ▸ "Group links you ⌘-click") named by Max.
                         SettingsSwitchRow("Tidy Group Names",
                                           detail: "Folders from ⌘-clicked links are named after their tabs.",
-                                          isOn: $store.settings.tidyGroupNames, enabled: available) {
+                                          isOn: toggle(.tidyGroupNames, $store.settings.tidyGroupNames), enabled: remote || available) {
                             TidyGroupNamesPicture()
+                        } below: {
+                            if remote { remoteNote(L10n.tr("Automatically sends tab titles and domains to name groups created by ⌘-clicking links.")) }
+                            if remote && !store.settings.groupCommandClickedLinks { prerequisite("Group links you ⌘-click") }
                         }
                         SettingsCardDivider()
                         // Cra's own, after Dia, beside Tidy Group Names: a group in Today on Open folders on cards gets an emoji
                         // (GroupEmoji).
                         SettingsSwitchRow("Add emoji to new tab groups",
                                           detail: "New tab groups get an emoji from their tab titles.",
-                                          isOn: $store.settings.groupEmoji, enabled: available) {
+                                          isOn: toggle(.groupEmoji, $store.settings.groupEmoji), enabled: remote || available) {
                             GroupEmojiPicture()
+                        } below: {
+                            if remote { remoteNote(L10n.tr("Can send tab titles from new groups to suggest an emoji.")) }
+                            if remote && !store.settings.folderCards { prerequisite("Open folders on cards") }
                         }
                         SettingsCardDivider()
                         // Cra's own, beside Tidy Group Names: a new group on Open folders on cards gets one of Dia's colors from its
                         // pages (GroupAutoColor).
                         SettingsSwitchRow("Add color to new tab groups",
                                           detail: "New tab groups get a color that fits their pages.",
-                                          isOn: $store.settings.groupAutoColor, enabled: available) {
+                                          isOn: toggle(.groupAutoColor, $store.settings.groupAutoColor), enabled: remote || available) {
                             GroupAutoColorPicture()
+                        } below: {
+                            if remote { remoteNote(L10n.tr("Can send tab titles from new groups and a list of candidate colors.")) }
+                            if remote && !store.settings.folderCards { prerequisite("Open folders on cards") }
                         }
                         SettingsCardDivider()
                         // Cra's own, after Safari's: pages checked in the background for what you described.
                         SettingsSwitchRow("Notify Me",
                                           detail: "Cra watches a page for you and tells you when it changes.",
-                                          isOn: $store.settings.notifyMe, enabled: available) {
+                                          isOn: toggle(.notifyMe, $store.settings.notifyMe), enabled: remote || available) {
                             NotifyMePicture()
                         } below: {
-                            if store.settings.notifyMe, notifier.permission == .denied {
+                            if remote { remoteNote(L10n.tr("Background checks for existing and new watches can send your conditions, page excerpts and changes. Each check may make multiple requests.")) }
+                            if watching, notifier.permission == .denied {
                                 Text(L10n.tr("Notifications for Cra are turned off in System Settings, so matches will show in Cra only."))
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -134,7 +150,7 @@ struct MaxPane: View {
                         }
                     }
                     .padding(.top, 9)
-                    if store.settings.notifyMe, available {
+                    if watching {
                         NotifyMeWatchList().padding(.top, 14)
                     }
                     MaxFooter(status: service.status, instantLinks: store.settings.instantLinks, chatGPT: store.settings.chatGPTInCommandBar)
@@ -160,6 +176,19 @@ struct MaxPane: View {
         Label(note, systemImage: "network")
             .font(.system(size: Design.TypeSize.caption)).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Show the dependent setting without changing the user's sidebar or link behavior.
+    @ViewBuilder
+    private func prerequisite(_ title: String) -> some View {
+        if let entry = SettingsIndex.entries.first(where: { $0.title == title }) {
+            Button { nav.reveal(entry) } label: {
+                Label(L10n.tr("Also turn on") + " “" + L10n.lookup(entry.title) + "”", systemImage: "arrow.up.right")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .buttonStyle(.link)
+            .font(.system(size: Design.TypeSize.caption))
+        }
     }
 
     @ViewBuilder
@@ -230,7 +259,7 @@ private struct MaxFooter: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if status == .available, instantLinks {
+            if instantLinks, MaxRemote.shared.isRemote ? MaxRemote.shared.allows(.instantLinks) : status == .available {
                 Text(L10n.tr("Instant Links sends what it searches for to your search engine, as a search would."))
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

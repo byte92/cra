@@ -1,5 +1,5 @@
 #!/bin/bash
-# Four production Max services against a loopback-only Chat Completions fixture.
+# Production Max services against a loopback-only Chat Completions fixture.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cra-max-remote.XXXXXX")"
@@ -11,7 +11,7 @@ S=Sources/Cra/Services
 xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} "${CRACORE[@]}" -I "$TEST_DIR" \
   "$TEST_DIR/CraEngine.o" Sources/Cra/Perf/Perf.swift Sources/Cra/App/EngineFramework.swift \
   "$S"/Import/*.swift "$S"/{SidebarStore,SidebarIntegrity,Persistence,FaviconCache,SafeStorage,CraLog,Scheduler}.swift \
-  "$S"/{TidyTabsService,TidyTabsModel,TidyGroupNamesService,TidyTitlesService,TidyTitlesModel}.swift \
+  "$S"/{TidyTabsService,TidyTabsModel,TidyGroupNamesService,TidyTitlesService,TidyTitlesModel,ResponsiveTitles}.swift \
   "$S"/{LinkSummaryFetch,LinkSummaryImageFetch,LinkSummaryService,LanguageModelFailure}.swift \
   "$S"/{AskOnPageService,AskOnPagePageSource}.swift Sources/Cra/UI/Sidebar/List/TidyTitleLayout.swift \
   Tests/Support/{ManualScheduler,LegacyLiveFolderResults,TidyTitlesServiceSupport}.swift \

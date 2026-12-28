@@ -780,13 +780,14 @@ final class SpaceListView: NSView, NSDraggingSource {
         let fadeUnloaded = store.settings.fadeUnloadedPinnedTabs
         let fadeUnloadedToday = store.settings.fadeUnloadedTodayTabs
         let showLoaded = store.settings.showLoadedTabsInClosedFolders
-        // Settings ▸ Max ▸ Responsive tab titles, while Apple Intelligence can run: read here, so turning either off
-        // rebuilds the rows on their page titles.
+        // Observe the route here so a backend change invalidates even otherwise identical rows.
+        let incognito = store.isIncognito(space: spaceID)
         let responsiveSwitch = store.settings.responsiveTabTitles
-        let responsiveModel = responsiveSwitch && TidyTabsService.shared.modelAvailable
+        let responsiveModel = responsiveSwitch && (!MaxRemote.shared.isRemote || !store.isLocked(space: spaceID)) && ResponsiveTitles.available(
+            incognito: incognito, local: TidyTabsService.shared.modelAvailable)
+        let responsiveRevision = responsiveModel ? MaxRemote.shared.revision(for: .responsiveTabTitles) : 0
         let refreshing = LiveFolderManager.shared.refreshing
         let tidyEffects = TidyTitlesService.shared.effects
-        let incognito = store.isIncognito(space: spaceID)
         // What the models read, read here so a change still rebuilds the list: the models themselves are built
         // only for rows that get a view, outside this observation (#618). Favicon updates refresh matching
         // materialized rows directly via FaviconCache.keysDidChange instead of rebuilding every mounted list.
@@ -990,6 +991,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                     containerColor: store.container(ofItem: item.id)?.color.hex,
                     responsiveTitle: ResponsiveTitle.rewrites(switchOn: responsiveSwitch, modelAvailable: responsiveModel,
                                                               customTitle: item.title != nil, editing: renaming == item.id),
+                    responsiveRevision: responsiveRevision,
                     page: tab.url, opensInToday: store.pinnedTodayURL(item.id) != nil))
             case .split:
                 let children = store.children(of: item.id).filter(\.isTab)

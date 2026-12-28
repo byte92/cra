@@ -49,7 +49,7 @@ struct MaxRemoteCard: View {
                 Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
             if profile.isRemote {
-                Text(L10n.tr("Choose which features can send data to this endpoint. Other Max features still require Apple Intelligence."))
+                Text(L10n.tr("Choose which features can send data to this endpoint. Automatic requests may incur charges."))
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, SettingsMetrics.cardRowInset)
             }

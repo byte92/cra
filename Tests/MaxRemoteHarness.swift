@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 /// Live service calls, store and model parsing. Only the web page, image and model server are fixtures.
@@ -40,6 +41,9 @@ enum MaxRemoteHarness {
         remote.configure(client: client, isRemote: true, features: [])
         check(!ask.ask("No permission?", language: "English") && browser.pending == nil, "no page access without a grant")
         check(tabs.tidy(sid, store: store) == nil && !preview.isAvailable, "no requests without grants")
+        check(!ResponsiveTitles.available(incognito: false, local: true), "a remote route cannot fall back to Apple")
+        let unapproved = await ResponsiveTitles.ask(title: "A title that must never leave the Mac", characters: 16)
+        check(unapproved == nil, "no title request without its grant")
         remote.configure(client: client, isRemote: true, features: Set(MaxRemoteFeature.allCases))
         check(tabs.offers(sid, store: store) && !tabs.currentModelAvailable, "independent of Apple Intelligence")
         let task = tabs.tidy(sid, store: store)
@@ -77,6 +81,32 @@ enum MaxRemoteHarness {
               "5-Second Previews rendered a summary")
         check(cards.contains { !$0.finished && $0.result != nil }, "preview included a partial update")
         check(preview.cached(request) != nil, "completed preview cached")
+        check(!ResponsiveTitles.available(incognito: true, local: true), "private titles are excluded")
+        check(ResponsiveTitles.available(incognito: false, local: false), "sidebar can shorten without an Apple model")
+        let row = NSObject()
+        let font = NSFont.systemFont(ofSize: 13)
+        let service = ResponsiveTitles.shared
+        remote.onChange = { service.configurationChanged() }
+        defer { remote.onChange = nil }
+        let original = "Field guide to the northern sky and the best times to observe the planets"
+        var label = original
+        func show(_ title: String, page: String = address) {
+            label = service.title(for: title, page: page, width: 148, font: font, row: row) { label = $0 }
+        }
+        show(original, page: "file:///hidden-document")
+        check(service.measuredWidth(of: row) == nil, "no upload of a local document title")
+        let hidden = await ResponsiveTitles.ask(title: address, characters: 24)
+        check(hidden == nil, "a URL masquerading as a title is dropped")
+        show(original)
+        for _ in 0..<500 where label == original { try await Task.sleep(for: .milliseconds(10)) }
+        check(label == "Northern sky", "the actual row gets a short, measured title")
+        remote.configure(client: client, isRemote: true, features: [.responsiveTabTitles])
+        show(original)
+        check(label == "Northern sky", "unrelated switches do not cause another paid request")
+        let bad = await ResponsiveTitles.ask(title: "Unusable model result example", characters: 18)
+        check(bad == nil, "reject an invalid title field")
+        remote.configure(client: client, isRemote: true, features: [])
+        check(label == original && service.measuredWidth(of: row) == nil, "revocation restores the original and clears the queue")
         remote.configure(client: nil, isRemote: false, features: [])
         ask.refresh()
         check(preview.cached(request) == nil && ask.messages.isEmpty, "switching providers clears cached results and history")

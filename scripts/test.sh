@@ -117,6 +117,7 @@ if [ "${1:-}" != core ]; then
   suite "Site icons" scripts/test-site-icons.sh
   suite "Tidy Downloads lifecycle" scripts/test-tidy-downloads.sh
   suite "Max remote Chat Completions" scripts/test-max-remote.sh
+  suite "Max remote actions" scripts/test-max-remote-actions.sh
   suite "Tidy Tabs model" scripts/test-tidy-tabs-model.sh
   suite "Tidy Tabs lifecycle" scripts/test-tidy-tabs.sh
   suite "DNS provider menu" scripts/test-dns-provider-menu.sh

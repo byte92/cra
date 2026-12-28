@@ -7,9 +7,9 @@ import FoundationModels
 /// a tab goes to another site, it looks for a group that now first holds tabs from two or more sites. A moment later, so
 /// the new page's toolbar color and icon are in, the group's pages give the candidate colors: a tab whose page still
 /// loads, loaded behind and was not read for the toolbar yet, or whose reading has not come back or failed, gives its
-/// icon's, not its last page's toolbar color. With two or more, the Mac's Apple Intelligence model picks one from the
+/// icon's, not its last page's toolbar color. With two or more, the selected model picks one from the
 /// tab titles, in one attempt, and the color is saved as the group's own, as a swatch saves it. Groups in an incognito
-/// window are left alone, as Tidy Tabs leaves them. Nothing leaves the Mac.
+/// window are left alone, as Tidy Tabs leaves them.
 @MainActor
 final class GroupAutoColorService {
     static let shared = GroupAutoColorService()
@@ -62,17 +62,22 @@ final class GroupAutoColorService {
         asking.removeAll()
     }
 
+    private var eligibleModel: Bool {
+        MaxRemote.shared.isRemote ? MaxRemote.shared.allows(.groupAutoColor) : modelAvailable()
+    }
+
     /// `runtime`: a tab's live page, whichever window holds it (AppDelegate.runtime(for:)).
     func sidebarChanged(store: SidebarStore, favicons: FaviconCache, runtime: @escaping @MainActor (UUID) -> TabRuntime?) {
-        let s = store.settings, available = modelAvailable()
+        let s = store.settings, available = eligibleModel
         let on = s.folderCards && s.groupAutoColor && available
-        let groups = on ? store.items.values.filter { $0.isFolder && !store.isIncognito(item: $0.id) } : []
+        let groups = on ? store.items.values.filter { $0.isFolder && store.canReadMaxGroup($0.id) } : []
         let look = watch.groupsToLook(groups, item: store.item, cards: s.folderCards, enabled: s.groupAutoColor,
                                       available: available)
         guard on else { cancelAll(); return }
+        let revision = MaxRemote.shared.revision
         for id in look where waits[id] == nil && asking[id] == nil {
             waits[id] = store.clock.after(Self.settle) { [weak self, weak store] in
-                guard let self, let store else { return }
+                guard let self, let store, revision == MaxRemote.shared.revision else { return }
                 self.waits[id] = nil
                 self.look(id, store: store, favicons: favicons, runtime: runtime)
             }
@@ -81,7 +86,7 @@ final class GroupAutoColorService {
 
     private func look(_ id: UUID, store: SidebarStore, favicons: FaviconCache, runtime: (UUID) -> TabRuntime?) {
         guard let group = store.item(id), writes(group, store: store) else { return }
-        let colors = GroupAutoColor.tabs(in: group, item: store.item).map { t in
+        let colors = GroupAutoColor.tabs(in: group, item: store.maxGroupItem).map { t in
             // The page a live tab is on, and the page whose toolbar reading stored its color (BrowserManager).
             let rt = runtime(t.id)
             return GroupAutoColor.swatch(toolbar: t.tab?.themeColor, toolbarLoad: rt?.toolbarReadLoad, load: rt?.browser.navigationStarts,
@@ -95,17 +100,25 @@ final class GroupAutoColorService {
             return
         }
         note(Look(group: id, candidates: candidates, pick: "pending", color: nil))
-        let titles = GroupAutoColor.titles(of: group, item: store.item)
+        let titles = GroupAutoColor.titles(of: group, item: store.maxGroupItem)
         var request = Asking()
         let token = request.token
         let generate = self.generate
+        let revision = MaxRemote.shared.revision
         request.task = Task { @MainActor [weak self, weak store] in
+            guard !Task.isCancelled, revision == MaxRemote.shared.revision,
+                  store?.canReadMaxGroup(id) == true, store?.settings.groupAutoColor == true,
+                  store?.settings.folderCards == true, store?.item(id)?.isFolder == true else {
+                if self?.asking[id]?.token == token { self?.asking.removeValue(forKey: id)?.timeout?.cancel() }
+                return
+            }
             let answer = await generate(titles, candidates)
-            guard let self, let store, !Task.isCancelled, self.asking[id]?.token == token else { return }
+            guard let self, let store, !Task.isCancelled, revision == MaxRemote.shared.revision,
+                  self.asking[id]?.token == token else { return }
             self.answered(answer, for: id, candidates: candidates, store: store)
         }
         request.timeout = store.clock.after(Self.timeout) { [weak self, weak store] in
-            guard let self, let store, self.asking[id]?.token == token else { return }
+            guard let self, let store, revision == MaxRemote.shared.revision, self.asking[id]?.token == token else { return }
             self.asking[id]?.task?.cancel()
             CraLog.note("Group color: no answer from the model in \(Int(Self.timeout)) s")
             self.answered(nil, for: id, candidates: candidates, store: store)
@@ -135,7 +148,7 @@ final class GroupAutoColorService {
     }
 
     private func writes(_ group: SidebarItem, store: SidebarStore) -> Bool {
-        !store.isIncognito(item: group.id)
+        eligibleModel && store.canReadMaxGroup(group.id)
             && GroupAutoColor.writes(group, item: store.item, cards: store.settings.folderCards, enabled: store.settings.groupAutoColor,
                                      shared: EngineTabGroups.shared.sharesColor(of: group.id))
     }
@@ -157,6 +170,10 @@ final class GroupAutoColorService {
 
     /// One attempt on the model; a failure gives nil, so the first candidate is the color.
     static func ask(titles: [String], candidates: [GroupColor]) async -> String? {
+        if MaxRemote.shared.isRemote {
+            guard let client = MaxRemote.shared.client(for: .groupAutoColor) else { return nil }
+            return try? await MaxRemoteGroups.color(titles: titles, candidates: candidates, client: client)
+        }
         if TidyTabsService.fakeModel { return fakeAnswer(candidates) }
         do {
             return try await GroupAutoColorModel.respond(titles: titles, candidates: candidates)

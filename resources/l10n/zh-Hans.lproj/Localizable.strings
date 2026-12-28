@@ -3537,7 +3537,8 @@
 "OpenAI-compatible API" = "OpenAI 兼容接口";
 "Forget configuration…" = "清除配置…";
 "Use Apple Intelligence" = "改用 Apple 智能";
-"Choose which features can send data to this endpoint. Other Max features still require Apple Intelligence." = "请逐项开启允许向此接口发送数据的功能。其余模型功能仍需 Apple 智能。";
+"Choose which features can send data to this endpoint. Automatic requests may incur charges." = "请逐项开启允许向此接口发送数据的功能。自动请求可能产生费用。";
+"Also turn on" = "还需开启";
 "Forget the endpoint, API key and remote permissions?" = "要清除接口地址、API 密钥和远程授权吗？";
 "Use an HTTPS Chat Completions endpoint. A connection test sends only a short test message." = "请输入支持 Chat Completions 的 HTTPS 地址。测试连接只会发送一条简短的测试消息。";
 "Base URL" = "接口地址";
@@ -3569,3 +3570,10 @@
 "Sends tab titles, domain fallbacks and group names when you organize tabs." = "整理时会发送标签页标题和组名。缺少标题时会发送域名。";
 "Sends the title and domain when you pin a tab." = "固定标签页时会发送标题和域名。";
 "Hovering can send the linked page’s title, domain and text automatically." = "鼠标悬停时可能自动发送目标网页的标题、域名和部分正文。";
+"Sends your search when you press ⇧↩. The resulting queries also go to your search engine." = "按 ⇧↩ 会发送你提交的搜索词，生成的查询还会发给你的搜索引擎。";
+"Automatically sends long page titles when they do not fit the sidebar." = "侧边栏显示不下网页标题时，会自动发送该标题。";
+"Can send the filename, source page title and domain when downloading. No file contents are uploaded." = "下载时可能发送文件名、来源页标题和域名，不上传文件内容。";
+"Automatically sends tab titles and domains to name groups created by ⌘-clicking links." = "为按住 ⌘ 点按链接创建的分组命名时，会自动发送标签页标题和域名。";
+"Can send tab titles from new groups to suggest an emoji." = "为新分组选择表情符号时，可能发送组内标签页标题。";
+"Can send tab titles from new groups and a list of candidate colors." = "为新分组配色时，可能发送组内标签页标题和备选颜色。";
+"Background checks for existing and new watches can send your conditions, page excerpts and changes. Each check may make multiple requests." = "已保存和新增的监控都可能在后台发送关注条件、页面片段和变动。每次检查可能产生多次请求。";

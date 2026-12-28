@@ -411,12 +411,12 @@ extension CommandBarController {
         onCommit(selected, typed, mode)
     }
 
-    /// Shift-Return (Instant Links): on a search row, with the feature on and Apple Intelligence able,
+    /// Shift-Return (Instant Links): on a search row, with the feature on and a permitted model,
     /// the bar closes and the model plans what was typed. Anything else is Return.
     func commitInstantLinks() {
         if waitForQuickAction({ [weak self] in self?.commitInstantLinks() }) { return }
         guard let (selected, typed) = committed() else { return }
-        if let onInstantLinks, InstantLinksService.shared.isAvailable(store), let phrase = instantLinksPhrase(selected) {
+        if let onInstantLinks, InstantLinksService.shared.isAvailable(store, space: focusedSpaceID), let phrase = instantLinksPhrase(selected) {
             // Before close(): the row needs to know whether the New Tab row is the open one.
             onInstantLinks(phrase, engine.searchEngine)
             close(for: .pick)

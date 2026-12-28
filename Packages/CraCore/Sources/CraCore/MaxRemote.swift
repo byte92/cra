@@ -1,9 +1,11 @@
 import Foundation
 import Observation
 
-/// Only these four features have remote implementations. Other Max services always use the Apple model.
+/// Stable identifiers for the per-feature grants stored on this Mac.
 public enum MaxRemoteFeature: String, Codable, CaseIterable, Sendable {
     case askOnPage, tidyTabs, tidyTabTitles, fiveSecondPreviews
+    case instantLinks, responsiveTabTitles, tidyDownloads, tidyGroupNames
+    case groupEmoji, groupAutoColor, notifyMe
 }
 
 /// Per-Mac consent is separate from the ordinary feature switches (which can arrive via settings sync).
@@ -13,7 +15,25 @@ public struct MaxRemoteProfile: Codable, Equatable, Sendable {
     public private(set) var model = ""
     public private(set) var apiKey = ""
     public var isRemote = false
-    public var features: Set<MaxRemoteFeature> = []
+    // The first build decodes "features" as a closed enum. Keep that field readable by
+    // the old binary, even after the user enables another feature in the new build.
+    private static let original: Set<MaxRemoteFeature> = [.askOnPage, .tidyTabs, .tidyTabTitles, .fiveSecondPreviews]
+    private var originalGrants: Set<MaxRemoteFeature> = []
+    private var additionalGrants: Set<String>?
+
+    private enum CodingKeys: String, CodingKey {
+        case baseURL, model, apiKey, isRemote, additionalGrants
+        case originalGrants = "features"
+    }
+
+    public var features: Set<MaxRemoteFeature> {
+        get { originalGrants.union((additionalGrants ?? []).compactMap(MaxRemoteFeature.init(rawValue:))) }
+        set {
+            originalGrants = newValue.intersection(Self.original)
+            let additional = newValue.subtracting(Self.original)
+            additionalGrants = additional.isEmpty ? nil : Set(additional.map(\.rawValue))
+        }
+    }
 
     public init() {}
 
@@ -46,18 +66,27 @@ public final class MaxRemote {
     public private(set) var isRemote = false
     public private(set) var revision: UInt64 = 0
     public private(set) var features: Set<MaxRemoteFeature> = []
+    private var revisions: [MaxRemoteFeature: UInt64] = [:]
     @ObservationIgnored private var active: MaxRemoteClient?
     @ObservationIgnored public var onChange: (() -> Void)?
 
     public init() {}
 
     public func configure(client: MaxRemoteClient?, isRemote: Bool, features: Set<MaxRemoteFeature>) {
-        active = isRemote ? client : nil
+        let next = isRemote ? client : nil
+        let switched = self.isRemote != isRemote || active != next
+        let old = self.features
+        active = next
         self.features = active == nil ? [] : features
         self.isRemote = isRemote
         revision &+= 1
+        let changed = switched ? Set(MaxRemoteFeature.allCases) : old.symmetricDifference(self.features)
+        for feature in changed { revisions[feature] = revision }
         onChange?()
     }
+
+    /// A sidebar full of long titles should not be resubmitted when an unrelated switch changes.
+    public func revision(for feature: MaxRemoteFeature) -> UInt64 { revisions[feature, default: 0] }
 
     public func allows(_ feature: MaxRemoteFeature) -> Bool {
         isRemote && features.contains(feature)

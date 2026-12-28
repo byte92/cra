@@ -517,7 +517,11 @@ extension MainWindowController {
     /// the space this window shows. A locked one is unlocked before anything is searched (#2850).
     func runInstantLinks(_ phrase: String, engine: ChromiumSearchEngine) {
         let space = focusedSpaceID, asNewTab = sidebarUI.newTabPlaceholderActive
-        app.unlockSpace(space) { [weak self] in self?.runInstantLinks(phrase, engine: engine, in: space, asNewTab: asNewTab) }
+        let revision = MaxRemote.shared.revision(for: .instantLinks)
+        app.unlockSpace(space) { [weak self] in
+            guard revision == MaxRemote.shared.revision(for: .instantLinks) else { return }
+            self?.runInstantLinks(phrase, engine: engine, in: space, asNewTab: asNewTab)
+        }
     }
 
     private func runInstantLinks(_ phrase: String, engine: ChromiumSearchEngine, in space: UUID, asNewTab: Bool) {

@@ -1,13 +1,10 @@
 import Foundation
 import Observation
 
-/// Max ▸ Notify Me (Cra's own, after Safari's): pages checked on a schedule for what the person described, on the
-/// Mac's Apple Intelligence model. Every minute the clock asks for the watch owed a check (`PageWatches.next`); its
-/// page loads unseen in the watch's profile, its text is compared with the snapshot in plain code, and only a
-/// changed page goes to the model. A match notifies, and so does a watch that keeps failing, once. One check runs at
-/// a time, and nothing runs with the setting off
-/// or without the model. Unlike live folders this doesn't wait for Cra to be in front: watching is for while the
-/// person is elsewhere.
+/// Max ▸ Notify Me checks one page at a time, even when Cra is in the background. Every minute
+/// the clock picks a due watch. Its page loads in the watch's profile and is compared locally
+/// with the last snapshot. The selected model interprets new conditions, checks numeric limits
+/// against a baseline when needed, and judges changes. A match or repeated failure notifies.
 ///
 /// Every decision is CraCore's (`PageWatch`, `PageWatches`, `PageWatchPolicy`, `PageWatchJudging`); this loads, saves
 /// page-watches.json, and runs the checks. The app's wiring is `PageWatchService.shared` (PageWatchLive.swift).
@@ -25,7 +22,7 @@ final class PageWatchService {
 
     @ObservationIgnored private let load: Load
 
-    @ObservationIgnored private let model: PageWatchModelCalls
+    @ObservationIgnored private let localModel: PageWatchModelCalls
 
     @ObservationIgnored private let notify: Notify
 
@@ -64,7 +61,7 @@ final class PageWatchService {
         self.clock = clock
         self.file = file
         self.load = load
-        self.model = model
+        self.localModel = model
         self.notify = notify
         self.tellBroken = tellBroken
         self.watchAdded = watchAdded
@@ -91,12 +88,16 @@ extension PageWatchService {
     /// so one stuck page can't hold up the others.
     static let checkTimeout: TimeInterval = 180
 
-    /// The setting is on and the Mac's model is available: checks run, and the command and menu rows show.
-    var isOn: Bool { enabled() && modelAvailable() }
+    /// Menu, command bar and scheduler use the same switch. A synced setting alone cannot
+    /// authorize background uploads. A missing remote grant must never select Apple instead.
+    var isOn: Bool {
+        enabled() && (MaxRemote.shared.isRemote ? MaxRemote.shared.allows(.notifyMe) : modelAvailable())
+    }
 
     private struct Check {
         let token = UUID()
         let id: UUID
+        let revision: UInt64
         /// What the model is judging against: an edit of the sentence mid-check makes the answer stale.
         let lookFor: String
         var task: Task<Void, Never>?
@@ -131,8 +132,7 @@ extension PageWatchService {
         }
     }
 
-    /// Ends the running check without recording anything (the setting went off, Apple Intelligence went away): the
-    /// watch stays due and is checked once the feature is back.
+    /// A cancelled check records nothing. Due watches resume when the feature is back.
     func cancelAll() {
         requested.removeAll()
         cancelCurrentCheck()
@@ -191,17 +191,21 @@ extension PageWatchService {
         tick()
     }
 
-    /// What to look for and how often. A check under way finishes, but an answer it got for the old sentence is
-    /// dropped and the page is judged again at once; the new sentence is read at the next check.
+    /// A remote check for a replaced condition must not send more stages of the old question.
+    /// A local check can finish and let finish() discard its answer.
     func edit(id: UUID, lookFor: String, interval: PageWatchInterval) {
         guard watches.watch(id: id) != nil else { return }
         watches = watches.editing(id: id, lookFor: lookFor, interval: interval)
         save()
+        if MaxRemote.shared.isRemote, let check, check.id == id, check.lookFor != watches.watch(id: id)?.lookFor {
+            cancelCurrentCheck()
+            checkNow(id: id)
+        }
     }
 
     /// Checks the page now, or as soon as the check under way ends, whether or not it is due.
     func checkNow(id: UUID) {
-        guard watches.watch(id: id) != nil, check?.id != id else { return }
+        guard isOn, watches.watch(id: id) != nil, check?.id != id else { return }
         if !requested.contains(id) { requested.append(id) }
         tick()
     }
@@ -220,14 +224,15 @@ extension PageWatchService {
     }
 
     private func run(_ watch: PageWatch) {
-        var c = Check(id: watch.id, lookFor: watch.lookFor)
+        let revision = MaxRemote.shared.revision
+        var c = Check(id: watch.id, revision: revision, lookFor: watch.lookFor)
         let token = c.token
         c.deadline = clock.after(Self.checkTimeout) { [weak self] in self?.timedOut(token) }
         check = c
         checkingID = watch.id
         let task = Task { @MainActor [weak self] in
             guard let self else { return }
-            let result = await self.perform(watch)
+            let result = await self.perform(watch, revision: revision)
             self.finish(token, result)
         }
         check?.task = task
@@ -242,13 +247,21 @@ extension PageWatchService {
     }
 
     /// The check's result, or nil when it was cancelled and must record nothing.
-    private func perform(_ watch: PageWatch) async -> Outcome? {
+    private func perform(_ watch: PageWatch, revision: UInt64) async -> Outcome? {
+        guard !Task.isCancelled, revision == MaxRemote.shared.revision, isOn else { return nil }
         if PageWatchPolicy.refusal(url: watch.url, incognito: false) != nil {
             CraLog.note("Notify Me: a watched page can't be loaded any more")
             return Outcome(check: .failed(.notAllowed))
         }
-        let page = await load(watch.url, profilePath(watch.profileID))
-        if Task.isCancelled { return nil }
+        let remote = MaxRemote.shared.isRemote
+        let profileID = watch.profileID
+        let path = profilePath(profileID)
+        // Only a nil profile ID denotes Default. A deleted profile also resolves to a nil path,
+        // which would load the page with Default's cookies and send another account's changes.
+        guard !remote || profileID == nil || path != nil else { return Outcome(check: .failed(.notAllowed)) }
+        let page = await load(watch.url, path)
+        guard !Task.isCancelled, revision == MaxRemote.shared.revision, isOn else { return nil }
+        guard !remote || profilePath(profileID) == path else { return Outcome(check: .failed(.notAllowed)) }
         guard let page else {
             CraLog.note("Notify Me: a watched page didn't load or had no readable text")
             return Outcome(check: .failed(.load))
@@ -259,6 +272,10 @@ extension PageWatchService {
         }
         let lines = page.lines
         guard !lines.isEmpty else { return Outcome(check: .failed(.load)) }
+        let model = remote ? MaxRemoteWatch(revision: revision, authorized: { [weak self] in
+            guard let self else { return false }
+            return self.isOn && self.profilePath(profileID) == path
+        }).calls : localModel
         let diff: PageWatchDiff
         let comparison = watch.comparing(lines)
         switch comparison {
@@ -308,7 +325,11 @@ extension PageWatchService {
         }
         // The model may have gone while the page loaded: the change waits for it rather than being lost.
         guard isOn else { return nil }
-        let result = await PageWatchJudging.judge(watch, diff: diff, language: language(), calls: model)
+        // The any-change prompt normally includes both metadata fields. Neither is required
+        // remotely. Keep the real URL and title only for local loading and notifications.
+        var input = watch
+        if remote { input.url = ""; input.title = "" }
+        let result = await PageWatchJudging.judge(input, diff: diff, language: language(), calls: model)
         if Task.isCancelled { return nil }
         let changed = "\(diff.addedCount) added, \(diff.removedCount) removed lines, \(result.calls) model calls"
         switch result.judgement {
@@ -329,7 +350,7 @@ extension PageWatchService {
         check = nil
         checkingID = nil
         c.deadline?.cancel()
-        guard let outcome else { return }
+        guard let outcome, c.revision == MaxRemote.shared.revision, isOn else { return }
         // Any page read for the old sentence, with an answer or not: taken as it is, a first page loaded for "any
         // change" would become the baseline of a limit that was never asked about.
         if case .loaded = outcome.check, let now = watches.watch(id: c.id), now.lookFor != c.lookFor {
@@ -352,6 +373,7 @@ extension PageWatchService {
         check = nil
         checkingID = nil
         c.task?.cancel()
+        guard c.revision == MaxRemote.shared.revision, isOn else { return }
         CraLog.note("Notify Me: a check took longer than \(Int(Self.checkTimeout)) s")
         record(.failed(.timeout), for: c.id)
         tick()

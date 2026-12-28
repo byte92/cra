@@ -3,6 +3,43 @@ import Foundation
 import Testing
 
 struct MaxRemoteTests {
+    @Test @MainActor func upgradingKeepsOnlyExistingGrants() throws {
+        let json = """
+        {"baseURL":"https://example.test/v1","model":"test","apiKey":"fixture","isRemote":true,
+         "features":["askOnPage","tidyTabs","tidyTabTitles","fiveSecondPreviews"]}
+        """
+        let profile = try JSONDecoder().decode(MaxRemoteProfile.self, from: Data(json.utf8))
+        #expect(profile.features == [.askOnPage, .tidyTabs, .tidyTabTitles, .fiveSecondPreviews])
+        let added: Set<MaxRemoteFeature> = [.instantLinks, .responsiveTabTitles, .tidyDownloads,
+                                            .tidyGroupNames, .groupEmoji, .groupAutoColor, .notifyMe]
+        #expect(Set(MaxRemoteFeature.allCases).subtracting(profile.features) == added)
+        let router = MaxRemote()
+        let client = try profile.makeClient()
+        router.configure(client: client, isRemote: true, features: profile.features)
+        for feature in added { #expect(router.client(for: feature) == nil) }
+        var upgraded = profile
+        upgraded.features.formUnion(added)
+        let saved = try JSONEncoder().encode(upgraded)
+        let restored = try JSONDecoder().decode(MaxRemoteProfile.self, from: saved)
+        #expect(restored.features == Set(MaxRemoteFeature.allCases))
+        struct OldProfile: Decodable {
+            enum Feature: String, Decodable { case askOnPage, tidyTabs, tidyTabTitles, fiveSecondPreviews }
+            var apiKey: String
+            var features: Set<Feature>
+        }
+        let old = try JSONDecoder().decode(OldProfile.self, from: saved)
+        #expect(old.apiKey == profile.apiKey && old.features.count == 4)
+        let changed = try restored.editing(baseURL: profile.baseURL, model: "other", newKey: "", clearKey: false)
+        #expect(changed.features.isEmpty)
+        router.configure(client: client, isRemote: true, features: [.responsiveTabTitles])
+        let revision = router.revision(for: .responsiveTabTitles)
+        router.configure(client: try profile.makeClient(), isRemote: true, features: [.responsiveTabTitles, .notifyMe])
+        #expect(router.revision(for: .responsiveTabTitles) == revision)
+        #expect(router.revision(for: .notifyMe) > revision)
+        router.configure(client: client, isRemote: true, features: [])
+        #expect(router.revision(for: .responsiveTabTitles) > revision)
+    }
+
     @Test func editingAndRestoringGrants() throws {
         let blank = MaxRemoteProfile()
         #expect(!blank.isRemote && blank.features.isEmpty)

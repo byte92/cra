@@ -4,7 +4,7 @@ import Foundation
 import FoundationModels
 #endif
 
-// Responsive tab titles, after the Dia demo. When a tab's title does not fit its sidebar row, the Mac's own model writes
+// Responsive tab titles, after the Dia demo. When a tab's title does not fit its sidebar row, the selected model writes
 // a shorter title for about that width (ResponsiveTitleBoard decides what each row shows and when). Settings ▸ Max ▸
 // Responsive tab titles turns it on, off by default; while it is off, or the Mac has no model, a row never calls in here
 // (TabRowModel.responsiveTitle) and shows the cut title, as before. Answers stay in memory only, for this launch, at
@@ -29,6 +29,8 @@ final class ResponsiveTitles {
     private var entries: [ObjectIdentifier: Entry] = [:]
     private var font: NSFont?
     private var pumping = false
+    private var request: Task<Void, Never>?
+    private var revision = MaxRemote.shared.revision(for: .responsiveTabTitles)
     /// When a run waits for a title that changed to be still (ResponsiveTitleBoard's `.sleep`).
     private var wakeAt: Double?
     /// What each row showed last and the width it was measured for, for cra://debug?responsiveTitles and
@@ -55,10 +57,43 @@ final class ResponsiveTitles {
     /// A clock that only goes forward, for the wait a changed title keeps (ResponsiveTitleBoard).
     private static var now: Double { ProcessInfo.processInfo.systemUptime }
 
+    static func available(incognito: Bool, local: @autoclosure () -> Bool) -> Bool {
+        if MaxRemote.shared.isRemote { return !incognito && MaxRemote.shared.allows(.responsiveTabTitles) }
+        return local()
+    }
+
+    func configurationChanged() {
+        if revision != MaxRemote.shared.revision(for: .responsiveTabTitles) { reset() }
+    }
+
+    /// Cancel queued and in-flight titles and restore the displayed originals before changing routes.
+    func reset() {
+        revision = MaxRemote.shared.revision(for: .responsiveTabTitles)
+        request?.cancel()
+        request = nil
+        wakeAt = nil
+        resizingWindow = nil
+        font = nil
+        board = ResponsiveTitleBoard(measure: { _ in 0 })
+        let previous = entries
+        let originals = shown
+        entries = [:]
+        shown = [:]
+        debugMark()
+        for (id, entry) in previous where entry.row != nil {
+            if let original = originals[id] { entry.apply(original.title) }
+        }
+    }
+
     /// What `row` shows for `title` of `page` in `width` points of `font`. `apply` sets the row's title when it changes
     /// later.
     func title(for title: String, page: String, width: CGFloat, font: NSFont, row: AnyObject,
                apply: @escaping (String) -> Void) -> String {
+        if MaxRemote.shared.isRemote,
+           !MaxRemote.shared.allows(.responsiveTabTitles) || MaxRemotePage.origin(page).isEmpty || title == page {
+            forget(row)
+            return title
+        }
         if self.font != font {
             // Settings ▸ Tabs ▸ Text size: every row is rebuilt with the new font, and an answer for the old one may
             // not fit (ResponsiveTitle.Key holds no font).
@@ -155,9 +190,12 @@ final class ResponsiveTitles {
     }
 
     private func ask(_ question: ResponsiveTitleBoard<ObjectIdentifier>.Question) {
-        Task { @MainActor in
+        request = Task { @MainActor in
+            guard !Task.isCancelled else { return }
             let start = Date()
             let raw = await Self.ask(title: question.key.title, characters: question.characters)
+            guard !Task.isCancelled else { return }
+            request = nil
             let modelMs = Int(Date().timeIntervalSince(start) * 1000)
             if raw == nil, !Self.modelAvailable { board.unavailable = true }
             board.answered(question, with: raw)
@@ -171,6 +209,7 @@ final class ResponsiveTitles {
     }
 
     static var modelAvailable: Bool {
+        if MaxRemote.shared.isRemote { return MaxRemote.shared.allows(.responsiveTabTitles) }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) { return SystemLanguageModel.default.availability == .available }
         #endif
@@ -206,6 +245,18 @@ final class ResponsiveTitles {
     /// (CRA_TIDY_FAKE_MODEL=1) answers 0.25 s later, about the Mac's model's median (265 ms), with the title's first
     /// words that fit the characters: at a narrow width that is one word, which leaves the row on its page title.
     static func ask(title: String, characters: Int) async -> String? {
+        if MaxRemote.shared.isRemote {
+            let revision = MaxRemote.shared.revision(for: .responsiveTabTitles)
+            guard let client = MaxRemote.shared.client(for: .responsiveTabTitles),
+                  let input = MaxRemotePage.shortTitleInput(title) else { return nil }
+            let answer = try? await MaxRemoteJSON.field("title", instructions: """
+                Shorten this browser tab title to fit a narrow sidebar. Keep the subject first, in the original language.
+                Drop filler and repeated site names. The title field must contain only the shortened text.
+                """, prompt: ResponsiveTitle.prompt(title: input, characters: characters), client: client)
+            guard !Task.isCancelled, revision == MaxRemote.shared.revision(for: .responsiveTabTitles),
+                  let answer, MaxRemotePage.shortTitleInput(answer) != nil else { return nil }
+            return ResponsiveTitle.clean(answer, title: title)
+        }
         if TidyTabsService.fakeModel {
             try? await Task.sleep(for: .milliseconds(250))
             var words: [Substring] = []

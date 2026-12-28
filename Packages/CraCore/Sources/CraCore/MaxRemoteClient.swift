@@ -43,7 +43,7 @@ private final class MaxNoRedirect: NSObject, URLSessionTaskDelegate, Sendable {
 }
 
 /// An explicit OpenAI-compatible endpoint. The request never shares the browser's cookies or credentials.
-public struct MaxRemoteClient: Sendable {
+public struct MaxRemoteClient: Sendable, Equatable {
     private let endpoint: URL
     private let model: String
     private let apiKey: String

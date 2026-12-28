@@ -10,7 +10,7 @@ extension PageWatchService {
         notify: { watch, answer in PageWatchNotifier.shared.deliver(watch, answer: answer) },
         tellBroken: { watch, content in PageWatchNotifier.shared.tellBroken(watch, content: content) },
         watchAdded: { PageWatchNotifier.shared.requestPermissionIfNeeded() },
-        // The cached status is what views observe; the fresh one catches Apple Intelligence turned off since.
+        // Only the local path uses this check. PageWatchService picks its model at each run.
         modelAvailable: { TidyTabsService.shared.modelAvailable && TidyTabsService.shared.currentModelAvailable },
         enabled: { (NSApp.delegate as? AppDelegate)?.store.settings.notifyMe == true },
         profilePath: { (NSApp.delegate as? AppDelegate)?.store.profilePath(profile: $0) })

@@ -248,12 +248,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         LinkSummaryPreviewController.shared.bindEligibility(to: store)
         store.tidyTabTitlesChanged = { enabled in if !enabled { TidyTitlesService.shared.cancelAll() } }
         TidyTabsService.shared.titlesUnavailable = { TidyTitlesService.shared.cancelAll() }
-        TidyTabsService.shared.appleGroupsUnavailable = {
+        TidyTabsService.shared.groupsUnavailable = {
             TidyGroupNamesService.shared.cancelAll()
             GroupAutoColorService.shared.cancelAll()
+            GroupEmojiService.shared.cancelAll()
         }
         TidyTabsService.shared.notifyMeUnavailable = { PageWatchService.shared.cancelAll() }
-        MaxRemote.shared.onChange = { TidyTabsService.shared.remoteConfigurationChanged() }
+        store.responsiveTitlesChanged = { enabled in if !enabled { ResponsiveTitles.sharedIfInitialized?.reset() } }
+        store.instantLinksChanged = { enabled in if !enabled { InstantLinksService.shared.cancelAll() } }
         MaxRemotePreferences.shared.restore()
         // Max ▸ Tidy Group Names: a ⌘-click link group named from its tabs (LinkGroupNames).
         store.linkGroupChanged = { [unowned self] in TidyGroupNamesService.shared.groupChanged($0, store: self.store) }
@@ -272,6 +274,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         store.onChange.append(groupEmoji)
         groupEmoji()
         store.tabChangedSite = { _ in groupAutoColor(); groupEmoji() }
+        MaxRemote.shared.onChange = {
+            TidyTabsService.shared.remoteConfigurationChanged()
+            InstantLinksService.shared.cancelAll()
+            ResponsiveTitles.sharedIfInitialized?.configurationChanged()
+            // A newly authorized service should start with the groups already present as its baseline.
+            groupAutoColor()
+            groupEmoji()
+        }
         // A tip takes the tones of the space its browser window is in (the sidebar may be a
         // floating panel, a child of that window).
         ArcTooltipController.shared.tones = { [unowned self] window in

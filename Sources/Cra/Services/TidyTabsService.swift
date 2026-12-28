@@ -25,7 +25,7 @@ final class TidyTabsService {
 
     @ObservationIgnored var titlesUnavailable: () -> Void = {}
 
-    @ObservationIgnored var appleGroupsUnavailable: () -> Void = {}
+    @ObservationIgnored var groupsUnavailable: () -> Void = {}
 
     @ObservationIgnored var notifyMeUnavailable: () -> Void = {}
 
@@ -99,16 +99,7 @@ extension TidyTabsService {
     func refresh() {
         let now = Self.currentStatus()
         // Invalidate synchronously even if the unavailable status was already cached.
-        if now != .available {
-            downloadsUnavailable()
-            appleGroupsUnavailable()
-            notifyMeUnavailable()
-            if !MaxRemote.shared.isRemote {
-                cancelAll()
-                previewsUnavailable()
-                titlesUnavailable()
-            }
-        }
+        if now != .available, !MaxRemote.shared.isRemote { cancelModelWork() }
         if now != status { status = now }
         else if now != .available, !MaxRemote.shared.isRemote {
             // A repeated unavailable refresh must invalidate work even when the UI cache did not change.
@@ -119,10 +110,17 @@ extension TidyTabsService {
     /// Invalidate work synchronously, including queued reveals, when the endpoint,
     /// credentials, selected backend or feature permissions change.
     func remoteConfigurationChanged() {
+        cancelModelWork()
+        NotificationCenter.default.post(name: AskOnPage.unavailableNotification, object: self)
+    }
+
+    private func cancelModelWork() {
         cancelAll()
         titlesUnavailable()
         previewsUnavailable()
-        NotificationCenter.default.post(name: AskOnPage.unavailableNotification, object: self)
+        downloadsUnavailable()
+        groupsUnavailable()
+        notifyMeUnavailable()
     }
 
     func cancelAll(store: SidebarStore? = nil) {

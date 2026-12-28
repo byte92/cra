@@ -1,8 +1,8 @@
 import Foundation
 
 /// Whether Notify Me's command and tab-menu row are offered for a page. One answer for every place that
-/// lists it, so the command bar and the tab menu agree: with Max ▸ Notify Me off (or Apple
-/// Intelligence unavailable, `PageWatchService.isOn`) it is nowhere, and a page that can't be watched has no row.
+/// lists it. The command bar and tab menu both require a usable local model or the Notify Me
+/// remote grant. A private page or a page that can't be watched has no row.
 @MainActor
 enum PageWatchCommand {
     static let id = "notifyMe"

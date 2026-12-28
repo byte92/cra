@@ -228,10 +228,12 @@ import Foundation
                "remote grants are per feature even when Apple Intelligence is available")
         remote.configure(client: client, isRemote: true, features: [.tidyTabs])
         setenv("CRA_TIDY_FAKE_MODEL", "off", 1)
-        var stoppedTitles = 0, stoppedPreviews = 0, stoppedApple = 0
+        var stoppedTitles = 0, stoppedPreviews = 0, stoppedGroups = 0, stoppedDownloads = 0, stoppedWatches = 0
         f.service.titlesUnavailable = { stoppedTitles += 1 }
         f.service.previewsUnavailable = { stoppedPreviews += 1 }
-        f.service.appleGroupsUnavailable = { stoppedApple += 1 }
+        f.service.groupsUnavailable = { stoppedGroups += 1 }
+        f.service.downloadsUnavailable = { stoppedDownloads += 1 }
+        f.service.notifyMeUnavailable = { stoppedWatches += 1 }
         remote.onChange = { f.service.remoteConfigurationChanged() }
         let privateSpace = f.store.addIncognitoWindow(frame: nil).focusedSpaceID!
         populate(f.store, sid: privateSpace, count: 6)
@@ -244,9 +246,10 @@ import Foundation
         await f.generator.waitFor(1)
         f.service.refresh()
         f.service.refresh()
-        expect(!f.service.modelAvailable && !f.service.currentModelAvailable && stoppedApple == 2
+        expect(!f.service.modelAvailable && !f.service.currentModelAvailable
+               && stoppedGroups == 0 && stoppedDownloads == 0 && stoppedWatches == 0
                && stoppedTitles == 0 && stoppedPreviews == 0 && task?.isCancelled == false,
-               "only Apple work stops on repeated Apple availability changes")
+               "repeated Apple availability checks leave remote work running")
         f.generator.success(1, proposals: [.init(name: "旅行", tabs: [0, 1]), .init(name: "开发", tabs: [2, 3])])
         await task?.value
         f.clock.advance(by: TidyTabs.minimumRun)
@@ -261,6 +264,7 @@ import Foundation
         await stale?.value
         f.clock.advance(by: TidyTabs.minimumRun)
         expect(stoppedTitles == 1 && stoppedPreviews == 1 && stale?.isCancelled == true
+               && stoppedGroups == 1 && stoppedDownloads == 1 && stoppedWatches == 1
                && !f.store.tabGroups(in: f.sid).contains { $0.title == "Stale" },
                "revoking the grant cancels queued work and prevents a stale reply from changing the sidebar")
     }

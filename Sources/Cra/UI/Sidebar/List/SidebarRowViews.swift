@@ -2210,6 +2210,7 @@ struct TabRowModel: Equatable {
     /// Responsive tab titles (ResponsiveTitle.rewrites): the row may show the model's shorter title. With Settings ▸ Max ▸
     /// Responsive tab titles off it shows its page title and asks nothing.
     var responsiveTitle: Bool = false
+    var responsiveRevision: UInt64 = 0
     /// The page the tab shows now, its address: responsive tab titles drop a short title when the row goes to another
     /// page, so a click on a link never leaves the title of the page before on the row (ResponsiveTitleBoard).
     var page: String = ""
@@ -3042,7 +3043,8 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     /// shows at rest: a hover never swaps the title, and a row under the pointer follows a resize.
     private func refreshResponsiveTitle() {
         guard let m = model, let font = titleLabel.font else { return }
-        responsiveTitle.refresh(enabled: m.responsiveTitle, title: m.title, page: m.page, font: font, row: self,
+        let current = m.responsiveTitle && m.responsiveRevision == MaxRemote.shared.revision(for: .responsiveTabTitles)
+        responsiveTitle.refresh(enabled: current, title: m.title, page: m.page, font: font, row: self,
                                 width: {
                                     TabRowTrailing.layout(rowWidth: bounds.width, textX: responsiveTitleX,
                                                           controls: restingTrailingControls).textWidth

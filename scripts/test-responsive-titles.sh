@@ -4,9 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cra-responsive-titles.XXXXXX")"
 trap 'rm -rf "$TEST_DIR"' EXIT
-xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
-  Packages/CraCore/Sources/CraCore/ResponsiveTitle.swift Packages/CraCore/Sources/CraCore/UnspacedScript.swift \
-  Packages/CraCore/Sources/CraCore/TabRowTrailing.swift \
+source scripts/harness-cracore.sh
+xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} "${CRACORE[@]}" \
   Sources/Cra/Services/ResponsiveTitles.swift \
   Tests/ResponsiveTitlesTests.swift \
   -o "$TEST_DIR/responsive-titles-tests"

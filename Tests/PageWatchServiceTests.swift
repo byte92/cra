@@ -12,6 +12,11 @@ enum PageWatchServiceTests {
         let data = FileManager.default.temporaryDirectory.appendingPathComponent("cra-page-watch-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: data) }
         setenv("CRA_DATA_DIR", data.path, 1)
+        if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--loopback", let port = UInt16(CommandLine.arguments[2]) {
+            await remoteWatches(port: port)
+            print("Remote page watch: \(checks) checks passed")
+            return
+        }
         await nothingRunsWhileOffOrWithoutTheModel()
         await theFirstCheckIsABaselineThatOnlyReadsTheSentence()
         await anUnchangedPageAsksNothing()
@@ -51,6 +56,107 @@ enum PageWatchServiceTests {
         await theTimerRunsOnlyWhileWatchesExist()
         await notifyMeAndPageBannersShareOneCenter()
         print("Page watch: \(checks) checks passed")
+    }
+
+    /// Runs only against the loopback recorder. All pages, notifications and dates are synthetic.
+    @MainActor
+    private static func remoteWatches(port: UInt16) async {
+        let remote = MaxRemote.shared
+        let client = try! MaxRemoteClient(baseURL: "http://127.0.0.1:\(port)/v1", model: "watch", apiKey: "test-only")
+        defer { remote.configure(client: nil, isRemote: false, features: []) }
+        let price = Fixture()
+        price.site.serve(before)
+        remote.configure(client: client, isRemote: true, features: [.askOnPage])
+        let w = price.watch()
+        await price.advance(PageWatchService.tickInterval)
+        expect(!price.service.isOn && price.site.loads.isEmpty, "no Apple fallback or fetch without a dedicated watch grant")
+        remote.configure(client: client, isRemote: true, features: [.notifyMe])
+        price.model.available = false
+        price.enabled = false
+        await price.advance(PageWatchService.tickInterval)
+        expect(!price.service.isOn && price.site.loads.isEmpty, "a remote grant does not override the setting")
+        price.enabled = true
+        await price.advance(PageWatchService.tickInterval)
+        expect(price.site.loads.count == 1 && price.site.loads.first?.profilePath == nil, "Default loads without a profile folder")
+        expect(price.current(w.id)?.condition?.limit == 100 && price.center.posted.isEmpty, "numeric condition read at baseline")
+        price.site.serve(after)
+        await price.untilDue(w.id)
+        expect(price.center.posted.first?.body == "$95, was $120", "amounts checked by CraCore against the actual changed lines")
+        await price.untilDue(w.id)
+        expect(price.center.posted.count == 1 && price.model.stages.isEmpty, "unchanged pages never make another model call")
+        let loads = price.site.loads.count
+        price.enabled = false
+        price.service.checkNow(id: w.id)
+        price.enabled = true
+        await price.advance(PageWatchService.tickInterval)
+        expect(price.site.loads.count == loads, "manual checks made while disabled do not queue for later")
+
+        let stock = Fixture()
+        let s = await questionWatch(stock)
+        stock.site.serve(restocked)
+        await stock.untilDue(s.id)
+        expect(stock.current(s.id)?.lastEvent?.outcome == .matched && stock.model.stages.isEmpty,
+               "the chosen line and a follow-up over all changes confirm a match")
+
+        let any = Fixture()
+        let address = kettle + "?secret=hidden-value#private"
+        any.site.serve(before, at: address)
+        let a = any.watch(address, lookFor: "", profile: UUID())
+        await any.settle()
+        any.site.serve(after, at: address)
+        await any.untilDue(a.id)
+        expect(any.current(a.id)?.snapshot == before && any.current(a.id)?.failures == 1,
+               "a non-boolean verdict is a failure and preserves the snapshot")
+        await any.untilDue(a.id)
+        expect(any.center.posted.first?.body == "A new price." && any.model.stages.isEmpty,
+               "a valid change answer notifies after backoff")
+
+        let deleted = Fixture()
+        let profile = UUID()
+        deleted.site.serve(before)
+        deleted.site.hold = true
+        let custom = deleted.watch(lookFor: "hidden-value", profile: profile)
+        await deleted.settle()
+        expect(deleted.site.isHolding && deleted.site.loads.first?.profilePath == "/profiles/\(profile.uuidString)",
+               "a named profile starts in its own folder")
+        deleted.removedProfile = profile
+        deleted.site.hold = false
+        deleted.site.release()
+        await deleted.settle()
+        expect(deleted.current(custom.id)?.lastEvent?.reason == .notAllowed && deleted.current(custom.id)?.snapshot == nil,
+               "deleting a profile during a load discards the page before any model call")
+        await deleted.untilDue(custom.id)
+        expect(deleted.site.loads.count == 1 && deleted.current(custom.id)?.failures == 2 && deleted.model.stages.isEmpty,
+               "a watch for a missing profile cannot retry in Default")
+
+        let revoked = Fixture()
+        revoked.site.hold = true
+        revoked.site.serve(before)
+        let pending = revoked.watch()
+        await revoked.settle()
+        expect(revoked.site.isHolding, "a granted watch starts loading")
+        remote.configure(client: client, isRemote: true, features: [])
+        remote.configure(client: client, isRemote: true, features: [.notifyMe])
+        revoked.site.release()
+        await revoked.settle()
+        expect(revoked.current(pending.id)?.lastCheckedAt == nil && revoked.service.checkingID == nil,
+               "same-turn revoke and regrant discard the old load before any provider call")
+        let privateWatch = revoked.service.add(url: "https://example.com/private", title: "", profileID: nil,
+                                                lookFor: "", interval: .daily, incognito: true)
+        expect((try? privateWatch.get()) == nil, "private windows cannot add background watches")
+
+        let edited = Fixture()
+        edited.site.hold = true
+        edited.site.serve(before)
+        let old = edited.watch(lookFor: "hidden-value")
+        await edited.settle()
+        edited.service.edit(id: old.id, lookFor: "", interval: .hourly)
+        await edited.settle()
+        edited.site.hold = false
+        edited.site.release()
+        await edited.settle()
+        expect(edited.current(old.id)?.snapshot == before && edited.current(old.id)?.condition == nil,
+               "editing during a load cancels the old condition before the first remote call")
     }
 
     // promise: #1310
@@ -243,6 +349,7 @@ enum PageWatchServiceTests {
         let model = Model()
         let center = Center()
         var enabled = true
+        var removedProfile: UUID?
         let fileName: String
         let notifier: PageWatchNotifier
         var service: PageWatchService!
@@ -265,7 +372,10 @@ enum PageWatchServiceTests {
                                        tellBroken: { notifier.tellBroken($0, content: $1) },
                                        watchAdded: { notifier.requestPermissionIfNeeded() },
                                        modelAvailable: { model.available }, enabled: { [unowned self] in self.enabled },
-                                       profilePath: { $0.map { "/profiles/\($0.uuidString)" } }, language: { "English" })
+                                       profilePath: { [unowned self] id in
+                                           guard let id, id != self.removedProfile else { return nil }
+                                           return "/profiles/\(id.uuidString)"
+                                       }, language: { "English" })
             service.start()
         }
 

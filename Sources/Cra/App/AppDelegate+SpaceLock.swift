@@ -20,6 +20,7 @@ extension AppDelegate {
         CraLog.note("space lock: \(locked.isEmpty ? "opened" : "\(locked.count) locked")")
         for w in littleWindows { w.hideWithSpace(store.isLocked(space: w.originSpaceID)) }
         if !locked.isEmpty {
+            if MaxRemote.shared.isRemote { ResponsiveTitles.sharedIfInitialized?.reset() }
             TabHoverCardController.shared.dismiss()
             FolderPreviewController.shared.close(restoreFocus: false, animated: false)
             FavoritePreviewCard.shared.dismiss(animated: false)

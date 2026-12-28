@@ -4,10 +4,8 @@ import Foundation
 import FoundationModels
 #endif
 
-/// 5-Second Previews on the Mac's own Apple Intelligence model (FoundationModels, macOS 26): the
-/// page behind a link, fetched only once its card is asked for, summarized into Arc's answer card.
-/// Chromium fetches the page in the tab's own profile, as a click would load it. The text and the
-/// answer stay on the Mac.
+/// 5-Second Previews: Chromium fetches a page in its profile only once its card is requested.
+/// Remote summarization is separately authorized and excludes the search query and URL path.
 @MainActor
 final class LinkSummaryService {
     static let shared = LinkSummaryService()
@@ -23,25 +21,38 @@ final class LinkSummaryService {
     }
 
     private var cards = LinkSummaryCache()
+    private var cacheRevision = MaxRemote.shared.revision
     private var images: [LinkSummaryRequest: NSImage] = [:]
     private var imageOrder: [LinkSummaryRequest] = []
     private var titles: [LinkSummaryRequest: String] = [:]
 
     private let fetchPage: (LinkSummaryRequest) async -> LinkSummaryFetch.Page?
     private let fetchImage: (URL, Bool) async -> NSImage?
-    private let summarize: (URL, LinkSummaryContent.Extracted, String?, String, @escaping (LinkSummaryPrompt.Answer?) -> Void) async -> LinkSummaryPrompt.Answer?
+    private let summarize: @MainActor (URL, LinkSummaryContent.Extracted, String?, String, @escaping (LinkSummaryPrompt.Answer?) -> Void) async -> LinkSummaryPrompt.Answer?
 
     /// Concrete fetch/model boundaries also let the production lifecycle run on controlled input.
     init(fetch: ((LinkSummaryRequest) async -> LinkSummaryFetch.Page?)? = nil,
          image: ((URL) async -> NSImage?)? = nil,
-         answer: ((URL, LinkSummaryContent.Extracted, String?, String, @escaping (LinkSummaryPrompt.Answer?) -> Void) async -> LinkSummaryPrompt.Answer?)? = nil) {
+         answer: (@MainActor (URL, LinkSummaryContent.Extracted, String?, String, @escaping (LinkSummaryPrompt.Answer?) -> Void) async -> LinkSummaryPrompt.Answer?)? = nil) {
         let transport = LinkSummaryFetch()
         self.fetchPage = fetch ?? { request in await transport.load(request) }
         if let image { self.fetchImage = { url, _ in await image(url) } } else { self.fetchImage = Self.image }
         self.summarize = answer ?? { await Self.ask(url: $0, content: $1, searchQuery: $2, language: $3, partial: $4) }
     }
 
-    var isAvailable: Bool { TidyTabsService.fakeModel || TidyTabsService.shared.currentModelAvailable }
+    var isAvailable: Bool {
+        if MaxRemote.shared.isRemote { return MaxRemote.shared.allows(.fiveSecondPreviews) }
+        return TidyTabsService.fakeModel || TidyTabsService.shared.currentModelAvailable
+    }
+
+    private func refreshCache() {
+        guard cacheRevision != MaxRemote.shared.revision else { return }
+        cacheRevision = MaxRemote.shared.revision
+        cards = LinkSummaryCache()
+        images.removeAll()
+        imageOrder.removeAll()
+        titles.removeAll()
+    }
 
     /// Capture the output language once, so cache lookup and generation cannot disagree.
     static func request(link: URL, profilePath: String?, httpsOnly: Bool, searchQuery: String?) -> LinkSummaryRequest {
@@ -51,6 +62,7 @@ final class LinkSummaryService {
 
     /// A card made before in this exact fetch/model context, finished.
     func cached(_ request: LinkSummaryRequest) -> Card? {
+        refreshCache()
         guard let known = cards.lookup(request) else { return nil }
         return Card(title: known.title, host: known.host, image: images[request], result: known, finished: true)
     }
@@ -59,6 +71,9 @@ final class LinkSummaryService {
     /// owned until it finishes and is cancelled with its parent; completion need not wait for it.
     func load(_ request: LinkSummaryRequest, update: @escaping (Card) -> Void) async {
         guard !Task.isCancelled else { return }
+        refreshCache()
+        let revision = cacheRevision
+        func current() -> Bool { revision == MaxRemote.shared.revision && isAvailable }
         let started = Date()
         let link = request.link
         let host = LinkSummaryPrompt.displayHost(link)
@@ -66,12 +81,12 @@ final class LinkSummaryService {
             if !Task.isCancelled { update(Card(title: host, host: host, finished: true)) }
             return
         }
-        guard !Task.isCancelled, isAvailable else {
+        guard !Task.isCancelled, current() else {
             if !Task.isCancelled { update(Card(title: host, host: host, finished: true)) }
             return
         }
         let content = await Task.detached(priority: .userInitiated) { LinkSummaryContent.extractText(from: page.html) }.value
-        guard !Task.isCancelled, isAvailable else {
+        guard !Task.isCancelled, current() else {
             if !Task.isCancelled { update(Card(title: host, host: host, finished: true)) }
             return
         }
@@ -82,7 +97,7 @@ final class LinkSummaryService {
         let imageURL = content.imageURL(page: page.url).map { LinkSummaryPolicy.fetchURL(for: $0, httpsOnly: request.httpsOnly) }
         let imageTask: Task<Void, Never>? = imageURL.map { url in
             Task { @MainActor in
-                guard !Task.isCancelled, self.isAvailable, let image = await self.fetchImage(url, request.httpsOnly), !Task.isCancelled, self.isAvailable,
+                guard !Task.isCancelled, current(), let image = await self.fetchImage(url, request.httpsOnly), !Task.isCancelled, current(),
                       !box.card.finished || box.card.result != nil else { return }
                 box.card.image = image
                 if box.card.finished { self.remember(image, for: request) }
@@ -91,8 +106,9 @@ final class LinkSummaryService {
         }
         await withTaskCancellationHandler {
             defer { imageTask?.cancel() }
+            guard !Task.isCancelled, current() else { return }
             let final = await summarize(page.url, content, request.searchQuery, request.language) { answer in
-                guard !Task.isCancelled, !box.card.finished, self.isAvailable else { return }
+                guard !Task.isCancelled, !box.card.finished, current() else { return }
                 if let answer {
                     guard let result = LinkSummaryPrompt.result(url: link, title: content.title, answer: answer) else { return }
                     box.card.result = result
@@ -102,7 +118,7 @@ final class LinkSummaryService {
                 }
                 update(box.card)
             }
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, revision == MaxRemote.shared.revision else { return }
             box.card.result = isAvailable ? final.flatMap { LinkSummaryPrompt.result(url: link, title: content.title, answer: $0, final: true) } : nil
             box.card.finished = true
             if box.card.result == nil { box.card.image = nil }
@@ -122,10 +138,12 @@ final class LinkSummaryService {
     /// The small card's title: the page's <title>, nil when the page didn't load.
     func title(_ request: LinkSummaryRequest) async -> String? {
         guard !Task.isCancelled, isAvailable else { return nil }
+        refreshCache()
+        let revision = cacheRevision
         if let known = titles[request] { return known }
-        guard let page = await fetchPage(request), !Task.isCancelled, isAvailable else { return nil }
+        guard let page = await fetchPage(request), !Task.isCancelled, isAvailable, revision == MaxRemote.shared.revision else { return nil }
         let title = await Task.detached(priority: .userInitiated) { LinkSummaryContent.extractText(from: page.html).title }.value
-        guard !Task.isCancelled, isAvailable else { return nil }
+        guard !Task.isCancelled, isAvailable, revision == MaxRemote.shared.revision else { return nil }
         if let title {
             if titles.count >= 40 { titles.removeAll() }
             titles[request] = title
@@ -156,7 +174,7 @@ final class LinkSummaryService {
 
     /// One phase deadline covers fitting, preflight and both possible attempts (Cra, not Arc timing).
     static let modelTimeout: TimeInterval = 18
-    typealias ModelResponse = (LinkSummaryPrompt.Input, @escaping (LinkSummaryPrompt.Answer?) -> Void) async throws -> LinkSummaryPrompt.Answer?
+    typealias ModelResponse = @MainActor (LinkSummaryPrompt.Input, @escaping (LinkSummaryPrompt.Answer?) -> Void) async throws -> LinkSummaryPrompt.Answer?
 
     /// A concrete generation owns only its deadline, task and single terminal continuation.
     @MainActor private final class ModelWork {
@@ -192,20 +210,23 @@ final class LinkSummaryService {
         }
     }
 
-    /// Only the SDK's typed context overflow earns a fresh, smaller second attempt.
+    /// Only a typed context overflow earns a fresh, smaller second attempt.
     static func ask(url: URL, content: LinkSummaryContent.Extracted, searchQuery: String?, language: String,
                     partial: @escaping (LinkSummaryPrompt.Answer?) -> Void,
                     respond: @escaping ModelResponse = { try await LinkSummaryService.respond($0, partial: $1) },
                     clock: Scheduler? = nil) async -> LinkSummaryPrompt.Answer? {
         guard !Task.isCancelled else { return nil }
         let work = ModelWork()
+        let revision = MaxRemote.shared.revision
+        let remote = MaxRemote.shared.isRemote
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 work.continuation = continuation
                 guard !Task.isCancelled else { work.finish(nil); return }
                 work.deadline = (clock ?? LiveScheduler.shared).after(modelTimeout) { work.finish(nil) }
                 let inputs = [false, true].map {
-                    LinkSummaryPrompt.fitted(url: url.absoluteString, content: content, searchQuery: searchQuery, language: language, compact: $0)
+                    LinkSummaryPrompt.fitted(url: remote ? MaxRemotePage.origin(url.absoluteString) : url.absoluteString,
+                                             content: content, searchQuery: remote ? nil : searchQuery, language: language, compact: $0)
                 }
                 work.task = Task { @MainActor in
                     for attempt in inputs.indices {
@@ -214,12 +235,13 @@ final class LinkSummaryService {
                         do {
                             try Task.checkCancellation()
                             guard !work.ended, !work.isCancelled else { return }
+                            guard revision == MaxRemote.shared.revision else { work.finish(nil); return }
                             let answer = try await respond(inputs[attempt]) { answer in
-                                guard accepting, !work.ended, !work.isCancelled, !Task.isCancelled else { return }
+                                guard accepting, !work.ended, !work.isCancelled, !Task.isCancelled, revision == MaxRemote.shared.revision else { return }
                                 partial(answer)
                             }
                             try Task.checkCancellation()
-                            work.finish(answer)
+                            work.finish(revision == MaxRemote.shared.revision ? answer : nil)
                             return
                         } catch {
                             guard !work.ended, !work.isCancelled, !Task.isCancelled else { work.finish(nil); return }
@@ -240,6 +262,7 @@ final class LinkSummaryService {
     }
 
     private static func isContextOverflow(_ error: Error) -> Bool {
+        if error as? MaxRemoteError == .contextOverflow { return true }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) { return LanguageModelFailure(error) == .contextWindow }
         #endif
@@ -247,6 +270,15 @@ final class LinkSummaryService {
     }
 
     private static func respond(_ input: LinkSummaryPrompt.Input, partial: @escaping (LinkSummaryPrompt.Answer?) -> Void) async throws -> LinkSummaryPrompt.Answer? {
+        if MaxRemote.shared.isRemote {
+            guard let client = MaxRemote.shared.client(for: .fiveSecondPreviews) else { return nil }
+            let raw = try await client.complete(instructions: MaxRemotePage.previewInstructions, prompt: input.prompt) { text in
+                if let card = MaxRemotePage.preview(text, partial: true) { partial(card) }
+            }
+            try Task.checkCancellation()
+            guard let answer = MaxRemotePage.preview(raw) else { throw MaxRemoteError.invalidResponse }
+            return answer
+        }
         if TidyTabsService.fakeModel {
             let answer = LinkSummaryPrompt.fakeAnswer(content: input.content)
             try await Task.sleep(for: .seconds(0.6))

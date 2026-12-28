@@ -1,0 +1,84 @@
+import Foundation
+
+/// Live service calls, store and model parsing. Only the web page, image and model server are fixtures.
+@main @MainActor
+enum MaxRemoteHarness {
+    static func check(_ condition: Bool, _ what: String) {
+        if !condition {
+            FileHandle.standardError.write(Data("FAIL: \(what)\n".utf8))
+            exit(1)
+        }
+    }
+
+    static func main() async throws {
+        guard let port = CommandLine.arguments.last.flatMap(UInt16.init), port != 0 else { exit(2) }
+        let client = try MaxRemoteClient(baseURL: "http://127.0.0.1:\(port)/v1", model: "fixture", apiKey: "test-only")
+        let clock = ManualScheduler()
+        let store = SidebarStore(clock: clock)
+        let sid = store.spaces.keys.first!
+        let address = "https://example.test/hidden-route?token=hidden-id#hidden-fragment"
+        let remote = MaxRemote.shared
+        let tabs = TidyTabsService.shared
+        let browser = BrowserManager()
+        store.settings.askOnPage = true
+        store.settings.tidyTabs = true
+        store.settings.tidyTabTitles = true
+        store.settings.fiveSecondPreviews = true
+        let ask = AskOnPageService(browsers: browser, settingsStore: store, enabled: { store.settings.askOnPage }, clock: clock)
+        let preview = LinkSummaryService(fetch: { request in
+            .init(html: "<html><head><title>Opening hours</title></head><body>"
+                  + String(repeating: "The observatory is open every day from 09:30 until 18:00. ", count: 25)
+                  + "</body></html>", url: request.link)
+        }, image: { _ in nil })
+        let request = LinkSummaryRequest(link: URL(string: address)!, profilePath: nil, httpsOnly: true,
+                                         searchQuery: "hidden-search", language: "English")
+        for index in 0..<6 {
+            let url = address + "\(index)"
+            store.createTab(url: url, title: index == 0 ? url : "Project tab \(index)", in: sid, select: false)
+        }
+        check(!tabs.currentModelAvailable && !tabs.offers(sid, store: store), "Apple model disabled")
+        remote.configure(client: client, isRemote: true, features: [])
+        check(!ask.ask("No permission?", language: "English") && browser.pending == nil, "no page access without a grant")
+        check(tabs.tidy(sid, store: store) == nil && !preview.isAvailable, "no requests without grants")
+        remote.configure(client: client, isRemote: true, features: Set(MaxRemoteFeature.allCases))
+        check(tabs.offers(sid, store: store) && !tabs.currentModelAvailable, "independent of Apple Intelligence")
+        let task = tabs.tidy(sid, store: store)
+        await task?.value
+        clock.advance(by: TidyTabs.minimumRun)
+        let groups = store.tabGroups(in: sid)
+        check(Set(groups.compactMap(\.title)) == ["Research", "Projects"] && groups.allSatisfy { $0.children.count == 3 },
+              "Tidy Tabs applied validated groups")
+        check(store.integrityProblems().isEmpty, "sidebar remains valid")
+
+        let id = store.createTab(url: address, title: "Swift structured concurrency documentation", in: sid, select: false).id
+        let titles = TidyTitlesService()
+        store.tabPinned = { [weak store] id in
+            if let store { titles.tabPinned(id, store: store) }
+        }
+        store.pinTab(id)
+        for _ in 0..<500 where store.item(id)?.title == nil {
+            try await Task.sleep(for: .milliseconds(10))
+            clock.advance(by: 0.1)
+        }
+        check(store.item(id)?.title == "Concurrency", "Tidy Tab Titles renamed the pinned tab after a compact retry")
+
+        check(ask.ask("When does it open?", language: "English"), "Ask on Page can read the fixture")
+        browser.reply(.init(url: address, title: "Observatory", text: "The observatory opens at 09:30. It closes at 18:00."))
+        for _ in 0..<500 where ask.isLoading {
+            try await Task.sleep(for: .milliseconds(10))
+            clock.advance(by: 0.02)
+        }
+        let answer = ask.messages.first?.answer
+        check(answer?.text == "It opens at 09:30." && answer?.hasVerifiedQuote == true, "Ask on Page verified the streamed citation")
+
+        var cards: [LinkSummaryService.Card] = []
+        await preview.load(request) { cards.append($0) }
+        check(cards.last?.finished == true && cards.last?.result?.quickSummary == "Daily observatory opening hours",
+              "5-Second Previews rendered a summary")
+        check(cards.contains { !$0.finished && $0.result != nil }, "preview included a partial update")
+        check(preview.cached(request) != nil, "completed preview cached")
+        remote.configure(client: nil, isRemote: false, features: [])
+        ask.refresh()
+        check(preview.cached(request) == nil && ask.messages.isEmpty, "switching providers clears cached results and history")
+    }
+}

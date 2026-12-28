@@ -17,6 +17,14 @@ struct TidyTitlesModelTests {
 
     @MainActor
     static func main() async throws {
+        let raw = #"{"filtered":"  北京  天气 ","rewritten":"天气"}"#
+        let answer = try TidyTitlesModel.remoteAnswer(Data(raw.utf8))
+        expect(answer.filtered == "北京 天气" && answer.rewritten == "天气", "clean the two remote title fields")
+        for invalid in [#"{"filtered":"Title"}"#, #"{"filtered":"A","rewritten":4}"#,
+                        #"{"filtered":"A","rewritten":"  "}"#, #"{"filtered":"A\u0000B","rewritten":"B"}"#,
+                        #"{"filtered":"A","rewritten":"B"} trailing"#] {
+            expect((try? TidyTitlesModel.remoteAnswer(Data(invalid.utf8))) == nil, "reject invalid title JSON and display text")
+        }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             let schema = String(decoding: try JSONEncoder().encode(TidyTitleAnswer.generationSchema), as: UTF8.self)

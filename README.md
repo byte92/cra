@@ -4,6 +4,11 @@
 
 <h1 align="center">Cra</h1>
 
+> **Fork feature · [OpenAI-compatible Max setup / 中文配置说明](docs/max-openai.md)**
+>
+> Build this branch with `scripts/dev.sh --bundle` to try the optional remote provider in CraDev.
+> The download links below install upstream Cra. Keep test data in the development build.
+
 <p align="center">
   A native macOS browser with a sidebar instead of a tab strip.<br>
   Free and open-source, built to replace Arc one to one.
@@ -82,7 +87,7 @@ layer built in, so sites and Chrome extensions work as they do in Chrome.
 | Peek | ✅ |
 | Netflix, Disney+, Spotify and other DRM streaming | ✅ In Safari's engine with Apple's FairPlay; Disney+ and Prime Video [confirmed playing signed in](docs/protected-media.md#confirmed-playing). Not only a fixed list: [any site whose Widevine fails](docs/protected-media.md#widevine-that-fails) moves to Safari's engine by itself, signed in |
 | Notes | Left out: Arc itself no longer makes new Notes |
-| Arc Max | Ask on Page, Instant Links, Tidy Tabs, Tidy Tab Titles, Tidy Downloads, Notify Me and 5-Second Previews, on the Mac's Apple Intelligence; only Instant Links' search queries leave the Mac, to the search engine |
+| Arc Max | Ask on Page, Instant Links, Tidy Tabs, Tidy Tab Titles, Tidy Downloads, Notify Me and 5-Second Previews, using Apple Intelligence by default. This fork can send questions, page excerpts and titles to an [opt-in Chat Completions endpoint](docs/max-openai.md) |
 
 The [roadmap](https://crabrowser.app/roadmap) lists what's next.
 
@@ -158,6 +163,8 @@ features. One rule keeps that pace from breaking things.
 The rules are in [docs/testing.md](docs/testing.md).
 
 ## Privacy and security
+
+**Remote Max in this fork.** Choosing an endpoint and enabling a feature allows that provider to receive its inputs, including page text for previews on hover. [See what each feature sends](docs/max-openai.md). These controls are separate from the upstream analytics settings described below.
 
 Cra has no account, and it shares nothing about how you use it unless you turn that on:
 anonymous daily usage stats and crash reports, never the sites you visit

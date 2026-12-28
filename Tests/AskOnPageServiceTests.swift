@@ -36,6 +36,7 @@ enum AskOnPageServiceTests {
         FindBarInWindowHarnessTests.run()
         LinkPreviewBubbleHarnessTests.run()
         await AskOnPageControllerTests.run()
+        try await remoteConsentAndPageContext()
         await streamingAndHistory()
         await aFollowUpKeepsItsOwnCurrentQuestionAndAnswer()
         await invalidationAndTimeout()
@@ -48,6 +49,35 @@ enum AskOnPageServiceTests {
         try await schemaAndCompleteness()
         modelErrorsPickTheRetry()
         print("Ask on Page service: \(checks) checks passed (controlled provider)")
+    }
+
+    private static func remoteConsentAndPageContext() async throws {
+        let remote = MaxRemote.shared
+        let client = try MaxRemoteClient(baseURL: "https://stub.invalid", model: "test", apiKey: "")
+        defer { remote.configure(client: nil, isRemote: false, features: []) }
+        let browser = BrowserManager(), provider = Provider()
+        let service = AskOnPageService(browsers: browser, enabled: { true }, clock: ManualScheduler(), generate: provider.stream)
+        remote.configure(client: client, isRemote: true, features: [.fiveSecondPreviews])
+        expect(!service.ask("Private?", language: "English") && browser.pending == nil, "a different feature grant cannot start page extraction")
+        remote.configure(client: client, isRemote: true, features: [.askOnPage])
+        let sensitive = AskOnPagePrompt.Page(url: "https://example.test/secret?access_token=hidden#fragment",
+                                             title: page.title, text: page.text)
+        expect(service.ask("When does it open?", language: "English"), "explicit remote permission enables Ask")
+        browser.reply(sensitive)
+        await provider.started(1)
+        let fitted = provider.requests[0]
+        expect(fitted.estimatedTokenCount && fitted.prompt.contains("https://example.test") && !fitted.prompt.contains("secret")
+               && !fitted.prompt.contains("hidden") && !fitted.prompt.contains("fragment"), "the remote adapter uses its own budget and origin-only URL")
+        provider.complete(quoted)
+        await settled(service)
+        service.ask("And when does it close?", language: "English")
+        browser.reply(sensitive)
+        await provider.started(2)
+        expect(provider.requests[1].turns.first?.question == "When does it open?", "the same remote provider receives the prior QA pair")
+        remote.configure(client: client, isRemote: true, features: [.askOnPage])
+        service.refresh()
+        provider.complete(quoted)
+        expect(service.messages.isEmpty && service.current == nil, "changing credentials invalidates all history and pending answers")
     }
 
     private static func streamingAndHistory() async {

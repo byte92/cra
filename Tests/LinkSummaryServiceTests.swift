@@ -44,6 +44,7 @@ import FoundationModels
     static func main() async {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
+        await remotePreviewConsentAndRetry()
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             guidedSchemaAndOptionalPartials()
@@ -71,6 +72,34 @@ import FoundationModels
         await deadlineEndsIgnoringFetch()
         await deadlineRejectsLateModelPartials()
         print("Link summary lifecycle: \(checks) checks passed")
+    }
+
+    private static func remotePreviewConsentAndRetry() async {
+        let remote = MaxRemote.shared
+        let client = try! MaxRemoteClient(baseURL: "https://stub.invalid", model: "test", apiKey: "")
+        defer { remote.configure(client: nil, isRemote: false, features: []) }
+        let service = LinkSummaryService(fetch: { _ in .init(html: "<p>Article body</p>", url: link) },
+                                         answer: { _, _, _, _, _ in answer })
+        remote.configure(client: client, isRemote: true, features: [.askOnPage])
+        expect(!service.isAvailable, "permission to ask questions cannot authorize hover previews")
+        remote.configure(client: client, isRemote: true, features: [.fiveSecondPreviews])
+        expect(service.isAvailable, "the preview grant is independent of Apple's model")
+        let request = request(query: "private search")
+        await service.load(request) { _ in }
+        expect(service.cached(request) != nil, "a completed preview is cached for this provider")
+        remote.configure(client: client, isRemote: true, features: [.fiveSecondPreviews])
+        expect(service.cached(request) == nil, "a new provider cannot reuse old preview data")
+        var prompts: [String] = []
+        let result = await LinkSummaryService.ask(url: URL(string: "https://example.test/private?token=secret#fragment")!,
+            content: .init(bodyText: String(repeating: "Article ", count: 500)), searchQuery: "sensitive query", language: "English",
+            partial: { _ in }, respond: { input, _ in
+                prompts.append(input.prompt)
+                if prompts.count == 1 { throw MaxRemoteError.contextOverflow }
+                return answer
+            })
+        expect(result == answer && prompts.count == 2 && prompts[1].utf8.count < prompts[0].utf8.count, "a remote context overflow retries with compact input")
+        expect(prompts.allSatisfy { $0.contains("https://example.test") && !$0.contains("private") && !$0.contains("secret")
+                                   && !$0.contains("fragment") && !$0.contains("sensitive query") }, "both attempts omit private URL components and search terms")
     }
 
     #if canImport(FoundationModels)

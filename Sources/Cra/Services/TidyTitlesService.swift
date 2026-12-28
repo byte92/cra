@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import Observation
 
-/// Tidy Tab Titles on the Mac's Apple Intelligence model: a tab you pin gets a short name (Arc Max's
+/// Tidy Tab Titles: a tab you pin gets a short name (Arc Max's
 /// renamePinnedTabs). The name becomes the tab's custom title, as in Arc, and the row plays Arc's
 /// rename (TabRowView.playTidyRename): the old title sweeps into the new one with sparkles, and
 /// "Double-click to rename" shows under it for a few seconds.
@@ -89,13 +89,20 @@ extension TidyTitlesService {
         pending.forEach { $0.cancel() }
     }
 
+    private var eligibleModel: Bool {
+        if MaxRemote.shared.isRemote { return MaxRemote.shared.allows(.tidyTabTitles) }
+        return modelAvailable()
+    }
+
     /// The store saw a tab pinned. Ask for a name if the setting is on and the model can run.
     func tabPinned(_ id: UUID, store: SidebarStore) {
-        guard store.settings.tidyTabTitles, modelAvailable(), requests[id] == nil,
+        guard store.settings.tidyTabTitles, eligibleModel, !store.isIncognito(item: id), requests[id] == nil,
               let item = store.item(id), item.title == nil, let tab = item.tab,
               !item.isEmptyTab, store.isPinned(id) else { return }
         let shown = TidyTitleRules.arc.tidy(item.displayTitle, url: tab.url)
-        let title = item.displayTitle
+        let revision = MaxRemote.shared.revision
+        let title = MaxRemote.shared.isRemote ? TidyTabsModel.remoteTitle(item.displayTitle, url: tab.url) : item.displayTitle
+        guard !title.isEmpty else { return }
         let url = tab.url
         let language = Locale.preferredLanguages.first.flatMap {
             Locale(identifier: "en_US").localizedString(forLanguageCode: $0)
@@ -106,7 +113,12 @@ extension TidyTitlesService {
         requests[id] = request
         let generate = self.generate
         requests[id]?.task = Task { @MainActor [weak self, weak store] in
-            guard !Task.isCancelled, self?.requests[id]?.token == request.token, store != nil else { return }
+            guard !Task.isCancelled, self?.requests[id]?.token == request.token,
+                  revision == MaxRemote.shared.revision, store?.settings.tidyTabTitles == true,
+                  store?.isIncognito(item: id) == false else {
+                self?.finish(id, token: request.token)
+                return
+            }
             let answer = await generate(title, url, language)
             guard !Task.isCancelled else { self?.finish(id, token: request.token); return }
             self?.generated(answer, for: id, token: request.token, store: store)
@@ -130,7 +142,7 @@ extension TidyTitlesService {
     private func apply(_ answer: TidyTitles.Answer, to id: UUID, token: UUID, store: SidebarStore?) {
         guard let request = requests[id], request.token == token else { return }
         requests[id]?.reveal = nil
-        guard modelAvailable() else { finish(id, token: token); return }
+        guard eligibleModel, store?.isIncognito(item: id) == false else { finish(id, token: token); return }
         let now = store?.item(id)
         let shown = now.flatMap { item in
             item.tab.map { TidyTitleRules.arc.tidy(item.displayTitle, url: $0.url) }
@@ -165,10 +177,17 @@ extension TidyTitlesService {
     /// A title has just two bounded attempts. Only an exact context overflow earns the second.
     static func ask(title: String, url: String, language: String,
                     respond: @escaping @MainActor (String, String, Int) async throws -> TidyTitles.Answer = { instructions, prompt, limit in
-                        try await TidyTitlesModel.respond(instructions: instructions, prompt: prompt, responseLimit: limit)
+                        if MaxRemote.shared.isRemote {
+                            guard let client = MaxRemote.shared.client(for: .tidyTabTitles) else { throw CancellationError() }
+                            let raw = try await client.complete(instructions: TidyTitlesModel.remoteInstructions(instructions), prompt: prompt)
+                            try Task.checkCancellation()
+                            guard let data = MaxRemoteJSON.object(raw) else { throw MaxRemoteError.invalidResponse }
+                            return try TidyTitlesModel.remoteAnswer(data)
+                        }
+                        return try await TidyTitlesModel.respond(instructions: instructions, prompt: prompt, responseLimit: limit)
                     }) async -> TidyTitles.Answer? {
         guard !Task.isCancelled else { return nil }
-        if let fake = fakeAnswer(title) { return fake }
+        if !MaxRemote.shared.isRemote, let fake = fakeAnswer(title) { return fake }
         let instructions = TidyTitles.instructions(language: language)
         for attempt in 0..<2 {
             do {
@@ -180,7 +199,7 @@ extension TidyTitlesService {
             } catch is CancellationError {
                 return nil
             } catch {
-                let overflow = TidyTitlesModel.isContextOverflow(error)
+                let overflow = (error as? MaxRemoteError) == .contextOverflow || TidyTitlesModel.isContextOverflow(error)
                 if TidyTitles.shouldRetry(attempt: attempt, contextOverflow: overflow, cancelled: Task.isCancelled) { continue }
                 if !Task.isCancelled {
                     CraLog.note(overflow ? "Tidy Tab Titles: the request exceeded its context budget" : "Tidy Tab Titles: model generation failed")

@@ -5,17 +5,15 @@ import Observation
 import FoundationModels
 #endif
 
-/// Tidy Tabs on the Mac's own Apple Intelligence model (FoundationModels, macOS 26): free, and
-/// nothing leaves the Mac. Arc sent the same "id: title" list to its server (Arc Max). Without
-/// Apple Intelligence (an older macOS, a Mac that can't run it, or it is off) the Tidy button
-/// doesn't show at all. What the answer does to the sidebar is TidyTabs (CraCore) and the store.
+/// Tidy Tabs uses Apple Intelligence by default. A configured endpoint needs its own
+/// Tidy Tabs permission. CraCore and the store decide how to apply either model's plan.
 @MainActor @Observable
 final class TidyTabsService {
     /// Read again when Cra comes to the front and while Settings shows it, so turning Apple
     /// Intelligence on in System Settings shows the button without a relaunch.
     private(set) var status: Status = .needsNewerMacOS {
         didSet {
-            if status != .available {
+            if status != .available, !MaxRemote.shared.isRemote {
                 NotificationCenter.default.post(name: AskOnPage.unavailableNotification, object: self)
             }
         }
@@ -26,6 +24,8 @@ final class TidyTabsService {
     @ObservationIgnored var previewsUnavailable: () -> Void = {}
 
     @ObservationIgnored var titlesUnavailable: () -> Void = {}
+
+    @ObservationIgnored var appleGroupsUnavailable: () -> Void = {}
 
     @ObservationIgnored var notifyMeUnavailable: () -> Void = {}
 
@@ -99,12 +99,30 @@ extension TidyTabsService {
     func refresh() {
         let now = Self.currentStatus()
         // Invalidate synchronously even if the unavailable status was already cached.
-        if now != .available { cancelAll(); downloadsUnavailable(); previewsUnavailable(); titlesUnavailable(); notifyMeUnavailable() }
+        if now != .available {
+            downloadsUnavailable()
+            appleGroupsUnavailable()
+            notifyMeUnavailable()
+            if !MaxRemote.shared.isRemote {
+                cancelAll()
+                previewsUnavailable()
+                titlesUnavailable()
+            }
+        }
         if now != status { status = now }
-        else if now != .available {
+        else if now != .available, !MaxRemote.shared.isRemote {
             // A repeated unavailable refresh must invalidate work even when the UI cache did not change.
             NotificationCenter.default.post(name: AskOnPage.unavailableNotification, object: self)
         }
+    }
+
+    /// Invalidate work synchronously, including queued reveals, when the endpoint,
+    /// credentials, selected backend or feature permissions change.
+    func remoteConfigurationChanged() {
+        cancelAll()
+        titlesUnavailable()
+        previewsUnavailable()
+        NotificationCenter.default.post(name: AskOnPage.unavailableNotification, object: self)
     }
 
     func cancelAll(store: SidebarStore? = nil) {
@@ -118,7 +136,10 @@ extension TidyTabsService {
         if let token = runs[key]?.token { finish(key, token: token) }
     }
 
-    private var eligibleModel: Bool { availability?() ?? currentModelAvailable }
+    private var eligibleModel: Bool {
+        if MaxRemote.shared.isRemote { return MaxRemote.shared.allows(.tidyTabs) }
+        return availability?() ?? currentModelAvailable
+    }
 
     private static func currentStatus() -> Status {
         // A test copy can stand in a fixed model (CRA_TIDY_FAKE_MODEL=1) where Apple Intelligence is off,
@@ -172,7 +193,8 @@ extension TidyTabsService {
 
     /// Whether the divider may show Tidy for this space now.
     func offers(_ sid: UUID, store: SidebarStore) -> Bool {
-        modelAvailable && store.settings.tidyTabs && store.canTidy(sid)
+        let available = MaxRemote.shared.isRemote ? MaxRemote.shared.allows(.tidyTabs) : modelAvailable
+        return available && store.settings.tidyTabs && store.canTidy(sid)
     }
 
     /// The retained provider task completes after its outcome has scheduled/applied the minimum
@@ -184,30 +206,40 @@ extension TidyTabsService {
         if let old = runs[key], old.store !== store { finish(key, token: old.token) }
         guard store.settings.tidyTabs, eligibleModel, store.canTidy(sid),
               runs[key] == nil, !store.tidyingSpaces.contains(sid), let space = store.space(sid) else { return nil }
+        let remote = MaxRemote.shared.isRemote
         let loose = store.tidyCandidates(sid).prefix(TidyTabs.maximumTabs)
         let tabs = loose.map { item in
-            TidyTabs.Tab(id: item.id, title: item.displayTitle, host: item.tab.flatMap { URL(string: $0.url)?.host() } ?? "")
+            let url = item.tab?.url ?? ""
+            let title = remote ? TidyTabsModel.remoteTitle(item.displayTitle, url: url) : item.displayTitle
+            return TidyTabs.Tab(id: item.id, title: title, host: URL(string: url)?.host ?? "")
         }
         let groups = store.tabGroups(in: sid).map { TidyTabs.ExistingGroup(id: $0.id, name: $0.title ?? "") }
-        guard let request = TidyTabs.request(tabs: tabs, existingGroups: groups, maximumBytes: TidyTabsModel.promptByteLimit,
-                                             listingExistingGroups: TidyTabsModel.listsExistingGroups,
+        guard let request = TidyTabs.request(tabs: tabs, existingGroups: groups,
+                                             maximumBytes: remote ? TidyTabs.maximumPromptBytes : TidyTabsModel.promptByteLimit,
+                                             listingExistingGroups: remote || TidyTabsModel.listsExistingGroups,
                                              language: LinkGroupNames.language()) else { return nil }
         let run = Run(store: store, today: space.todayContainerID, started: store.clock.now)
         runs[key] = run
         store.setTidying(sid, true)
-        let generate = self.generate, name = self.name, token = run.token
-        let task = Task { @MainActor [weak self] in
+        // A remote model supplies final group names in the first and only request.
+        let generate = self.generate, name = remote ? nil : self.name, token = run.token
+        let revision = MaxRemote.shared.revision
+        let task = Task { @MainActor [weak self, weak store] in
             await withTaskCancellationHandler {
                 do {
                     try Task.checkCancellation()
+                    guard store?.settings.tidyTabs == true, store?.isIncognito(space: sid) == false,
+                          revision == MaxRemote.shared.revision else { throw CancellationError() }
                     let answer = try await generate(request)
+                    try Task.checkCancellation()
                     let plan = try await Self.named(answer, by: name)
                     self?.generated(.success(answer, plan), key: key, token: token)
                 } catch is CancellationError {
                     self?.finish(key, token: token)
                 } catch {
                     CraLog.note(error is TidyTabsModel.Failure ? "Tidy Tabs: model unavailable or context limit" : "Tidy Tabs: generation failed")
-                    if Task.isCancelled { self?.finish(key, token: token) }
+                    // An endpoint failure should allow a deliberate retry without opening more tabs.
+                    if Task.isCancelled || remote { self?.finish(key, token: token) }
                     else { self?.generated(.failure(request), key: key, token: token) }
                 }
             } onCancel: { [weak self] in
@@ -220,8 +252,9 @@ extension TidyTabsService {
 
     /// The plan of an answer, each new group named from its own tabs (TidyTabs+Names, #2167). The adapter may have
     /// reduced the request, so only the one it answered counts.
-    private static func named(_ answer: TidyTabsModel.Answer, by name: Name) async throws -> TidyTabs.Plan {
+    private static func named(_ answer: TidyTabsModel.Answer, by name: Name?) async throws -> TidyTabs.Plan {
         let plan = answer.request.plan(answer.proposals)
+        guard let name else { return plan }
         var names: [String?] = []
         for group in plan.newGroups {
             try Task.checkCancellation()
@@ -272,6 +305,13 @@ extension TidyTabsService {
     }
 
     private static func ask(_ request: TidyTabs.Request) async throws -> TidyTabsModel.Answer {
+        if MaxRemote.shared.isRemote {
+            guard let client = MaxRemote.shared.client(for: .tidyTabs) else { throw CancellationError() }
+            let raw = try await client.complete(instructions: TidyTabsModel.remoteInstructions(for: request), prompt: request.prompt)
+            try Task.checkCancellation()
+            guard let data = MaxRemoteJSON.object(raw) else { throw MaxRemoteError.invalidResponse }
+            return try TidyTabsModel.remoteAnswer(data, for: request)
+        }
         if fakeModel { return try await fakeAnswer(request) }
         return try await TidyTabsModel.group(request)
     }

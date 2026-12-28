@@ -175,7 +175,7 @@ final class LittleFindBar {
     private func syncAsk() {
         guard let ask else { return }
         let enabled = AskOnPagePolicy.offered(in: kind, setting: store?.settings.askOnPage == true,
-                                              modelAvailable: AskOnPageLocalModel.isAvailable && TidyTabsService.shared.currentModelAvailable)
+                                              modelAvailable: AskOnPageService.modelAvailable)
         if ask.state.enabled != enabled {
             ask.state.enabled = enabled
             if !enabled { ask.reset() }

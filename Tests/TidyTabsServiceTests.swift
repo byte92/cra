@@ -16,6 +16,7 @@ import Foundation
         await emptyAndFittedSuccess()
         await settingsOffOn()
         await availabilityChanges()
+        try await remoteLifecycle()
         await removedSpace()
         await independentTargets()
         await cancelledTask()
@@ -211,6 +212,57 @@ import Foundation
                && f.service.tidy(f.sid, store: f.store) == nil,
                "production default fresh eligibility guards both delayed apply and public entry")
         setenv("CRA_TIDY_FAKE_MODEL", "1", 1)
+    }
+
+    private static func remoteLifecycle() async throws {
+        let f = Fixture(useFreshModel: true)
+        let remote = MaxRemote.shared
+        let client = try MaxRemoteClient(baseURL: "https://example.invalid/v1", model: "fixture", apiKey: "")
+        defer {
+            remote.onChange = nil
+            remote.configure(client: nil, isRemote: false, features: [])
+            setenv("CRA_TIDY_FAKE_MODEL", "1", 1)
+        }
+        remote.configure(client: client, isRemote: true, features: [.tidyTabTitles])
+        expect(!f.service.offers(f.sid, store: f.store) && f.service.tidy(f.sid, store: f.store) == nil,
+               "remote grants are per feature even when Apple Intelligence is available")
+        remote.configure(client: client, isRemote: true, features: [.tidyTabs])
+        setenv("CRA_TIDY_FAKE_MODEL", "off", 1)
+        var stoppedTitles = 0, stoppedPreviews = 0, stoppedApple = 0
+        f.service.titlesUnavailable = { stoppedTitles += 1 }
+        f.service.previewsUnavailable = { stoppedPreviews += 1 }
+        f.service.appleGroupsUnavailable = { stoppedApple += 1 }
+        remote.onChange = { f.service.remoteConfigurationChanged() }
+        let privateSpace = f.store.addIncognitoWindow(frame: nil).focusedSpaceID!
+        populate(f.store, sid: privateSpace, count: 6)
+        expect(f.service.tidy(privateSpace, store: f.store) == nil, "never send a private space")
+        f.store.settings.tidyTabs = false
+        expect(f.service.tidy(f.sid, store: f.store) == nil, "a grant does not override the feature switch")
+        f.store.settings.tidyTabs = true
+        let task = f.service.tidy(f.sid, store: f.store)
+        expect(task != nil, "the authorized endpoint works without an Apple model")
+        await f.generator.waitFor(1)
+        f.service.refresh()
+        f.service.refresh()
+        expect(!f.service.modelAvailable && !f.service.currentModelAvailable && stoppedApple == 2
+               && stoppedTitles == 0 && stoppedPreviews == 0 && task?.isCancelled == false,
+               "only Apple work stops on repeated Apple availability changes")
+        f.generator.success(1, proposals: [.init(name: "旅行", tabs: [0, 1]), .init(name: "开发", tabs: [2, 3])])
+        await task?.value
+        f.clock.advance(by: TidyTabs.minimumRun)
+        expect(f.names.asked.isEmpty && f.store.tabGroups(in: f.sid).compactMap(\.title) == ["旅行", "开发"],
+               "remote grouping keeps final names without calling another model")
+        f.store.createTab(url: "https://example.org/new", in: f.sid, select: false)
+        expect(f.service.offers(f.sid, store: f.store), "an authorized remote request is offered while Apple is off")
+        let stale = f.service.tidy(f.sid, store: f.store)
+        await f.generator.waitFor(2)
+        remote.configure(client: client, isRemote: true, features: [])
+        f.generator.success(2, proposals: [.init(name: "Stale", tabs: [0, 1])])
+        await stale?.value
+        f.clock.advance(by: TidyTabs.minimumRun)
+        expect(stoppedTitles == 1 && stoppedPreviews == 1 && stale?.isCancelled == true
+               && !f.store.tabGroups(in: f.sid).contains { $0.title == "Stale" },
+               "revoking the grant cancels queued work and prevents a stale reply from changing the sidebar")
     }
 
     private static func removedSpace() async {

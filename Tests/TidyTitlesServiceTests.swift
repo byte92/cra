@@ -19,6 +19,7 @@ enum TidyTitlesServiceTests {
         splitDropEndsPicks()
         await unavailableBeforeApply()
         await availabilityRefresh()
+        try await remoteLifecycle()
         await freshAvailabilityBeforeReveal()
         await cancelledBeforeGeneration()
         await offOnRejectsLateCompletion()
@@ -472,6 +473,49 @@ enum TidyTitlesServiceTests {
         scheduled.clock.advance(by: 10)
         expect(scheduled.store.item(scheduled.id)?.title == nil,
                "destroying the service cancels its scheduled reveal")
+    }
+
+    @MainActor
+    private static func remoteLifecycle() async throws {
+        let f = Fixture()
+        let remote = MaxRemote.shared
+        let client = try MaxRemoteClient(baseURL: "https://example.invalid/v1", model: "fixture", apiKey: "")
+        defer {
+            remote.onChange = nil
+            remote.configure(client: nil, isRemote: false, features: [])
+        }
+        remote.onChange = { f.service?.cancelAll() }
+        remote.configure(client: client, isRemote: true, features: [.tidyTabs])
+        f.store.pinTab(f.id)
+        await turn()
+        expect(f.generator.count == 0, "Tidy Tabs permission cannot authorize pinned-title requests")
+        remote.configure(client: client, isRemote: true, features: [.tidyTabTitles])
+        f.available = false
+        let sid = f.store.addIncognitoWindow(frame: nil).focusedSpaceID!
+        let privateTab = f.store.createTab(url: "https://example.org/private", title: "Private", in: sid, pinned: true)
+        f.service?.tabPinned(privateTab.id, store: f.store)
+        await turn()
+        expect(f.generator.count == 0, "do not send private tab titles even when called directly")
+        f.service?.tabPinned(f.id, store: f.store)
+        await f.generator.waitFor(1)
+        await f.resolveForReveal(1, with: "Stale remote title")
+        remote.configure(client: client, isRemote: true, features: [])
+        f.clock.advance(by: 1)
+        expect(f.store.item(f.id)?.title == nil, "a revoked title grant cancels a scheduled remote rename")
+        remote.configure(client: client, isRemote: true, features: [.tidyTabTitles])
+        f.service?.tabPinned(f.id, store: f.store)
+        await f.generator.waitFor(2)
+        await f.resolveForReveal(2, with: "Current remote title")
+        f.clock.advance(by: 1)
+        expect(f.store.item(f.id)?.title == "Current remote title", "authorized remote titles work without an Apple model")
+        var calls = 0
+        let answer = await TidyTitlesService.ask(title: "Title", url: "https://example.org/article?secret", language: "English") {
+            _, prompt, _ in
+            calls += 1
+            expect(!prompt.contains("secret"), "title prompts omit query strings")
+            throw MaxRemoteError.contextOverflow
+        }
+        expect(answer == nil && calls == 2, "a remote title overflow permits only one compact retry")
     }
 
     @MainActor

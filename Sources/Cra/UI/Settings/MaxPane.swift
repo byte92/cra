@@ -1,11 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Arc's Max pane (Arc 1.171, Settings ▸ Max): one card, a row per feature with a picture in a
-/// white frame, its name, what it does and a switch, and a line under the card about where the
-/// data goes. Cra's features run on the Mac's own Apple Intelligence model, so that line says
-/// the model sends nothing (and, with Instant Links on, that its searches go to the search engine).
-/// While Apple Intelligence can't run, "Enable Max" says why and how to turn it on (#1964).
+/// The four remote-capable switches require a per-destination grant in addition to the normal
+/// feature switch. Apple-only features never acquire a remote client through the master button.
 struct MaxPane: View {
     let nav: SettingsNavigation
     @Environment(SidebarStore.self) private var store
@@ -14,159 +11,134 @@ struct MaxPane: View {
     /// Max's mark in Arc's tile: Apple's, or sparkles before macOS 15.1.
     static var glyph: String { SettingsTab.ai.symbol }
 
+    private func toggle(_ feature: MaxRemoteFeature, _ setting: Binding<Bool>) -> Binding<Bool> {
+        guard MaxRemote.shared.isRemote else { return setting }
+        return Binding(get: {
+            setting.wrappedValue && MaxRemote.shared.allows(feature)
+        }, set: { on in
+            var next = MaxRemotePreferences.shared.profile
+            guard next.isRemote else { return }
+            if on { next.features.insert(feature) } else { next.features.remove(feature) }
+            if MaxRemotePreferences.shared.save(next) { setting.wrappedValue = on }
+        })
+    }
+
     var body: some View {
         @Bindable var store = store
         let available = service.status == .available
+        let remote = MaxRemote.shared.isRemote
         let features = [store.settings.tidyTabs, store.settings.tidyTabTitles, store.settings.responsiveTabTitles, store.settings.tidyDownloads, store.settings.tidyGroupNames, store.settings.groupEmoji, store.settings.groupAutoColor, store.settings.fiveSecondPreviews, store.settings.askOnPage, store.settings.instantLinks, store.settings.chatGPTInCommandBar, store.settings.notifyMe]
         SettingsScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 MaxBanner()
                 VStack(alignment: .leading, spacing: 0) {
-                    SettingsBlurb("Let Cra do more for you with Max, so you can do less. Power up your browsing with Apple Intelligence on this Mac and spend time on the things that matter — on or off screen.")
-                        .padding(.top, 20)
-                    // Arc's "Enable Max" with its button: Turn On All / Turn On Max / Turn Off Max, by how many are on.
-                    SettingsCard {
-                        SettingsCardRow {
-                            HStack(spacing: 10) {
-                                Image(systemName: MaxPane.glyph).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
-                                    .frame(width: 24, height: 24)
-                                    .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color(.sRGB, red: 0.22, green: 0.24, blue: 1)))
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(L10n.tr("Enable Max")).font(.system(size: 13))
-                                    // Why the button and the switches below stay greyed, where they are pressed (#1964).
-                                    if let reason = MaxMasterSwitch.reason(service.status) {
-                                        Text(reason)
-                                            .font(.system(size: 11)).foregroundStyle(.secondary)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                            .maxReasonProbe(reason)
-                                        if service.status.canOpenSettings {
-                                            Button { service.openSystemSettings() } label: {
-                                                Text(L10n.tr("Turn on Apple Intelligence in System Settings")).font(.system(size: 11)).underline()
-                                            }
-                                            .buttonStyle(.link)
-                                        }
-                                    }
-                                }
-                            }
-                        } trailing: {
-                            let on = MaxMasterSwitch.pressTurnsOn(features)
-                            Button(MaxMasterSwitch.title(features)) {
-                                store.settings.tidyTabs = on
-                                store.settings.tidyTabTitles = on
-                                store.settings.responsiveTabTitles = on
-                                store.settings.tidyDownloads = on
-                                store.settings.tidyGroupNames = on
-                                store.settings.groupEmoji = on
-                                store.settings.groupAutoColor = on
-                                store.settings.fiveSecondPreviews = on
-                                store.settings.askOnPage = on
-                                store.settings.instantLinks = on
-                                store.settings.chatGPTInCommandBar = on
-                                store.settings.notifyMe = on
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(MaxMasterSwitch.isEmphasised(features) ? Color(.sRGB, red: 0.2, green: 0.22, blue: 0.98) : .gray)
-                            .disabled(!available)
-                        }
+                    MaxRemoteCard()
+                        .settingsSearchTarget("OpenAI-compatible API")
+                        .padding(.top, 16)
+                    if !remote {
+                        appleControls(features: features, available: available)
                     }
-                    .padding(.top, 20)
                     SettingsFeatureCard {
-                        // Arc's first Max row (MaxSettingsUnit.askOnPage), with its text.
                         SettingsSwitchRow("Ask on Page",
-                                  detail: "Press ⌘F on any page to ask a question and let Max answer it for you in seconds.",
-                                  isOn: $store.settings.askOnPage, enabled: available) {
-                    AskOnPagePicture()
-                }
-                SettingsCardDivider()
+                            detail: "Press ⌘F on any page to ask a question and let Max answer it for you in seconds.",
+                            isOn: toggle(.askOnPage, $store.settings.askOnPage), enabled: remote || available) {
+                            AskOnPagePicture()
+                        } below: {
+                            if remote { remoteNote(L10n.tr("Sends your question, conversation, page title, domain and a page excerpt.")) }
+                        }
+                        SettingsCardDivider()
                         SettingsSwitchRow("Tidy Tabs",
-                                  detail: Text(L10n.tr("Press the \(L10nSlots.at(0)) icon to let your Sidebar organize itself whenever you have six or more Today Tabs."),
-                                               slots: [Text(Image(nsImage: BroomGlyph.image).renderingMode(.template))]),
-                                  isOn: $store.settings.tidyTabs, enabled: available) {
-                    TidyTabsPicture()
-                }
-                SettingsCardDivider()
-                // Arc 1.172's order: Instant Links comes right after Tidy Tabs.
-                SettingsSwitchRow(InstantLinks.settingsTitle, detail: InstantLinks.settingsDetail,
-                                  isOn: $store.settings.instantLinks, enabled: available) {
-                    InstantLinksPicture()
-                }
-                SettingsCardDivider()
-                SettingsSwitchRow("Tidy Tab Titles",
-                                  detail: "Have your tabs automatically renamed with tidier, shorter titles when you Pin them.",
-                                  isOn: $store.settings.tidyTabTitles, enabled: available) {
-                    TidyTabTitlesPicture()
-                }
-                // Cra's own, after Dia's demo, beside Tidy Tab Titles: a title too long for its row gets a shorter one from
-                // the model (ResponsiveTitle). Greyed like the other Max switches while Apple Intelligence can't run.
-                SettingsCardDivider()
-                SettingsSwitchRow("Responsive tab titles",
-                                  detail: "Tab titles too long for the sidebar get a shorter version that fits its width.",
-                                  isOn: $store.settings.responsiveTabTitles, enabled: available) {
-                    ResponsiveTabTitlesPicture()
-                }
-                SettingsCardDivider()
-                SettingsSwitchRow("Tidy Downloads",
-                                  detail: "Keep your many files more organized with smartly renamed downloads — and make them a little easier to find later.",
-                                  isOn: $store.settings.tidyDownloads, enabled: available) {
-                    TidyDownloadsPicture()
-                }
-                SettingsCardDivider()
-                // Cra's own: the folder ⌘-clicked links make (Settings ▸ Links ▸ "Group links you ⌘-click") named by Max.
-                SettingsSwitchRow("Tidy Group Names",
-                                  detail: "Folders from ⌘-clicked links are named after their tabs.",
-                                  isOn: $store.settings.tidyGroupNames, enabled: available) {
-                    TidyGroupNamesPicture()
-                }
-                SettingsCardDivider()
-                // Cra's own, after Dia, beside Tidy Group Names: a group in Today on Open folders on cards gets an emoji
-                // (GroupEmoji).
-                SettingsSwitchRow("Add emoji to new tab groups",
-                                  detail: "New tab groups get an emoji from their tab titles.",
-                                  isOn: $store.settings.groupEmoji, enabled: available) {
-                    GroupEmojiPicture()
-                }
-                SettingsCardDivider()
-                // Cra's own, beside Tidy Group Names: a new group on Open folders on cards gets one of Dia's colors from its
-                // pages (GroupAutoColor).
-                SettingsSwitchRow("Add color to new tab groups",
-                                  detail: "New tab groups get a color that fits their pages.",
-                                  isOn: $store.settings.groupAutoColor, enabled: available) {
-                    GroupAutoColorPicture()
-                }
-                SettingsCardDivider()
-                // Cra's own, after Safari's: pages checked in the background for what you described.
-                SettingsSwitchRow("Notify Me",
-                                  detail: "Cra watches a page for you and tells you when it changes.",
-                                  isOn: $store.settings.notifyMe, enabled: available) {
-                    NotifyMePicture()
-                } below: {
-                    if store.settings.notifyMe, notifier.permission == .denied {
-                        Text(L10n.tr("Notifications for Cra are turned off in System Settings, so matches will show in Cra only."))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                SettingsCardDivider()
-                SettingsSwitchRow("5-Second Previews",
-                                  detail: "Hover links on Google, X and Hacker News for a summary, or any link with Shift held.",
-                                  isOn: $store.settings.fiveSecondPreviews, enabled: available) {
-                    FiveSecondPreviewsPicture()
-                }
-                SettingsCardDivider()
-                // Arc's last Max row (gptSiteSearchEnabled, #828). It needs no Apple Intelligence: the message goes
-                // to chatgpt.com as a page.
-                SettingsSwitchRow(ChatGPTCommandBar.settingsTitle,
-                                  detail: ChatGPTCommandBar.settingsDetail(shortcut: KeyBindingRegistry.shared.action(ChatGPTCommandBar.actionID)?.primary?.display),
-                                  isOn: $store.settings.chatGPTInCommandBar, enabled: true) {
-                    ChatGPTPicture()
-                }
+                            detail: Text(L10n.tr("Press the \(L10nSlots.at(0)) icon to let your Sidebar organize itself whenever you have six or more Today Tabs."),
+                                         slots: [Text(Image(nsImage: BroomGlyph.image).renderingMode(.template))]),
+                            isOn: toggle(.tidyTabs, $store.settings.tidyTabs), enabled: remote || available) {
+                            TidyTabsPicture()
+                        } below: {
+                            if remote { remoteNote(L10n.tr("Sends tab titles, domain fallbacks and group names when you organize tabs.")) }
+                        }
+                        SettingsCardDivider()
+                        SettingsSwitchRow("Tidy Tab Titles",
+                            detail: "Have your tabs automatically renamed with tidier, shorter titles when you Pin them.",
+                            isOn: toggle(.tidyTabTitles, $store.settings.tidyTabTitles), enabled: remote || available) {
+                            TidyTabTitlesPicture()
+                        } below: {
+                            if remote { remoteNote(L10n.tr("Sends the title and domain when you pin a tab.")) }
+                        }
+                        SettingsCardDivider()
+                        SettingsSwitchRow("5-Second Previews",
+                            detail: "Hover links on Google, X and Hacker News for a summary, or any link with Shift held.",
+                            isOn: toggle(.fiveSecondPreviews, $store.settings.fiveSecondPreviews), enabled: remote || available) {
+                            FiveSecondPreviewsPicture()
+                        } below: {
+                            if remote { remoteNote(L10n.tr("Hovering can send the linked page’s title, domain and text automatically.")) }
+                        }
+                        SettingsCardDivider()
+                        SettingsSwitchRow(InstantLinks.settingsTitle, detail: InstantLinks.settingsDetail,
+                                          isOn: $store.settings.instantLinks, enabled: available) {
+                            InstantLinksPicture()
+                        }
+                        SettingsCardDivider()
+                        SettingsSwitchRow("Responsive tab titles",
+                                          detail: "Tab titles too long for the sidebar get a shorter version that fits its width.",
+                                          isOn: $store.settings.responsiveTabTitles, enabled: available) {
+                            ResponsiveTabTitlesPicture()
+                        }
+                        SettingsCardDivider()
+                        SettingsSwitchRow("Tidy Downloads",
+                                          detail: "Keep your many files more organized with smartly renamed downloads — and make them a little easier to find later.",
+                                          isOn: $store.settings.tidyDownloads, enabled: available) {
+                            TidyDownloadsPicture()
+                        }
+                        SettingsCardDivider()
+                        // Cra's own: the folder ⌘-clicked links make (Settings ▸ Links ▸ "Group links you ⌘-click") named by Max.
+                        SettingsSwitchRow("Tidy Group Names",
+                                          detail: "Folders from ⌘-clicked links are named after their tabs.",
+                                          isOn: $store.settings.tidyGroupNames, enabled: available) {
+                            TidyGroupNamesPicture()
+                        }
+                        SettingsCardDivider()
+                        // Cra's own, after Dia, beside Tidy Group Names: a group in Today on Open folders on cards gets an emoji
+                        // (GroupEmoji).
+                        SettingsSwitchRow("Add emoji to new tab groups",
+                                          detail: "New tab groups get an emoji from their tab titles.",
+                                          isOn: $store.settings.groupEmoji, enabled: available) {
+                            GroupEmojiPicture()
+                        }
+                        SettingsCardDivider()
+                        // Cra's own, beside Tidy Group Names: a new group on Open folders on cards gets one of Dia's colors from its
+                        // pages (GroupAutoColor).
+                        SettingsSwitchRow("Add color to new tab groups",
+                                          detail: "New tab groups get a color that fits their pages.",
+                                          isOn: $store.settings.groupAutoColor, enabled: available) {
+                            GroupAutoColorPicture()
+                        }
+                        SettingsCardDivider()
+                        // Cra's own, after Safari's: pages checked in the background for what you described.
+                        SettingsSwitchRow("Notify Me",
+                                          detail: "Cra watches a page for you and tells you when it changes.",
+                                          isOn: $store.settings.notifyMe, enabled: available) {
+                            NotifyMePicture()
+                        } below: {
+                            if store.settings.notifyMe, notifier.permission == .denied {
+                                Text(L10n.tr("Notifications for Cra are turned off in System Settings, so matches will show in Cra only."))
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        SettingsCardDivider()
+                        // Arc's last Max row (gptSiteSearchEnabled, #828). It needs no Apple Intelligence: the message goes
+                        // to chatgpt.com as a page.
+                        SettingsSwitchRow(ChatGPTCommandBar.settingsTitle,
+                                          detail: ChatGPTCommandBar.settingsDetail(shortcut: KeyBindingRegistry.shared.action(ChatGPTCommandBar.actionID)?.primary?.display),
+                                          isOn: $store.settings.chatGPTInCommandBar, enabled: true) {
+                            ChatGPTPicture()
+                        }
                     }
                     .padding(.top, 9)
                     if store.settings.notifyMe, available {
                         NotifyMeWatchList().padding(.top, 14)
                     }
-            MaxFooter(status: service.status, instantLinks: store.settings.instantLinks, chatGPT: store.settings.chatGPTInCommandBar)
-                .padding(.top, 14)
+                    MaxFooter(status: service.status, instantLinks: store.settings.instantLinks, chatGPT: store.settings.chatGPTInCommandBar)
+                        .padding(.top, 14)
                 }
                 .padding(.horizontal, SettingsMetrics.paneInset)
                 .padding(.bottom, SettingsMetrics.paneBottom)
@@ -183,6 +155,64 @@ struct MaxPane: View {
             }
         }
     }
+
+    private func remoteNote(_ note: String) -> some View {
+        Label(note, systemImage: "network")
+            .font(.system(size: Design.TypeSize.caption)).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private func appleControls(features: [Bool], available: Bool) -> some View {
+        SettingsBlurb("Let Cra do more for you with Max, so you can do less. Power up your browsing with Apple Intelligence on this Mac and spend time on the things that matter — on or off screen.")
+            .padding(.top, 20)
+        // Arc's "Enable Max" with its button: Turn On All / Turn On Max / Turn Off Max, by how many are on.
+        SettingsCard {
+            SettingsCardRow {
+                HStack(spacing: 10) {
+                    Image(systemName: MaxPane.glyph).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                        .frame(width: 24, height: 24)
+                        .background(RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(Color(.sRGB, red: 0.22, green: 0.24, blue: 1)))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.tr("Enable Max")).font(.system(size: 13))
+                        // Why the button and the switches below stay greyed, where they are pressed (#1964).
+                        if let reason = MaxMasterSwitch.reason(service.status) {
+                            Text(reason)
+                                .font(.system(size: 11)).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .maxReasonProbe(reason)
+                            if service.status.canOpenSettings {
+                                Button { service.openSystemSettings() } label: {
+                                    Text(L10n.tr("Turn on Apple Intelligence in System Settings")).font(.system(size: 11)).underline()
+                                }
+                                .buttonStyle(.link)
+                            }
+                        }
+                    }
+                }
+            } trailing: {
+                let on = MaxMasterSwitch.pressTurnsOn(features)
+                Button(MaxMasterSwitch.title(features)) {
+                    store.settings.tidyTabs = on
+                    store.settings.tidyTabTitles = on
+                    store.settings.responsiveTabTitles = on
+                    store.settings.tidyDownloads = on
+                    store.settings.tidyGroupNames = on
+                    store.settings.groupEmoji = on
+                    store.settings.groupAutoColor = on
+                    store.settings.fiveSecondPreviews = on
+                    store.settings.askOnPage = on
+                    store.settings.instantLinks = on
+                    store.settings.chatGPTInCommandBar = on
+                    store.settings.notifyMe = on
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(MaxMasterSwitch.isEmphasised(features) ? Color(.sRGB, red: 0.2, green: 0.22, blue: 0.98) : .gray)
+                .disabled(!available)
+            }
+        }
+        .padding(.top, 20)
+    }
 }
 
 /// Under the card, where Arc says Max sends data to its AI partners: what runs where. Why Max can't run, and the way to
@@ -194,20 +224,18 @@ private struct MaxFooter: View {
 
     var body: some View {
         VStack(spacing: 3) {
-            if let footnote = MaxMasterSwitch.footnote(status) {
+            if !MaxRemote.shared.isRemote, let footnote = MaxMasterSwitch.footnote(status) {
                 Text(footnote)
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            // The searches Instant Links makes are the one thing that leaves the Mac.
             if status == .available, instantLinks {
                 Text(L10n.tr("Instant Links sends what it searches for to your search engine, as a search would."))
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            // Arc says Max sends data to its AI partners; here only what you ask ChatGPT leaves, to its site.
             if chatGPT {
                 Text(L10n.tr("ChatGPT in the Command Bar sends what you ask to chatgpt.com, as opening the page would."))
                     .font(.system(size: 12)).foregroundStyle(.secondary)

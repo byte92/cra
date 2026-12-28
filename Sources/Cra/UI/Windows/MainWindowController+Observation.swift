@@ -17,7 +17,7 @@ extension MainWindowController {
             _ = store.revision
             _ = store.prefs
             _ = store.settings
-            _ = TidyTabsService.shared.modelAvailable
+            _ = MaxRemote.shared.revision
             _ = store.spaces
             _ = store.openLocks
             _ = SystemAppearance.shared.isDark

@@ -38,6 +38,8 @@ final class AskOnPageService {
 
     @ObservationIgnored private var context: AskOnPageContext?
 
+    @ObservationIgnored private var modelRevision: UInt64?
+
     @ObservationIgnored private var task: Task<Void, Never>?
 
     @ObservationIgnored private var deadline: ScheduledWork?
@@ -51,8 +53,13 @@ final class AskOnPageService {
 
     @ObservationIgnored private var snapshotFlush: ScheduledWork?
 
+    static var modelAvailable: Bool {
+        if MaxRemote.shared.isRemote { return MaxRemote.shared.allows(.askOnPage) }
+        return TidyTabsService.shared.currentModelAvailable && AskOnPageLocalModel.isAvailable
+    }
+
     init(browsers: any AskOnPagePageSource, settingsStore: SidebarStore? = nil, enabled: @escaping @MainActor () -> Bool,
-         available: @escaping @MainActor () -> Bool = { TidyTabsService.shared.currentModelAvailable && AskOnPageLocalModel.isAvailable },
+         available: @escaping @MainActor () -> Bool = { AskOnPageService.modelAvailable },
          clock: Scheduler? = nil, countTokens: AskOnPagePrompt.TokenCount? = nil, contextSize: Int? = nil, generate: Generate? = nil) {
         self.browsers = browsers; self.enabled = enabled; self.available = available
         self.clock = clock ?? LiveScheduler.shared
@@ -61,7 +68,7 @@ final class AskOnPageService {
         // Another tokenizer's counts say nothing about this Mac's model, so its size isn't used with them.
         let fixedSize = contextSize ?? (countTokens == nil ? nil : AskOnPagePrompt.contextTokens)
         self.contextSize = { fixedSize ?? AskOnPageLocalModel.contextSize }
-        self.generate = generate ?? AskOnPageLocalModel.stream
+        self.generate = generate ?? Self.generateAnswer
         if let settingsStore {
             invalidationObservers.append(NotificationCenter.default.addObserver(
                 forName: AskOnPage.disabledNotification, object: nil, queue: nil) { [weak self, weak settingsStore] notification in
@@ -135,7 +142,8 @@ extension AskOnPageService {
         switch failure {
         case .unreadablePage: return AskOnPagePrompt.unreadable
         case .inputTooLong: return L10n.tr("This question is too long. Try a shorter question.")
-        case .unavailable: return L10n.tr("Apple Intelligence isn’t available right now.")
+        case .unavailable:
+            return MaxRemote.shared.isRemote ? AskOnPagePrompt.failed : L10n.tr("Apple Intelligence isn’t available right now.")
         case .timedOut: return L10n.tr("Sorry, the answer took too long. Try again.")
         default: return AskOnPagePrompt.failed
         }
@@ -146,13 +154,14 @@ extension AskOnPageService {
         let pending = task, timer = deadline
         task = nil; deadline = nil
         dropPendingSnapshot()
-        context = nil; current = nil; messages = []; olderMessagesHidden = false; phase = .idle; quoteNavigation = nil
+        context = nil; modelRevision = nil; current = nil; messages = []; olderMessagesHidden = false; phase = .idle; quoteNavigation = nil
         browsers.clearAskOnPageQuote()
         pending?.cancel(); timer?.cancel()
     }
 
     func refresh() {
-        if !enabled() || !available() || context.map({ !browsers.isCurrentAskOnPage($0) }) == true { clear() }
+        if !enabled() || !available() || modelRevision.map({ $0 != MaxRemote.shared.revision }) == true
+            || context.map({ !browsers.isCurrentAskOnPage($0) }) == true { clear() }
     }
 
     /// A citation action is authorized by this completed native message, never by copied quote text.
@@ -194,6 +203,7 @@ extension AskOnPageService {
         quoteNavigation = nil
         browsers.clearAskOnPageQuote()
         context = pageContext
+        modelRevision = MaxRemote.shared.revision
         let id = UUID()
         current = Message(id: id, question: question)
         phase = .reading
@@ -209,13 +219,22 @@ extension AskOnPageService {
     }
 
     private func accepts(_ id: UUID) -> Bool {
-        current?.id == id && isLoading && enabled() && available()
+        current?.id == id && isLoading && enabled() && available() && modelRevision == MaxRemote.shared.revision
             && context.map { browsers.isCurrentAskOnPage($0) } == true
     }
 
     private func start(page: AskOnPagePrompt.Page, question: String, language: String, date: String, id: UUID) {
         let history = history
-        let generate = generate, countTokens = countTokens, estimated = estimatedTokenCount, contextSize = contextSize()
+        let remote = MaxRemote.shared.isRemote
+        let page = remote ? MaxRemotePage.page(page) : page
+        // A compatible endpoint need not share Apple's tokenizer. Use a bounded estimate and
+        // the normal smaller retry on a real context overflow, without probing the Apple model.
+        let countTokens: AskOnPagePrompt.TokenCount = remote ? { instructions, prompt in
+            try Task.checkCancellation()
+            return (instructions.utf8.count + prompt.utf8.count + 2) / 3 + 256
+        } : self.countTokens
+        let generate = generate, estimated = remote || estimatedTokenCount
+        let contextSize = remote ? AskOnPagePrompt.contextTokens : self.contextSize()
         task = Task { [weak self] in
             do {
                 var overflowed = false, echoes = 0
@@ -272,6 +291,28 @@ extension AskOnPageService {
                 self?.fail(.generationFailed, id: id)
             } catch {
                 self?.fail(error as? Failure ?? .generationFailed, id: id)
+            }
+        }
+    }
+
+    private static func generateAnswer(_ fitted: AskOnPagePrompt.Fitted,
+                                       update: @escaping @MainActor (AskOnPage.Draft) -> Void) async throws -> AskOnPage.Draft {
+        guard MaxRemote.shared.isRemote else { return try await AskOnPageLocalModel.stream(fitted, update: update) }
+        guard let client = MaxRemote.shared.client(for: .askOnPage) else { throw Failure.unavailable }
+        do {
+            let result = try await client.complete(instructions: MaxRemotePage.instructions(for: fitted), prompt: fitted.prompt,
+                                                   history: fitted.turns.map { ($0.question, $0.answer) }) { text in
+                if let draft = MaxRemotePage.draft(text, form: fitted.form, partial: true) { update(draft) }
+            }
+            try Task.checkCancellation()
+            guard let answer = MaxRemotePage.draft(result, form: fitted.form) else { throw Failure.invalidAnswer }
+            return answer
+        } catch let error as MaxRemoteError {
+            switch error {
+            case .contextOverflow: throw Failure.contextOverflow
+            case .timedOut: throw Failure.timedOut
+            case .invalidConfiguration, .unauthorized, .redirectBlocked: throw Failure.unavailable
+            default: throw Failure.generationFailed
             }
         }
     }

@@ -2953,7 +2953,7 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// What a tab row's card decides its buttons from, read once as the card shows. Where the tab lives is the store's
     /// answer, as ⌘D's and Add to Favorites' are. Split and the open tab follow the tab menu's rule (SidebarMenus.tab). Ask
     /// on Page shows where ⌘F would ask, and as syncAskOnPage does, the model is asked for only while the setting is on,
-    /// the cached status before the system's.
+    /// with the same per-feature consent check as the find bar.
     func tabHoverCardTab(_ tab: TabRowView) -> TabHoverCard.Tab? {
         guard let m = tab.model else { return nil }
         let space = store.spaceID(ofItem: m.id)
@@ -2963,7 +2963,7 @@ final class SpaceListView: NSView, NSDraggingSource {
             open: store.isSelected(m.id, window: ui.windowID),
             canSplit: store.selectedTabID(window: ui.windowID) != nil && space == store.focusedSpaceID(window: ui.windowID),
             blank: store.isBlank(space: space), askOnPage: ask,
-            appleIntelligence: ask && TidyTabsService.shared.modelAvailable && AskOnPageLocalModel.isAvailable)
+            appleIntelligence: ask && AskOnPageService.modelAvailable)
     }
 
     // MARK: Clicks

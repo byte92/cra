@@ -2194,7 +2194,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// front and the space's colour.
     func syncAskOnPage() {
         let enabled = AskOnPagePolicy.offered(in: .browser, setting: store.settings.askOnPage,
-                                              modelAvailable: AskOnPageLocalModel.isAvailable && TidyTabsService.shared.currentModelAvailable)
+                                              modelAvailable: AskOnPageService.modelAvailable)
         let state = askOnPage.state
         if state.enabled != enabled {
             state.enabled = enabled

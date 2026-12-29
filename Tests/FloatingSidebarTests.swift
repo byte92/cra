@@ -60,6 +60,7 @@ enum FloatingSidebarTests {
         if FloatingSidebarController.inWindow {
             drawnInTheWindow()
             pictureGoesOverPictureInPicture()
+            shadowFadesWhileItDocksInTheWindow()
             followsARounderWindowCorner()
             lightsStandInOnTheRight()
             lightsSlideWithTheSidebar(.left)
@@ -1471,6 +1472,42 @@ enum FloatingSidebarTests {
         sidebar.liftOverPictureInPicture(true)
         expect((window.childWindows ?? []).isEmpty && sidebar.drawnIn?.window === window, "without a picture of the window nothing goes over it")
         sidebar.liftOverPictureInPicture(false)
+        sidebar.hide(animated: false)
+        drainAnimations()
+        window.close()
+    }
+
+    /// Docking from held open fades the sidebar's shadow as it slides home (#483). Drawn in the browser window (since
+    /// 20 Dec 2026) the fade went to the shadow's panel, never on screen: the shadow drawn in the window stayed whole until
+    /// the end, then went at once.
+    // promise: #483
+    @MainActor
+    private static func shadowFadesWhileItDocksInTheWindow() {
+        let window = LightsWindow(contentRect: NSRect(x: -10000, y: -10000, width: 1400, height: 880),
+                                  styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let shell = ShellView(frame: NSRect(origin: .zero, size: window.frame.size))
+        window.contentView = shell
+        let sidebar = FloatingSidebarController(shell: shell, window: window, palette: { SpacePalette() }, makeBackground: { NSView() })
+        sidebar.pressedMouseButtons = { 0 }
+        sidebar.sidebarHidden = { true }
+        sidebar.showInPlace()
+        drainAnimations()
+        let hosts = shell.subviews.compactMap { $0 as? FloatingSidebarInWindowHost }
+        guard hosts.count == 2, let card = (sidebar.panelWindow as? FloatingSidebarPanelBase)?.inWindowHost,
+              let shadow = hosts.first(where: { $0 !== card }) else {
+            expect(false, "the sidebar and its shadow are drawn in the window")
+            return
+        }
+        expect(sidebar.beginDock(), "a held-open sidebar drawn in the window docks in place")
+        sidebar.dockProgress(0.5)
+        expect(abs(shadow.alphaValue - 0.5) < 0.01 && card.alphaValue == 1, "halfway, the shadow drawn in the window is half gone, the sidebar whole")
+        sidebar.dockProgress(1)
+        expect(shadow.alphaValue < 0.01, "and gone when it is home")
+        expect(sidebar.finishDock(), "the dock hands the sidebar back")
+        sidebar.showInPlace()
+        drainAnimations()
+        expect(shadow.superview === shell && shadow.alphaValue == 1, "out again, it has its shadow back")
         sidebar.hide(animated: false)
         drainAnimations()
         window.close()

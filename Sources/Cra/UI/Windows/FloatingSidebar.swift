@@ -672,10 +672,15 @@ final class FloatingSidebarController {
                               width: mix(d.from.width, d.to.width), height: mix(d.from.height, d.to.height))
         roundSlider(d.corner * (1 - k), radii: nil)
         CATransaction.commit()
-        shadowPanel?.alphaValue = 1 - k
+        fadeShadow(1 - k)
         if let s = dockLightsShift, let w = window as? FloatingLightsWindow {
             w.floatingLightsShift = k >= 1 ? nil : CGSize(width: s.width * (1 - k), height: s.height * (1 - k))
         }
+    }
+
+    /// The shadow's panel, or drawn in the browser window, its host there: that panel is never on screen.
+    private func fadeShadow(_ alpha: CGFloat) {
+        if Self.inWindow { host(of: shadowPanel)?.alphaValue = alpha } else { shadowPanel?.alphaValue = alpha }
     }
 
     /// Whether it handed the sidebar back docked: false when another transition took it over meanwhile.
@@ -690,7 +695,7 @@ final class FloatingSidebarController {
         CATransaction.setDisableActions(true)
         roundSlider(cornerRadius, radii: cornerRadii)
         CATransaction.commit()
-        shadowPanel?.alphaValue = 1
+        fadeShadow(1)
         // Hidden or shown again while it docked: that transition owns the sidebar now.
         guard d.generation == transitionGeneration else { return false }
         detachPanels()

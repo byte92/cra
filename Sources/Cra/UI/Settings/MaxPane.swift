@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Each remote feature needs its own grant on this Mac. The Apple master switch never grants network access.
+/// The same Max button controls both modes. Remote grants belong to the configured endpoint on this Mac.
 struct MaxPane: View {
     let nav: SettingsNavigation
     @Environment(SidebarStore.self) private var store
@@ -29,7 +29,6 @@ struct MaxPane: View {
         let available = service.status == .available
         let remote = MaxRemote.shared.isRemote
         let watching = store.settings.notifyMe && (remote ? MaxRemote.shared.allows(.notifyMe) : available)
-        let features = [store.settings.tidyTabs, store.settings.tidyTabTitles, store.settings.responsiveTabTitles, store.settings.tidyDownloads, store.settings.tidyGroupNames, store.settings.groupEmoji, store.settings.groupAutoColor, store.settings.fiveSecondPreviews, store.settings.askOnPage, store.settings.instantLinks, store.settings.chatGPTInCommandBar, store.settings.notifyMe]
         SettingsScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 MaxBanner()
@@ -37,9 +36,7 @@ struct MaxPane: View {
                     MaxRemoteCard()
                         .settingsSearchTarget("OpenAI-compatible API")
                         .padding(.top, 16)
-                    if !remote {
-                        appleControls(features: features, available: available)
-                    }
+                    MaxMasterCard()
                     SettingsFeatureCard {
                         SettingsSwitchRow("Ask on Page",
                             detail: "Press ⌘F on any page to ask a question and let Max answer it for you in seconds.",
@@ -192,11 +189,24 @@ struct MaxPane: View {
             .font(.system(size: Design.TypeSize.caption))
         }
     }
+}
 
-    @ViewBuilder
-    private func appleControls(features: [Bool], available: Bool) -> some View {
-        SettingsBlurb("Let Cra do more for you with Max, so you can do less. Power up your browsing with Apple Intelligence on this Mac and spend time on the things that matter — on or off screen.")
-            .padding(.top, 20)
+/// Arc's original Max card, shared by Apple Intelligence and the selected endpoint.
+private struct MaxMasterCard: View {
+    @Environment(SidebarStore.self) private var store
+    private var service: TidyTabsService { .shared }
+    private var preferences: MaxRemotePreferences { .shared }
+
+    var body: some View {
+        let profile = preferences.profile
+        let features = MaxMasterSwitch.features(in: store.settings, profile: profile)
+        if profile.isRemote {
+            SettingsBlurb("Max can send questions, searches, page excerpts, titles and filenames to this endpoint. Automatic previews and background checks of saved watches may incur charges.")
+                .padding(.top, 20)
+        } else {
+            SettingsBlurb("Let Cra do more for you with Max, so you can do less. Power up your browsing with Apple Intelligence on this Mac and spend time on the things that matter — on or off screen.")
+                .padding(.top, 20)
+        }
         // Arc's "Enable Max" with its button: Turn On All / Turn On Max / Turn Off Max, by how many are on.
         SettingsCard {
             SettingsCardRow {
@@ -207,7 +217,7 @@ struct MaxPane: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L10n.tr("Enable Max")).font(.system(size: 13))
                         // Why the button and the switches below stay greyed, where they are pressed (#1964).
-                        if let reason = MaxMasterSwitch.reason(service.status) {
+                        if !profile.isRemote, let reason = MaxMasterSwitch.reason(service.status) {
                             Text(reason)
                                 .font(.system(size: 11)).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -224,6 +234,13 @@ struct MaxPane: View {
             } trailing: {
                 let on = MaxMasterSwitch.pressTurnsOn(features)
                 Button(MaxMasterSwitch.title(features)) {
+                    guard profile == preferences.profile, profile.isRemote == MaxRemote.shared.isRemote else { return }
+                    if profile.isRemote {
+                        if let updated = profile.settingAll(on, in: store.settings, save: preferences.save) {
+                            store.settings = updated
+                        }
+                        return
+                    }
                     store.settings.tidyTabs = on
                     store.settings.tidyTabTitles = on
                     store.settings.responsiveTabTitles = on
@@ -239,7 +256,8 @@ struct MaxPane: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(MaxMasterSwitch.isEmphasised(features) ? Color(.sRGB, red: 0.2, green: 0.22, blue: 0.98) : .gray)
-                .disabled(!available)
+                .disabled(!profile.isRemote && service.status != .available)
+                .accessibilityIdentifier(profile.isRemote ? "maxRemoteAll" : "maxMasterSwitch")
             }
         }
         .padding(.top, 20)

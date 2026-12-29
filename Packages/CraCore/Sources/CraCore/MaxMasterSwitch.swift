@@ -4,6 +4,17 @@ import Foundation
 /// of the features are on ("Turn Off Max" with all of them, "Turn On All" with some, "Turn On Max" with none) and a
 /// press sets every feature the same way.
 public enum MaxMasterSwitch {
+    /// Match the switches shown in the pane. The ChatGPT website shortcut participates
+    /// in the original Apple controls but never grants access to a custom endpoint.
+    public static func features(in settings: AppSettings, profile: MaxRemoteProfile) -> [Bool] {
+        let grants = profile.features
+        var states = MaxRemoteFeature.allCases.map {
+            settings[keyPath: $0.setting] && (!profile.isRemote || grants.contains($0))
+        }
+        if !profile.isRemote { states.append(settings.chatGPTInCommandBar) }
+        return states
+    }
+
     public static func title(_ features: [Bool]) -> String {
         if !features.isEmpty, features.allSatisfy({ $0 }) { return L10n.tr("Turn Off Max") }
         return features.contains(true) ? L10n.tr("Turn On All") : L10n.tr("Turn On Max")

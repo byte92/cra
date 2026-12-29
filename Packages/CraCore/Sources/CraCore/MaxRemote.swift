@@ -54,11 +54,6 @@ public struct MaxRemoteProfile: Codable, Equatable, Sendable {
 
     public init() {}
 
-    public func enabledCount(in settings: AppSettings) -> Int {
-        guard isRemote else { return 0 }
-        return features.filter { settings[keyPath: $0.setting] }.count
-    }
-
     /// Save all grants together before publishing any switch changes. A single settings
     /// assignment lets services see a complete snapshot, including scheduled watches.
     public func settingAll(_ enabled: Bool, in settings: AppSettings, save: (Self) -> Bool) -> AppSettings? {

@@ -3,7 +3,32 @@ import Foundation
 import Testing
 
 struct MaxRemoteTests {
+    @Test func sharedMasterUsesTheVisibleSwitchesForEachMode() throws {
+        let apple = MaxRemoteProfile()
+        var remote = try apple.editing(baseURL: "https://example.test", model: "fixture", newKey: "", clearKey: false)
+        var settings = AppSettings()
+        for item in MaxRemoteFeature.allCases { settings[keyPath: item.setting] = true }
+        settings.chatGPTInCommandBar = true
+
+        func title(_ profile: MaxRemoteProfile) -> String {
+            MaxMasterSwitch.title(MaxMasterSwitch.features(in: settings, profile: profile))
+        }
+        #expect(title(apple) == "Turn Off Max")
+        #expect(title(remote) == "Turn On Max", "synced switches do not authorize a new endpoint")
+        remote.features = [.askOnPage]
+        #expect(title(remote) == "Turn On All")
+        remote.features = Set(MaxRemoteFeature.allCases)
+        settings.chatGPTInCommandBar = false
+        #expect(title(remote) == "Turn Off Max", "the independent shortcut cannot block turning the endpoint off")
+        #expect(title(apple) == "Turn On All")
+        settings.notifyMe = false
+        #expect(title(remote) == "Turn On All", "a missing switch counts even if the grant is present")
+    }
+
     @Test func bulkGrantsAndSwitchesStayTogether() throws {
+        func count(_ profile: MaxRemoteProfile, _ settings: AppSettings) -> Int {
+            MaxMasterSwitch.features(in: settings, profile: profile).filter { $0 }.count
+        }
         var profile = try MaxRemoteProfile().editing(baseURL: "https://example.test", model: "fixture",
                                                       newKey: "test-only", clearKey: false)
         var settings = AppSettings()
@@ -13,7 +38,7 @@ struct MaxRemoteTests {
         settings.folderCards = false
         settings.groupCommandClickedLinks = false
         profile.features = [.askOnPage, .notifyMe]
-        #expect(profile.enabledCount(in: settings) == 1)
+        #expect(count(profile, settings) == 1)
 
         var writes: [MaxRemoteProfile] = []
         func save(_ value: MaxRemoteProfile) -> Bool { writes.append(value); return true }
@@ -21,14 +46,14 @@ struct MaxRemoteTests {
         #expect(writes.count == 1)
         let active = try #require(writes.first)
         #expect(active.features == Set(MaxRemoteFeature.allCases))
-        #expect(active.enabledCount(in: on) == 11)
+        #expect(count(active, on) == 11)
         #expect(on.askOnPage && on.tidyTabs && on.tidyTabTitles && on.fiveSecondPreviews && on.instantLinks)
         #expect(on.responsiveTabTitles && on.tidyDownloads && on.tidyGroupNames && on.groupEmoji && on.groupAutoColor && on.notifyMe)
         #expect(on.chatGPTInCommandBar && !on.folderCards && !on.groupCommandClickedLinks)
 
         var synced = on
         synced.groupEmoji = false
-        #expect(active.enabledCount(in: synced) == 10)
+        #expect(count(active, synced) == 10)
         #expect(active.settingAll(true, in: synced, save: save) == on)
         #expect(writes.count == 1, "restoring a synced switch does not restart every service")
         let off = try #require(active.settingAll(false, in: on, save: save))
@@ -36,9 +61,9 @@ struct MaxRemoteTests {
         let saved = try #require(writes.last)
         #expect(saved.isRemote && saved.features.isEmpty && saved.apiKey == profile.apiKey)
         #expect(saved.baseURL == profile.baseURL && saved.model == profile.model)
-        #expect(active.enabledCount(in: off) == 0)
+        #expect(count(active, off) == 0)
         #expect(off.chatGPTInCommandBar && !off.folderCards && !off.groupCommandClickedLinks)
-        #expect(saved.enabledCount(in: on) == 0, "ordinary synced preferences alone cannot grant access")
+        #expect(count(saved, on) == 0, "ordinary synced preferences alone cannot grant access")
     }
 
     @Test func bulkActionNeedsARemoteProfileAndSuccessfulSave() throws {

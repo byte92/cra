@@ -61,6 +61,7 @@ suite "Linked SDK (#876)" scripts/test-sdk-version.sh
 suite "Release entitlements (passkeys, sync)" scripts/test-entitlements.sh
 suite "SwiftPM bin folder, asked once" scripts/test-swift-bin-path.sh
 suite "Dev app (dev.sh on the engine)" scripts/test-dev-app.sh
+suite "Max update package" scripts/test-package-max.sh
 suite "Back-deployed Date operators (crash-date-compare-27-2-beta)" scripts/test-weak-imports.sh
 suite "Scenario files" scripts/test-scenario-files.sh
 suite "Scenario helpers, built once" scripts/test-scenario-helper.sh

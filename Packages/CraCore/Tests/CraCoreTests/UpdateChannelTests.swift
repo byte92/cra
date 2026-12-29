@@ -7,6 +7,30 @@ struct UpdateChannelTests {
     private let feed = "https://github.com/VictorKildahl/cra/releases/latest/download/appcast.xml"
     private let intel = "https://github.com/VictorKildahl/cra/releases/latest/download/appcast-intel.xml"
 
+    @Test func maxUsesOnlyItsOwnFeedAndReleasePage() {
+        let page = "https://github.com/byte92/cra/releases/latest"
+        let expected = page + "/download/appcast.xml"
+        let source = UpdateSource.max
+        #expect(source.downloadURL == page)
+        #expect(source.releaseNotesURL(from: .whatsNew) == page)
+        #expect(source.releaseNotesURL(from: .helpMenu) == page)
+        for channel in UpdateChannel.allCases {
+            #expect(source.feedURL(channel: channel, bundled: expected, override: feed) == expected)
+            #expect(source.feedURL(channel: channel, bundled: nil, override: expected) == nil)
+            for other in [feed, intel, page + "/download/appcast-stable.xml", page + "/download/appcast-intel.xml"] {
+                #expect(source.feedURL(channel: channel, bundled: other, override: nil) == nil)
+            }
+        }
+    }
+
+    @Test func regularBuildsKeepTheExistingFeedRules() {
+        let source = UpdateSource.upstream
+        #expect(source.releaseNotesURL(from: .whatsNew) == UpdatedCardRow.whatsNew.url)
+        #expect(source.feedURL(channel: .new, bundled: nil, override: nil) == nil)
+        #expect(source.feedURL(channel: .new, bundled: intel, override: nil) == intel)
+        #expect(source.feedURL(channel: .stable, bundled: intel, override: feed) == UpdateChannel.stable.feedURL(from: feed))
+    }
+
     @Test func newReadsTheBuildsOwnFeed() {
         #expect(UpdateChannel.new.feedURL(from: feed) == feed)
         #expect(UpdateChannel.new.feedURL(from: intel) == intel)

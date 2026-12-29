@@ -8,6 +8,8 @@
 #                               adds the passkey entitlements the profile grants
 #   CRA_INSTALL_DIR=<dir> scripts/build.sh
 #                               also copies the app to <dir>/Cra.app
+#   CRA_APP_OUTPUT_DIR=<dir> scripts/build.sh
+#                               stages a native build and its dSYMs outside build/Cra.app
 #   CRA_ARCH=x86_64 scripts/build.sh
 #                               builds for the other CPU (arm64 or x86_64) into
 #                               build/<arch>/Cra.app, with that CPU's engine in
@@ -36,7 +38,7 @@ case "$ARCH" in
   *) echo "CRA_ARCH must be arm64 or x86_64, not $ARCH" >&2; exit 1 ;;
 esac
 if [ "$ARCH" = "$(uname -m)" ]; then
-  FINAL_APP="$ROOT/build/Cra.app"
+  FINAL_APP="${CRA_APP_OUTPUT_DIR:-$ROOT/build}/Cra.app"
 else
   FINAL_APP="$ROOT/build/$ARCH/Cra.app"
 fi

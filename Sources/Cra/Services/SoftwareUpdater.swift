@@ -45,9 +45,9 @@ final class SoftwareUpdater: NSObject {
 
     /// New or Stable (GitHub #476), each Mac's own, kept beside Sparkle's settings. A change takes effect at the next
     /// check, which Sparkle moves up to a moment from now.
-    var channel = UpdateChannel(stored: UserDefaults.standard.string(forKey: Keys.channel)) {
+    var channel = SoftwareUpdater.source == .max ? UpdateChannel.new : UpdateChannel(stored: UserDefaults.standard.string(forKey: Keys.channel)) {
         didSet {
-            guard channel != oldValue else { return }
+            guard Self.source == .upstream, channel != oldValue else { return }
             UserDefaults.standard.set(channel.rawValue, forKey: Keys.channel)
             CraLog.note("update channel \(channel.rawValue), feed \(feedURL ?? "none")")
             updater?.resetUpdateCycleAfterShortDelay()
@@ -188,10 +188,7 @@ extension SoftwareUpdater {
         return L10n.tr("Last checked \(L10n.ago(date)).")
     }
 
-    /// What's new on the "Cra updated!" card, tagged so the site can count visits from it.
-    static let releaseNotesURL = UpdatedCardRow.whatsNew.url
-
-    static let downloadURL = "https://github.com/crabrowser/cra/releases/latest"
+    static let source: UpdateSource = Bundle.main.object(forInfoDictionaryKey: "CraMaxUpdates") as? Bool == true ? .max : .upstream
 
     private enum Keys {
         static let pendingBuild = "updateSummaryPendingBuild"
@@ -199,17 +196,14 @@ extension SoftwareUpdater {
         static let channel = "updateChannel"
     }
 
-    /// Arc's feed override: a feed URL for testing (e.g. a local appcast).
-    private var feedOverride: String? { ProcessInfo.processInfo.environment["CRA_UPDATE_FEED"] }
-
-    /// The feed this Mac's channel reads: the build's own (or the test's), or Stable's beside it.
     private var feedURL: String? {
-        (feedOverride ?? Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String).map(channel.feedURL(from:))
+        Self.source.feedURL(channel: channel, bundled: Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String,
+                            override: ProcessInfo.processInfo.environment["CRA_UPDATE_FEED"])
     }
 
     /// Reads the Stable feed for Settings while this Mac is on Stable.
     func lookUpStable() {
-        guard channel == .stable, let feed = feedURL, let url = URL(string: feed) else {
+        guard Self.source == .upstream, channel == .stable, let feed = feedURL, let url = URL(string: feed) else {
             olderStable = nil
             return
         }
@@ -255,8 +249,7 @@ extension SoftwareUpdater {
         watchInstalledBundle(clock: app.composition.clock)
         // Dev builds carry no feed (scripts/build.sh drops SUFeedURL outside releases), so they
         // never replace themselves with a release.
-        guard !ProcessInfo.processInfo.arguments.contains("--disable-software-updater"),
-              feedOverride != nil || Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil else { return }
+        guard !ProcessInfo.processInfo.arguments.contains("--disable-software-updater"), feedURL != nil else { return }
         let u = SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: self, delegate: self)
         do {
             try u.start()
@@ -459,13 +452,14 @@ extension SoftwareUpdater {
     private func openCardRow(_ row: UpdatedCardRow) {
         guard let app else { return }
         let store = app.store
-        if let space = row.routedSpace(store.settings), store.space(space) != nil, !store.isStandalone(space: space) {
+        let url = row == .whatsNew ? Self.source.releaseNotesURL(from: .whatsNew) : row.url
+        if let space = store.settings.space(forTypedURL: url), store.space(space) != nil, !store.isStandalone(space: space) {
             let window = app.useNormalWindow(forSpace: space)
-            store.createTab(url: row.url, in: space, select: true, window: window.windowID)
-            CraLog.note("updated card link: \(row.url) opens in its route's space \(store.space(space)?.title ?? "?")")
+            store.createTab(url: url, in: space, select: true, window: window.windowID)
+            CraLog.note("updated card link: \(url) opens in its route's space \(store.space(space)?.title ?? "?")")
         } else {
             let window = app.useNormalWindow()
-            let tab = store.createTab(url: row.url, select: true, window: window.windowID)
+            let tab = store.createTab(url: url, select: true, window: window.windowID)
             window.browsers.beginRedirectRouting(for: tab.id, space: store.focusedSpaceID(window: window.windowID))
         }
         app.main.showWindow(nil)
@@ -473,7 +467,7 @@ extension SoftwareUpdater {
 
     func openDownloadPage() {
         dismissWindowAction()
-        if let u = URL(string: Self.downloadURL) { NSWorkspace.shared.open(u) }
+        if let u = URL(string: Self.source.downloadURL) { NSWorkspace.shared.open(u) }
     }
 
     private func showWindow() {

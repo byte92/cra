@@ -3969,7 +3969,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // Arc's Release Notes (#1025): Cra's, in a new tab, from the Help menu or the ⌘T bar.
         case "releaseNotes":
             useNormalWindow()
-            store.createTab(url: SiteLinks.tagged("https://crabrowser.app/release-notes", from: .helpMenu), select: true)
+            store.createTab(url: SoftwareUpdater.source.releaseNotesURL(from: .helpMenu), select: true)
             main.showWindow(nil)
         case "copyAppInfo":
             copy(appInfo())

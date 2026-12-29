@@ -2157,6 +2157,7 @@ browsers on this Mac read read-only. Dia's onboarding itself was not re-run past
   A login's `scheme` says which kind of sign-in it's for (0 a page's form, 1 Basic, 2 Digest), and Chromium only offers one
   of the same kind; the import keeps it, and a Firefox export's `httpRealm` gives it (#2492). Until 23 Dec every one was
   saved as 0; `repairImportedLogins` sets the ones with a sign-in box's realm (`https://host/<realm>`) to 1, once a profile.
+  Partitioned cookies (`top_frame_site_key`) keep their site and `has_cross_site_ancestor`.
 - [O] Cra's own Safe Storage (reported by Rainatsu, 27 Oct 2026). Until then Cra ran Chromium with
   `--use-mock-keychain`, so its profile's v10 values used the public secret "mock_password", and imports
   moved Keychain-protected data under it. Now Chromium reads "Cra Safe Storage" (account "Chromium"):

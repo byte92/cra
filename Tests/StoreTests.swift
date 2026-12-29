@@ -304,6 +304,7 @@ enum StoreTests {
             { recentTabsInAllSpacesGoBack() },
             { recentCardsKeepSplitsWhole() },
             { try repairImportedCookiesMarkerSkipsSubsequentScans() },
+            { try importedCookiesKeepTheirSignIns() },
             { try tableInserterMatchesSchemaAndFinalizesCleanly() },
             { try importedSignInBoxPasswordsKeepTheirKind() },
             { passwordFilesNameSignInBoxes() },
@@ -13480,6 +13481,51 @@ enum StoreTests {
         }
 
         expect(sqlite3_close(db) == SQLITE_OK, "sqlite3_close returns SQLITE_OK (no leaked prepared statements)")
+    }
+
+    /// A Cookies database as Chromium 159 makes it, with `rows` in it.
+    private static func writeCookies(_ file: URL, rows: String = "") throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        writeSQLite(file, """
+            CREATE TABLE meta(key LONGVARCHAR NOT NULL UNIQUE PRIMARY KEY, value LONGVARCHAR);
+            INSERT INTO meta VALUES ('version', '24');
+            CREATE TABLE cookies(creation_utc INTEGER NOT NULL, host_key TEXT NOT NULL, top_frame_site_key TEXT NOT NULL, name TEXT NOT NULL,
+              value TEXT NOT NULL, encrypted_value BLOB NOT NULL, path TEXT NOT NULL, expires_utc INTEGER NOT NULL, is_secure INTEGER NOT NULL,
+              is_httponly INTEGER NOT NULL, last_access_utc INTEGER NOT NULL, has_expires INTEGER NOT NULL, is_persistent INTEGER NOT NULL,
+              priority INTEGER NOT NULL, samesite INTEGER NOT NULL, source_scheme INTEGER NOT NULL, source_port INTEGER NOT NULL,
+              last_update_utc INTEGER NOT NULL, source_type INTEGER NOT NULL, has_cross_site_ancestor INTEGER NOT NULL);
+            CREATE UNIQUE INDEX cookies_unique_index ON cookies(host_key, top_frame_site_key, has_cross_site_ancestor, name, path, source_scheme, source_port);
+            \(rows)
+            """)
+    }
+
+    /// Cookies from another browser are in the Cra profile their source profile goes to after the next launch, with Cra's
+    /// key: also partitioned ones, which hold the sign-in of a site that sets its own that way and of frames in other sites.
+    private static func importedCookiesKeepTheirSignIns() throws {
+        SafeStorage.prepare(profileIsFree: false)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-cookies-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: CredentialImport.pendingFile) }
+        let source = root.appendingPathComponent("Arc/Profile 2", isDirectory: true), cra = root.appendingPathComponent("Cra", isDirectory: true)
+        let theirs = ChromiumCrypto.key(fromSecret: "arc-test-secret")
+        func row(_ name: String, partition: String = "", ancestor: Int = 1, key: Data) -> String {
+            let blob = ChromiumCrypto.encrypt(ChromiumCrypto.hostDigest(".example.test") + Data("value-\(name)".utf8), key: key)
+            return "INSERT INTO cookies VALUES (1, '.example.test', '\(partition)', '\(name)', '', x'\(blob.map { String(format: "%02x", $0) }.joined())', '/', "
+                + "\(ChromiumTime.now + 86_400_000_000), 1, 1, 1, 1, 1, 1, 0, 2, 443, 1, 0, \(ancestor));"
+        }
+        try writeCookies(source.appendingPathComponent("Cookies"), rows: row("sid", key: theirs)
+            + row("own", partition: "https://example.test", ancestor: 0, key: theirs) + row("frame", partition: "https://other.test", key: theirs)
+            + row("torn", key: ChromiumCrypto.key(fromSecret: "another secret")))
+        try writeCookies(cra.appendingPathComponent("Default/Cookies"))
+        let read = try ChromiumImporter.credentials(browser: "Arc", profiles: [ChromiumProfile(id: "Profile 2", name: "Work", dir: source)],
+                                                    secret: "arc-test-secret", cookies: true, passwords: false)
+        expect(CredentialImport.stage(read, profiles: ImportProfileMap(folders: ["Profile 2": "Profile X"])), "the cookies are staged")
+        CredentialImport.applyPending(root: cra)
+        let rows = SQLiteSnapshot(copying: cra.appendingPathComponent("Profile X/Cookies"))?.rows("SELECT * FROM cookies ORDER BY name") ?? []
+        let values = rows.compactMap { r in (r["encrypted_value"] as? Data).flatMap { ChromiumCrypto.decrypt($0, key: SafeStorage.key!) }.map { String(decoding: $0.dropFirst(32), as: UTF8.self) } }
+        expect(values == ["value-frame", "value-own", "value-sid"], "every cookie that decrypts is in the profile, under Cra's key: \(values)")
+        expect(rows.map { "\($0["top_frame_site_key"] ?? "") \($0["has_cross_site_ancestor"] ?? "")" } == ["https://other.test 1", "https://example.test 0", " 1"],
+               "partitioned cookies stay under their site")
+        expect(!CredentialImport.hasPending, "nothing stays staged")
     }
 
     private static func repairImportedCookiesMarkerSkipsSubsequentScans() throws {

@@ -54,9 +54,10 @@ public enum TypedCompletion {
     /// Whether Return on the text the bar completed to runs the row that completed it, on top of the list, instead of
     /// asking the bar again for that text. An open tab does: Return switches to it. So does a page on a one-word host:
     /// "demohost" on its own is a search (#2344), so asking again searched the name the bar had completed from history,
-    /// and the page's own address has its scheme too (#2957). Any other address opens as typed.
+    /// and the page's own address has its scheme too (#2957), which "demohost:8080" typed has not (#3039). Any other
+    /// address opens as typed.
     public static func returnRunsRow(completion: String, openTab: Bool) -> Bool {
-        openTab || !TypedURL.looksLikeURL(completion)
+        openTab || !TypedURL.looksLikeURL(completion) || TypedURL.isOneWordHostWithPort(completion)
     }
 
     /// The history address an entry in the bar is counted under: a bare host gets the "/" its page

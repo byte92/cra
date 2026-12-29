@@ -385,6 +385,17 @@ public struct SidebarItem: Identifiable, Codable, Equatable {
                     createdAt: Date(), data: .tab(TabData(url: url, title: title)))
     }
 
+    /// A split copies the current page into a fresh tab. Keep its sign-in if its container is
+    /// available in the destination space, even when that space has a different default.
+    public static func splitPane(copying source: TabData, parent: UUID, previous: UUID?, containers: [TabContainer]) -> SidebarItem {
+        var page = TabData(url: source.url, title: source.savedTitle)
+        page.faviconKey = source.faviconKey
+        page.activeTabBeforeCreationID = previous
+        page.containerID = TabContainerRule.inherited(from: source.containerID, in: containers)
+        return SidebarItem(id: UUID(), parentID: parent, title: nil, children: [], isUnread: false,
+                           createdAt: Date(), data: .tab(page))
+    }
+
     public static func folder(_ name: String, parent: UUID?) -> SidebarItem {
         SidebarItem(id: UUID(), parentID: parent, title: name, children: [], isUnread: false,
                     createdAt: Date(), data: .folder)

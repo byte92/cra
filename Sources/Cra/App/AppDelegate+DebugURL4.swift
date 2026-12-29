@@ -201,6 +201,11 @@ extension AppDelegate {
         // what its search field shows, or "closed" (Esc closes it, IconPickerEscape).
         // iconPickerSize=<label>: its popover's and its own size, and where its tabs are.
         if let label = dict["iconPickerSize"] { CraLog.note("icon picker size \(label): \(IconPickerEscapeView.sizeReadout)"); return true }
+        // iconPickerTab=<n>: the nth of its tabs (Emoji, Icon, Image), as picked there.
+        if let n = dict["iconPickerTab"].flatMap(Int.init) {
+            CraLog.note("icon picker tab \(n): \(IconPickerEscapeView.pickTab(n) ? "picked" : "none")")
+            return true
+        }
         if let label = dict["iconPicker"] { CraLog.note("icon picker \(label): \(IconPickerEscapeView.readout)"); return true }
         // emojiPicker=<label>: what the Emoji tab's search found (its text, how many, the first), or "closed".
         if let label = dict["emojiPicker"] { CraLog.note("emoji picker \(label): \(SpaceIconPicker.emojiReadout ?? "closed")"); return true }
@@ -881,7 +886,7 @@ extension AppDelegate {
         // pipOrderWatch=<label>: the browser window's place against the other app's window in front of it, for 5 s (#1882).
         if let label = dict["pipOrderWatch"] { PictureInPictureOrderWatch.start(label); return true }
         if dict["pipCaptions"] != nil { CraLog.note("pip captions: \(PictureInPictureChrome.shared.captionsReadout())"); return true }
-        if dict["pipPoint"] != nil { CraLog.note("pip point: \(PictureInPictureChrome.shared.debugPoint())"); return true }
+        if let what = dict["pipPoint"] { CraLog.note("pip point: \(PictureInPictureChrome.shared.debugPoint(what))"); return true }
         // pipEdgePoint=inside|outside: the PiP window's bottom edge zone or Cra's window's middle (#1883); cursorRead=1: the cursor shown.
         if let w = dict["pipEdgePoint"] { CraLog.note("pip edge point: \(PictureInPictureCursorReadouts.edgePoint(w))"); return true }
         if dict["cursorRead"] != nil { CraLog.note("cursor now: \(PictureInPictureCursorReadouts.cursorRead())"); return true }
@@ -1319,11 +1324,16 @@ extension AppDelegate {
             CraLog.note("today order \(label): \(today.map(row).joined(separator: " | "))")
             return true
         }
+        // holdSwipe=<step>: drive Chromium's two-finger gesture over the front page (#2773).
         // swipeBack=<label>[&go=1]: what Chromium's two-finger swipe asks the front page's view
         // before a swipe back starts, and with go=1 what it does at the end (#370).
-        if let label = dict["swipeBack"] {
+        if let label = dict["swipeBack"] ?? dict["holdSwipe"] {
             let rt = main.browsers.visibleRuntime
             let root = rt?.hostWindow.flatMap { EmbeddedPages.pageViews(of: $0)?.last ?? $0.contentView } ?? rt?.browser.containerView
+            if dict["holdSwipe"] != nil {
+                CraLog.note("held swipe \(label): \(root.map { DebugHistorySwipe.send(label, in: $0) } ?? "no tab")")
+                return true
+            }
             CraLog.note("swipe back \(label): \(root.map { ChromiumHistorySwipe.debugSwipeBack(in: $0, perform: dict["go"] == "1") } ?? "no tab")")
             return true
         }

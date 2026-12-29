@@ -148,7 +148,8 @@
 #   click space-name [move]    a real click the same way on the middle of the focused space's name, its header (#2116)
 #   click pane <n> [move]       a real click the same way on the middle of the n-th split pane's page, from 1 (#1226); with
 #                               `move` the pointer only moves there
-#   click pip                   a real click the same way on the Picture in Picture window, clear of its buttons (#1411)
+#   click pip [minimize|close]  a real click the same way on the Picture in Picture window, clear of its buttons (#1411), or on
+#                               that button (#3031)
 #   click pip-edge inside|outside  the pointer moved for real onto the PiP window's bottom edge zone, or out to Cra's window's middle (#1883)
 #   click row <id> [move]       a real click the same way on the middle of the sidebar row (or favorite) for that item; with `move`
 #                               the pointer only moves there, as a hand rests it on the row (#743)
@@ -1133,7 +1134,7 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         space-name) ask="spaceNamePoint=1"; mark="space name point:" ;;
         pane) ask="paneMiddle=${3:-}"; mark="pane middle point:" ;;
         row) ask="rowPoint=${3:-}"; mark="row point:" ;;
-        pip) ask="pipPoint=1"; mark="pip point:" ;;
+        pip) ask="pipPoint=${3:-1}"; mark="pip point:" ;;
         pip-edge) ask="pipEdgePoint=${3:-inside}"; mark="pip edge point:" ;;
         member-card) ask="memberCardPoint=${3:-}"; mark="member card point:" ;;
         bar-delete) ask="commandBarDelete=${3:-}"; mark="command bar delete point:" ;;

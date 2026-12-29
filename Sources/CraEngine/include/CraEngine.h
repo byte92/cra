@@ -991,6 +991,12 @@ CRA_EXPORT @interface CraEngineRuntime : NSObject
 /// Whether a profile (nil is Default) has loaded in this session: 2 ready, 1 loading (its prefs are being
 /// read), 0 not asked for, so nothing in this process has its Preferences file open.
 + (NSInteger)loadStateOfProfile:(nullable NSString *)profilePath;
+/// Whether a loaded profile has a page open: a tab, a popup, an extension's window. A spare page doesn't count.
++ (BOOL)profileHasPages:(nullable NSString *)profilePath;
+/// Ends the extensions' processes of a loaded profile with no page open (#3000). The IDs it put to rest: none with a page
+/// open or none running. No setting changes, and they are back before the profile's next page loads. An extension with
+/// something in chrome.storage.session (an unlocked password manager) stays up.
++ (NSArray<NSString *> *)restExtensionsInProfile:(nullable NSString *)profilePath;
 /// The sites installed as apps in a loaded profile (nil is Default): id, name, startURL, scope (Discussion #470).
 + (NSArray<NSDictionary<NSString *, id> *> *)installedAppsForProfile:(nullable NSString *)profilePath;
 /// Removes an installed app and its launcher. `completion` (main queue) says whether it went.

@@ -42,6 +42,7 @@ final class ExtensionStore {
 
     /// Set while a container folder is brought in line, so the settings change it makes doesn't start another.
     @ObservationIgnored var reconcilingContainers = false
+    @ObservationIgnored var containerRest = ContainerRest()
 
     private(set) var entries: [Entry] = []
 
@@ -129,6 +130,8 @@ extension ExtensionStore {
         var popupPath: String?
         /// options_ui.page or options_page, relative to the folder.
         var optionsPath: String?
+        /// It has a new tab page of its own (chrome_url_overrides), which shows at chrome://newtab (#2008).
+        var replacesNewTab = false
         /// Installed by Chrome into the profile (Web Store); Chrome owns the folder and
         /// loads changes at once, so removing goes through chrome://extensions.
         var managedByChrome = false
@@ -992,6 +995,9 @@ extension ExtensionStore {
         entries.filter { $0.isEnabled(inProfile: name, incognito: incognito) }
     }
 
+    /// Whether chrome://newtab is an extension's page in this profile, not Chrome's (Discussion #1653).
+    func replacesNewTab(inProfile name: String) -> Bool { entries(inProfile: name).contains(where: \.replacesNewTab) }
+
     /// The icon of an extension in a profile, turned on or not, for a tab group it made (GroupIcon): its manifest's, in the
     /// style picked for its toolbar button. An icon it sets while running (chrome.action.setIcon) is left out: that can be
     /// one tab's, or change many times a second, and each change would rebuild the sidebar's list. nil once it is removed
@@ -1048,7 +1054,8 @@ extension ExtensionStore {
                      icon: actionIcons.flatMap { ExtensionImporter.icon($0, folder: dir, points: 16) }
                         ?? ExtensionImporter.icon(manifest: m, folder: dir, points: 16),
                      logoCache: Entry.LazyLogo(icons: logoIcons, folder: dir),
-                     popupPath: (action?["default_popup"] as? String).flatMap { $0.isEmpty ? nil : $0 }, optionsPath: options)
+                     popupPath: (action?["default_popup"] as? String).flatMap { $0.isEmpty ? nil : $0 }, optionsPath: options,
+                     replacesNewTab: NewTabPage.isReplaced(manifest: m))
     }
 
     /// Chromium's ID: the first 128 bits of SHA-256 over the manifest key (or the

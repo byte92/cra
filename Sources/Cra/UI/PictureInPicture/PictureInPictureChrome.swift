@@ -99,6 +99,20 @@ final class PictureInPictureChrome {
     /// Manager's stage.
     var desktopActivationBlocked: ((_ leftButton: Bool) -> Bool)?
 
+    /// The app the user is in as a press brings Cra forward, and what brings it back in front once the window has gone
+    /// (#3031), with that window's frame. Set by AppDelegate.
+    var appInUse: (() -> Int32?)?
+    var bringBack: ((_ app: Int32, _ from: NSRect) -> Void)?
+    private var goneFrame = NSRect.zero
+
+    /// Chromium's window is about to go (ChromiumPictureInPictureSeal, or it closes). Called before it does: with its
+    /// overlay gone, AppKit gives the keyboard to the browser window, which comes up over the app the user was in.
+    func windowGoes(_ window: NSWindow) {
+        guard overlays[ObjectIdentifier(window)] != nil else { return }
+        goneFrame = window.frame
+        if let app = front.windowGoes() { bringBack?(app, goneFrame) }
+    }
+
     /// Cra came forward another way than a press on the window (⌘⇥, the Dock), with a video out and a browser window on
     /// another Space: whether that window comes forward too (PictureInPictureFront, #1280).
     func raisesBrowserWindowComingForward(videoOut: Bool, pointerDown: Bool, craWindowOnScreen: Bool, browserWindowElsewhere: Bool) -> Bool {
@@ -110,7 +124,7 @@ final class PictureInPictureChrome {
     /// press only gives the overlay the keyboard, for the playback keys (#886).
     func pressed(on overlay: PictureInPictureOverlay, craActive: Bool? = nil, leftButton: Bool = true) {
         let blocked = desktopActivationBlocked?(leftButton) ?? false
-        switch front.pressed(craActive: craActive ?? NSApp.isActive, browserWindowElsewhere: blocked) {
+        switch front.pressed(craActive: craActive ?? NSApp.isActive, browserWindowElsewhere: blocked, from: appInUse?()) {
         case .none:
             overlay.takePlaybackFocus()
             return
@@ -139,7 +153,10 @@ final class PictureInPictureChrome {
         for delay in [0.15, 0.4] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak overlay] in
                 if let overlay, NSApp.isActive, PictureInPictureChrome.shared.isInFrontForWindow, !overlay.isKeyWindow { overlay.takePlaybackFocus() }
-                if delay == 0.4 { PictureInPictureChrome.shared.front.landed() }
+                let chrome = PictureInPictureChrome.shared
+                // The press was on Minimize or Close, and the window went while Cra still came forward (#3031).
+                if let app = chrome.front.returnsNow(craActive: NSApp.isActive) { chrome.bringBack?(app, chrome.goneFrame) }
+                if delay == 0.4 { chrome.front.landed() }
                 landed?(delay == 0.4)
             }
         }
@@ -237,7 +254,8 @@ final class PictureInPictureChrome {
         let id = ObjectIdentifier(window)
         observers[id].map { $0.forEach(center.removeObserver) }   // Chromium shows the same window again for the next video
         observers[id] = [
-            center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+            center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self, weak window] _ in
+                MainActor.assumeIsolated { if let window { self?.windowGoes(window) } }
                 Task { @MainActor in self?.prune() }
             },
             center.addObserver(forName: NSWindow.didResizeNotification, object: window, queue: .main) { [weak overlay, weak window] _ in
@@ -628,10 +646,11 @@ final class PictureInPictureChrome {
         for o in overlays.values { o.controls.debugScrub(CGFloat(fraction)) }
     }
 
-    /// `cra://debug?pipPoint=1`: where scenario.sh's `click pip` presses, in the window's lower left quarter (clear of
-    /// the buttons), top-left screen points.
-    func debugPoint() -> String {
+    /// `cra://debug?pipPoint=1|minimize|close`: where scenario.sh's `click pip` presses, in the window's lower left quarter (clear of
+    /// the buttons), top-left screen points. `minimize` or `close`: the middle of that button.
+    func debugPoint(_ what: String) -> String {
         guard let o = overlays.values.first, let top = NSScreen.screens.first?.frame.maxY else { return "none" }
+        if let at = o.controls.debugMiddle(what).map({ o.convertPoint(toScreen: $0) }) { return "\(Int(at.x)) \(Int(top - at.y))" }
         return "\(Int(o.frame.minX + o.frame.width / 4)) \(Int(top - o.frame.minY - o.frame.height / 4))"
     }
 

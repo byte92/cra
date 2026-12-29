@@ -2929,8 +2929,8 @@ struct MobileFidgetTests {
             (angle, speed) = MobileFidget.step(angle: angle, speed: speed, elapsed: 1.0 / 60)
             seconds += 1.0 / 60
         }
-        #expect(seconds > 4 && seconds < 7)
-        #expect(angle > 60)
+        #expect(seconds > 1.5 && seconds < 2.5)
+        #expect(angle > 25)
     }
 
     @Test func itSettlesUprightOnTheTurnItWasHeadingFor() {
@@ -2938,6 +2938,100 @@ struct MobileFidgetTests {
         #expect(abs(MobileFidget.restAngle(from: 7, speed: -1) - 2 * Double.pi) < 1e-9)
         #expect(MobileFidget.restAngle(from: -1, speed: -1) == -2 * Double.pi)
         #expect(MobileFidget.quarterTurns(from: 0, to: 3.3) == 2)
+    }
+
+    /// Turned slowly and let go, it takes the short way to upright; it always went on clockwise, up to a whole turn.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3015")) func aSlowDragSettlesAtTheNearestUprightAngle() {
+        let turn = 2 * Double.pi
+        for slow in [0, 0.5, -0.5, 1.19, -1.19] {
+            let speed = MobileFidget.launchSpeed(angularVelocity: slow)
+            #expect(MobileFidget.restAngle(from: 0.54, speed: speed) == 0, "\(slow)")
+            #expect(MobileFidget.restAngle(from: -0.54, speed: speed) == 0, "\(slow)")
+            #expect(MobileFidget.restAngle(from: turn - 0.54, speed: speed) == turn, "\(slow)")
+            #expect(MobileFidget.restAngle(from: 0.54 - turn, speed: speed) == -turn, "\(slow)")
+        }
+        // As fast as a spin gets before it settles is a flick, and finishes its turn.
+        #expect(MobileFidget.restAngle(from: 0.54, speed: MobileFidget.launchSpeed(angularVelocity: 1.2)) == turn)
+        #expect(MobileFidget.restAngle(from: -0.54, speed: MobileFidget.launchSpeed(angularVelocity: -1.2)) == -turn)
+    }
+
+    /// The finger lifts after the frame then on screen began, so the first step's time can be negative; it stepped back.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3015")) func theSpinNeverStepsBack() {
+        #expect(MobileFidget.step(angle: 1.26, speed: 4, elapsed: -0.016) == (1.26, 4))
+        #expect(MobileFidget.step(angle: -1.11, speed: -4, elapsed: -0.016) == (-1.11, -4))
+    }
+
+    /// The settle takes the spin over at its own speed. A counter-clockwise spin turned back for a frame.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3015")) func itSettlesFromTheSpeedItWasSpinningAt() {
+        for direction in [1.0, -1] {
+            var angle = (2 * .pi - 0.54) * direction, speed = 1.19 * direction
+            let rest = MobileFidget.restAngle(from: angle, speed: speed)
+            let first = MobileFidget.settle(angle: angle, speed: speed, rest: rest, elapsed: 1e-6)
+            #expect(abs(first.speed - speed) < 0.001)
+            #expect(MobileFidget.settle(angle: angle, speed: speed, rest: rest, elapsed: -0.016) == (angle, speed))
+            var frames = 0, furthest = 0.0
+            while !MobileFidget.isSettled(angle: angle, speed: speed, rest: rest), frames < 600 {
+                let next = MobileFidget.settle(angle: angle, speed: speed, rest: rest, elapsed: 1.0 / 60)
+                if furthest < 2 * .pi { #expect((next.angle - angle) * direction > 0, "it turned back at \(angle)") }
+                (angle, speed) = next
+                furthest = max(furthest, angle * direction)
+                frames += 1
+            }
+            #expect(furthest > 2 * .pi + 0.05 && furthest < 2 * .pi + 0.5, "a small bounce past upright")
+            #expect(frames > 60 && frames < 180)
+            #expect(abs(angle - rest) < 0.001)
+        }
+    }
+
+    /// However it is flicked, it slows down in every frame until it is upright, then bounces a little. It
+    /// slowed to a crawl, then sped up to 25 radians a second for the rest of its turn.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3015"), arguments: [1.2, 1.5, 3, 6, 12, 25, 40, 60])
+    func aFlickOnlySlowsDownUntilItIsUpright(launch: Double) {
+        for direction in [1.0, -1] {
+            for start in stride(from: -6.2, through: 6.2, by: 0.31) {
+                var spin = MobileFidget.Spin(angle: start, speed: launch * direction), seconds = 0.0, furthest = -9.0
+                #expect(abs(spin.rest.remainder(dividingBy: 2 * .pi)) < 1e-9)
+                while !spin.isSettling, seconds < 10 {
+                    let before = spin
+                    spin.advance(elapsed: 1.0 / 60)
+                    seconds += 1.0 / 60
+                    #expect((spin.angle - before.angle) * direction > 0, "it turned back from \(before.angle)")
+                    #expect(abs(spin.speed) < abs(before.speed), "it got faster at \(before.angle)")
+                }
+                #expect(seconds < 7)
+                #expect(abs(abs(spin.speed) - MobileFidget.arrivalSpeed) < 0.05, "it comes upright slowly")
+                while !spin.isSettled, seconds < 10 {
+                    spin.advance(elapsed: 1.0 / 60)
+                    seconds += 1.0 / 60
+                    furthest = max(furthest, (spin.angle - spin.rest) * direction)
+                    #expect(abs(spin.speed) < MobileFidget.arrivalSpeed)
+                }
+                #expect(furthest > 0.02 && furthest < 0.08, "a small bounce: \(furthest)")
+                #expect(spin.isSettled)
+            }
+        }
+    }
+
+    /// Let go while still, it settles from there: nothing to slow down.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3015")) func aSlowDragSettlesWithoutSpinning() {
+        let spin = MobileFidget.Spin(angle: 0.54, speed: 0)
+        #expect(spin.isSettling && spin.rest == 0 && !spin.isSettled)
+    }
+
+    /// One long frame or two short ones: the same place.
+    @Test func theSettleIsTheSameAtAnyFrameRate() {
+        let whole = MobileFidget.settle(angle: 0.5, speed: -1, rest: 0, elapsed: 1.0 / 60)
+        let half = MobileFidget.settle(angle: 0.5, speed: -1, rest: 0, elapsed: 1.0 / 120)
+        let halves = MobileFidget.settle(angle: half.angle, speed: half.speed, rest: 0, elapsed: 1.0 / 120)
+        #expect(abs(whole.angle - halves.angle) < 1e-9 && abs(whole.speed - halves.speed) < 1e-9)
+    }
+
+    /// At the centre half a turn of the finger's angle goes by in a moment, so it counts for nothing there.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3015")) func theFingerHasNoAngleAtTheCentre() {
+        #expect(MobileFidget.fingerAngle(x: 0, y: 0) == nil)
+        #expect(MobileFidget.fingerAngle(x: -10, y: 10) == nil)
+        #expect(MobileFidget.fingerAngle(x: 15, y: 0) == 0)
+        #expect(MobileFidget.fingerAngle(x: 0, y: -40) == -.pi / 2)
     }
 }
 

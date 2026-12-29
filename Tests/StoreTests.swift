@@ -43,6 +43,7 @@ enum StoreTests {
             { pinnedClicksOpenFreshTodayTabs() },
             { pinnedFoldersOpenSavedPagesInOrder() },
             { pinnedCopiesKeepTheWindowAndContainer() },
+            { typedNewTabGoesAtQuit() },
             { reuseTabsWithinTheirSpaceAndContainer() },
             { try arcImport() },
             { try arcImportBringsArcsSwitches() },
@@ -100,8 +101,10 @@ enum StoreTests {
             { try zenImporterBreaksSplitFolderCycles() },
             { try safariImport() },
             { try bookmarksFileImport() },
+            { try bookmarksFileKeepsSpacedAndSingleQuotedEntries() },
             { bookmarksFileIsAlwaysOfferedAndTakesAFile() },
             { try safariImporterUnescapesOnceAndHoistsUnclosedBar() },
+            { bookmarksDecodeNumericReferencesOnce() },
             { deletedBrowserStillImports() },
             { protectedBrowserAsksForFullDiskAccess() },
             { importListReadsNothingInsideABrowsersFolder() },
@@ -252,6 +255,7 @@ enum StoreTests {
             { aSpaceUsesAProfileOrContainers() },
             { aSpaceOpensNewTabsInItsDefaultContainer() },
             { aSplitsNewPaneOpensInTheSpacesDefaultContainer() },
+            { splitCopiesKeepEachPagesContainer() },
             { aLittleWindowsPageFromNothingOpensInTheSpacesDefaultContainer() },
             { deletingTheShownSpaceShowsTheOneOnItsLeft() },
             { aContainerTabMovedIntoAProfileSpaceAsks() },
@@ -467,6 +471,35 @@ enum StoreTests {
             expect(store.tabs(under: space.todayContainerID).count == 4, "empty and non-pinned folders open nothing")
             expect(store.integrityProblems().isEmpty, "batch opening preserves sidebar integrity")
         }
+    }
+
+    /// A New Tab opened by typing chrome://newtab goes at quit while it's empty, and is never saved: it came back as a blank
+    /// tab. One a page loaded in stays, and so does any other empty tab (Discussion #1653).
+    // promise: #1653
+    @MainActor
+    private static func typedNewTabGoesAtQuit() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        let space = store.createSpace(title: "Typed New Tab", emoji: "", focus: true)
+        let page = store.createTab(url: "https://example.com/", in: space.id)
+        let other = store.createTab(url: "", in: space.id)
+        let filled = store.createTab(url: "", in: space.id)
+        let typed = store.createTab(url: "", in: space.id)
+        store.homeAddressTabs = [filled.id, typed.id]
+        store.updateTab(filled.id, url: "https://example.com/filled")
+        // Never in the saved sidebar, whatever ends Cra: Chromium's shutdown watchdog, a crash, a logout.
+        let saved = store.document
+        expect(!saved.items.contains { $0.id == typed.id || $0.children.contains(typed.id) }, "the empty New Tab isn't saved")
+        expect([page.id, other.id, filled.id].allSatisfy { id in saved.items.contains { $0.id == id } && saved.items.contains { $0.children.contains(id) } },
+               "the other tabs are, in their list")
+        expect(store.item(typed.id) != nil, "saving leaves it open")
+        let archived = store.archive.count
+        store.closeHomeAddressTabs()
+        expect(store.item(typed.id) == nil, "the empty New Tab is gone")
+        expect(store.archive.count == archived, "an empty tab isn't kept in the archive")
+        expect(store.item(filled.id)?.tab?.url == "https://example.com/filled", "the one with a page stays")
+        expect(store.item(page.id) != nil && store.item(other.id) != nil, "other tabs stay")
+        expect(store.homeAddressTabs.isEmpty, "nothing is marked after quitting")
+        expect(store.integrityProblems().isEmpty, "the sidebar is sound")
     }
 
     // promise: #2420
@@ -2714,6 +2747,15 @@ enum StoreTests {
         expect((try? BookmarksFileImporter.read(empty)) == nil, "a file with no bookmarks is refused")
     }
 
+    private static func bookmarksFileKeepsSpacedAndSingleQuotedEntries() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/BookmarksFile/spacing.html")
+        let pinned = try BookmarksFileImporter.read(file).plan.spaces.first?.pinned ?? []
+        expect(pinned.map(\.pageTitle) == ["One", "Spaced", "Single", "Newline", "Five", "Six"],
+               "the bookmarks bar keeps all six entries in order: \(pinned.map(\.pageTitle))")
+        expect(pinned.compactMap(\.url) == ["one", "gap", "single", "newline", "five", "six"].map { "https://example.com/\($0)" },
+               "each keeps its own address: \(pinned.compactMap(\.url))")
+    }
+
     // promise: #928
     /// The import list always offers a bookmarks file, as it does Safari, and it is read from a file the person picks,
     /// not from a folder on disk (#928).
@@ -2721,6 +2763,24 @@ enum StoreTests {
         let source = ImportSource.allCases.first { $0.kind == .bookmarksFile }
         expect(source?.isAvailable == true, "a bookmarks file is always offered")
         expect(source?.needsExportedFile == true && source?.needsFullDiskAccess == false, "it is read from the file picked, without Full Disk Access")
+    }
+
+    private static func bookmarksDecodeNumericReferencesOnce() {
+        let html = """
+            <DL><p>
+            <DT><H3>Z&#252;rich</H3>
+            <DL><p>
+            <DT><A HREF="https://example.com/?x=1&#38;y=2">J&#xFC;rg</A>
+            <DT><A HREF="https://example.com/?x=1&#x26;y=2">&#38;amp; &amp;#38;</A>
+            </DL><p>
+            </DL><p>
+            """
+        let folder = SafariImporter.bookmarks(html: html).folders.first
+        expect(folder?.pageTitle == "Zürich", "folder names decode numeric references")
+        let children = folder?.children ?? []
+        expect(children.map(\.pageTitle) == ["Jürg", "&amp; &#38;"], "names decode once: \(children.map(\.pageTitle))")
+        expect(children.compactMap(\.url) == Array(repeating: "https://example.com/?x=1&y=2", count: 2),
+               "both parameters reach the page: \(children.compactMap(\.url))")
     }
 
     /// HTML entities in Safari/Netscape bookmarks decode in a single pass (`&amp;` last) so literal entity text is not
@@ -8897,6 +8957,40 @@ enum StoreTests {
         expect(store.container(ofItem: store.createTab(url: "https://mail.example.com/", in: home, fresh: true).id) == nil,
                "and its new tabs open in none")
         expect(store.integrityProblems().isEmpty, "and the sidebar stays sound")
+    }
+
+    @MainActor
+    private static func splitCopiesKeepEachPagesContainer() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        let home = store.createSpace(title: "Home", emoji: "🏠")
+        guard let work = store.containersForMenu.first(where: { $0.name == "Work" }),
+              let personal = store.containersForMenu.first(where: { $0.name == "Personal" }),
+              let banking = store.containersForMenu.first(where: { $0.name == "Banking" })
+        else { return expect(false, "the starter containers are offered") }
+        store.setDefaultContainer(banking.id, forSpace: home.id)
+        let pin = store.createTab(url: "https://mail.example/", in: home.id, pinned: true, container: work.id)
+        let favorite = store.createTab(url: "https://chat.example/", in: home.id, parent: home.favoritesContainerID, container: personal.id)
+        guard let fresh = store.addEmptyPane(nextTo: pin.id), let split = store.splitContaining(fresh.id),
+              let left = store.paneID(for: pin.id, in: split)
+        else { return expect(false, "a split opens beside the pinned tab") }
+        expect(left != pin.id && store.container(ofItem: left)?.id == work.id, "the pin's copy stays in Work")
+        expect(store.container(ofItem: fresh.id)?.id == banking.id, "only the new pane takes the space default")
+        store.addToSplit(split.id, tabID: favorite.id, at: nil)
+        guard let enlarged = store.item(split.id), let right = store.paneID(for: favorite.id, in: enlarged)
+        else { return expect(false, "the favorite joins the split") }
+        expect(right != favorite.id && store.container(ofItem: right)?.id == personal.id, "the favorite's copy stays in Personal")
+        guard let duplicate = store.duplicateSplit(split.id) else { return expect(false, "the split duplicates") }
+        expect(duplicate.children.map { store.container(ofItem: $0)?.id } == [work.id, banking.id, personal.id],
+               "Duplicate keeps each pane's own container")
+        expect(store.container(ofItem: pin.id)?.id == work.id && store.container(ofItem: favorite.id)?.id == personal.id,
+               "the original pin and favorite keep their containers")
+        let other = store.createSpace(title: "Other", emoji: "🎲").id
+        store.setProfile(store.createProfile(name: "Acme").id, forSpace: other)
+        let plain = store.createTab(url: "https://example.com/", in: other)
+        guard let across = store.createSplit(with: [plain.id, pin.id]), let copied = store.paneID(for: pin.id, in: across)
+        else { return expect(false, "the pin can be copied beside another profile's tab") }
+        expect(store.profilePath(item: copied) == store.profilePath(item: plain.id), "Work does not follow a copy to another profile")
+        expect(store.integrityProblems().isEmpty, "the sidebar stays sound")
     }
 
     // promise: #2942

@@ -325,6 +325,18 @@ built release app with a test profile. Note anything that fails in the release's
   so a quick flick lifted early ticks every time; a slow drag adds none at half, and back past half
   ticks for home. With Settings ▸ Advanced ▸ "Haptic feedback when switching spaces" off, no swipe
   ticks at all.
+- **Discussion #2773:** visit at least three pages in one tab. Swipe Back with two fingers
+  over the page and pause with the arrow full. Feel the menu open. Try small circles, then
+  slide down to an older page. The panel should give a little, then snap a full row
+  with a haptic tick at the midpoint. Hold still or drift within the row: neither should
+  tick again. Cross the same midpoint in reverse and check it snaps back straight away.
+  Lift, then try Forward and slide up.
+  Pull slightly left on Back or right on Forward: the list closes before lift and the
+  page stays put. A quick swipe still goes one page. With Reduce Motion on, the panel
+  stays put and the highlight moves.
+  In a short window with twelve entries, try the top and bottom of the display. Each
+  row must come fully into view and lifting must open the highlighted page.
+  `held-history-swipe` supplies synthetic touches, so check the timing and feel by hand.
 - **#370:** on a built-in trackpad, click a link that opens a new tab, then swipe back with two
   fingers over its page: Chromium's back arrow shows, and letting go closes the tab and shows the
   one the link was clicked in, as the Back button does. On a pinned tab or a split pane with no

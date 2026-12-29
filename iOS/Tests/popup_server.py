@@ -284,6 +284,23 @@ function play() { sound.play(); }
         elif url.path == '/swipe-second':
             self.page('<title>Swipe Second</title><style>body{background:#1565c0;color:white}</style>'
                       '<h1>Swipe Second</h1>')
+        elif url.path == '/canvas-game':
+            # A canvas over the whole screen, drawn at its own size on `resize` alone as Babylon.js and three.js games
+            # do (PageTurnTests). It says the size it shows at and the size it was last drawn at.
+            self.text('<!doctype html><title>Canvas Game</title>'
+                      '<meta name=viewport content="width=device-width,initial-scale=1">'
+                      '<style>html,body{margin:0;height:100%;overflow:hidden;background:#16231f}'
+                      'canvas{position:fixed;inset:0;width:100%;height:100%;display:block}'
+                      'p{position:fixed;left:70px;top:70px;margin:0;color:white;font:14px sans-serif}</style>'
+                      '<canvas id=c></canvas><p id=size>-</p><script>'
+                      'const c=document.getElementById("c"),x=c.getContext("2d");'
+                      'function draw(){c.width=c.clientWidth;c.height=c.clientHeight;'
+                      'x.fillStyle="#ffc958";x.beginPath();'
+                      'x.arc(c.width/2,c.height/2,Math.min(c.width,c.height)*.35,0,7);x.fill()}'
+                      'addEventListener("resize",draw);draw();'
+                      'setInterval(function(){document.getElementById("size").textContent='
+                      '"shown "+c.clientWidth+"x"+c.clientHeight+" drawn "+c.width+"x"+c.height},100)'
+                      '</script>', 'text/html')
         elif url.path == '/slow-gold':
             # A gold page that takes its time to answer (PageGestureTests): a tab switched to shows what is under
             # its page until then. `?seconds=12` for a test that has more to do while it loads.

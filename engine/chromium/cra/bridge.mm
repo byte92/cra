@@ -233,6 +233,9 @@
 #include "ui/base/base_window.h"
 #include "extensions/browser/view_type_utils.h"
 #include "extensions/common/constants.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/manifest.h"
+#include "extensions/common/manifest_handlers/background_info.h"
 #include "extensions/common/mojom/context_type.mojom.h"
 #include "extensions/browser/permissions/active_tab_permission_granter.h"
 #include "extensions/browser/permissions/site_permissions_helper.h"
@@ -241,9 +244,12 @@
 #include "extensions/browser/event_router.h"
 #include "extensions/common/api/extension_action/action_info.h"
 #include "extensions/browser/disable_reason.h"
+#include "extensions/browser/extension_host.h"
 #include "extensions/browser/extension_registrar.h"
 #include "chrome/browser/extensions/menu_manager.h"
 #include "extensions/browser/extension_system.h"
+#include "extensions/browser/process_manager.h"
+#include "extensions/browser/api/storage/session_storage_manager.h"
 #include "extensions/browser/unpacked_installer.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_prefs.h"
@@ -1292,6 +1298,129 @@ class DevToolsFrontendObserver : public content::WebContentsObserver {
 
   CraBrowser* __weak page_;
 };
+
+// Extensions put to rest in a profile with no page open (GitHub #3000): a tab container's kept their processes, over a
+// gigabyte for three containers with five extensions, until Cra quit. The profile itself stays loaded (#476). They rest
+// as crashed ones do, in the registry's terminated list, so no setting changes and nothing hears of a switch turned off.
+std::map<Profile*, std::vector<scoped_refptr<const extensions::Extension>>>& RestingExtensions() {
+  static auto* resting = new std::map<Profile*, std::vector<scoped_refptr<const extensions::Extension>>>();
+  return *resting;
+}
+
+// Cra's own network rules (ChromiumFilterLists): the app keeps them in step with the lists, so they never rest.
+constexpr char kCraFilterExtension[] = "nddccjlgchhhajchaphmkffkclfmcemb";
+
+// Woken extensions with a background page that is still loading, and until when the profile's pages wait for it. A
+// blocker (uBlock Origin) listens to requests from there, and Chromium doesn't hold one for a listener still to come: a
+// container's first page got past it in one run of five.
+struct WakingExtensions {
+  std::vector<extensions::ExtensionId> ids;
+  base::TimeTicks until;
+};
+std::map<Profile*, WakingExtensions>& Waking() {
+  static auto* waking = new std::map<Profile*, WakingExtensions>();
+  return *waking;
+}
+
+bool ExtensionsAreWaking(Profile* profile) {
+  auto it = Waking().find(profile);
+  if (it == Waking().end()) {
+    return false;
+  }
+  auto* registry = extensions::ExtensionRegistry::Get(profile);
+  auto* processes = extensions::ProcessManager::Get(profile);
+  std::erase_if(it->second.ids, [&](const extensions::ExtensionId& id) {
+    extensions::ExtensionHost* host = processes->GetBackgroundHostForExtension(id);
+    return !registry->enabled_extensions().Contains(id) || (host && host->has_loaded_once());
+  });
+  if (it->second.ids.empty() || base::TimeTicks::Now() >= it->second.until) {
+    Waking().erase(it);
+    return false;
+  }
+  return true;
+}
+
+// Whether any window of the profile holds a page: a tab of Cra's, a popup, an extension's window. Not a host's blank
+// page, nor a spare, which is in no window.
+bool ProfileHasPages(Profile* profile) {
+  bool found = false;
+  GlobalBrowserCollection::GetInstance()->ForEach([&](BrowserWindowInterface* browser) {
+    if (browser->GetProfile()->GetOriginalProfile() != profile) {
+      return true;
+    }
+    TabStripModel* tabs = browser->GetTabStripModel();
+    for (int i = 0; tabs && i < tabs->count(); ++i) {
+      if (!tabs->GetWebContentsAt(i)->GetUserData(content::CraSparePageKey())) {
+        found = true;
+        return false;
+      }
+    }
+    return true;
+  });
+  return found;
+}
+
+NSArray<NSString*>* RestExtensions(Profile* profile) {
+  if (ProfileHasPages(profile)) {
+    return @[];
+  }
+  auto* registry = extensions::ExtensionRegistry::Get(profile);
+  auto* registrar = extensions::ExtensionRegistrar::Get(profile);
+  if (!registry || !registrar) {
+    return @[];
+  }
+  // An extension with something in chrome.storage.session stays up: Chromium clears that when an extension unloads, and
+  // a password manager keeps its unlocked vault there. Held and given back, it would wake unlocked, past the time its own
+  // auto-lock would have run.
+  auto* sessions = extensions::SessionStorageManager::GetForBrowserContext(profile);
+  std::vector<scoped_refptr<const extensions::Extension>> found;
+  for (const auto& extension : registry->enabled_extensions()) {
+    if (sessions && !sessions->GetKeys(extension->id()).empty()) {
+      continue;
+    }
+    // Chrome's own (the PDF viewer) have no process without a page, and a shared module or theme has none at all.
+    if (extension->is_extension() && extension->id() != kCraFilterExtension &&
+        !extensions::Manifest::IsComponentLocation(extension->location())) {
+      found.push_back(extension);
+    }
+  }
+  NSMutableArray<NSString*>* ids = [NSMutableArray array];
+  auto& resting = RestingExtensions()[profile];
+  for (const auto& extension : found) {
+    std::erase_if(resting, [&](const auto& before) { return before->id() == extension->id(); });
+    resting.push_back(extension);
+    registrar->TerminateExtension(extension->id());
+    [ids addObject:base::SysUTF8ToNSString(extension->id())];
+  }
+  return ids;
+}
+
+// Back before the profile's next page, at once: the same extensions, added as at launch. One that was removed, updated
+// or turned off meanwhile is no longer in the terminated list, and stays as it is now.
+void WakeExtensions(Profile* profile) {
+  auto it = RestingExtensions().find(profile);
+  if (it == RestingExtensions().end()) {
+    return;
+  }
+  std::vector<scoped_refptr<const extensions::Extension>> resting = std::move(it->second);
+  RestingExtensions().erase(it);
+  auto* registry = extensions::ExtensionRegistry::Get(profile);
+  auto* registrar = extensions::ExtensionRegistrar::Get(profile);
+  WakingExtensions waking;
+  for (const auto& extension : resting) {
+    if (registry->terminated_extensions().GetByID(extension->id()) == extension.get()) {
+      registry->RemoveTerminated(extension->id());
+      registrar->AddExtension(extension);
+      if (extensions::BackgroundInfo::HasPersistentBackgroundPage(extension.get())) {
+        waking.ids.push_back(extension->id());
+      }
+    }
+  }
+  if (!waking.ids.empty()) {
+    waking.until = base::TimeTicks::Now() + base::Seconds(3);
+    Waking()[profile] = std::move(waking);
+  }
+}
 
 // The hidden Browser that holds a profile's pages, and what arrives in it that Cra didn't put there: a
 // page's popup or link opened in a new tab, which becomes a Cra tab through the opener's delegate.
@@ -3590,6 +3719,8 @@ static BOOL UninstallExtensionIn(content::BrowserContext* context, NSString* ext
   std::unique_ptr<cra::PageSession> _session;
   NSString* _pendingURL;
   NSString* _filterWaitingURL;
+  // The first load is still to start (startFirstLoad).
+  BOOL _firstLoadWaits;
   base::TimeTicks _filterWaitStarted;
   BOOL _waitingForPopup;
   BOOL _audioMuted;
@@ -3789,11 +3920,31 @@ static BOOL UninstallExtensionIn(content::BrowserContext* context, NSString* ext
   if (!host) {
     return;  // Chrome is shutting down: the page goes with it.
   }
+  WakeExtensions(profile);
   content::WebContents* contents = made.get();
   g_adding_own_page = true;
   host->browser()->GetTabStripModel()->AppendWebContents(std::move(made), /*foreground=*/false);
   g_adding_own_page = false;
   [self contentsCreated:contents];
+  _firstLoadWaits = YES;
+  [self startFirstLoad];
+}
+
+// The page's first load: its saved history, else its address. It waits while the profile's extensions wake
+// (ExtensionsAreWaking), unless the page is sent somewhere else, stopped or closed meanwhile.
+- (void)startFirstLoad {
+  if (!_firstLoadWaits || !_contents || _isClosed || _closeRequested || g_quitting) {
+    return;
+  }
+  content::WebContents* contents = _contents.get();
+  if (ExtensionsAreWaking(Profile::FromBrowserContext(contents->GetBrowserContext()))) {
+    __weak CraBrowser* weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+      [weakSelf startFirstLoad];
+    });
+    return;
+  }
+  _firstLoadWaits = NO;
   if (!_pendingURL && contents->GetController().NeedsReload()) {
     contents->GetController().LoadIfNecessary();
     return;
@@ -4470,7 +4621,7 @@ static TabSharingInfoBarDelegate* ShareInsteadBar(content::WebContents* contents
     return NO;
   }
   [CraEngineRuntime synchronizeBundledNetworkFilter];
-  constexpr char id[] = "nddccjlgchhhajchaphmkffkclfmcemb";
+  constexpr const char* id = kCraFilterExtension;
   Profile* profile = Profile::FromBrowserContext(_contents->GetBrowserContext())->GetOriginalProfile();
   auto* registry = extensions::ExtensionRegistry::Get(profile);
   auto* client = extensions::ExtensionsBrowserClient::Get();
@@ -4523,6 +4674,7 @@ static TabSharingInfoBarDelegate* ShareInsteadBar(content::WebContents* contents
     _pendingURL = [url copy];
     return;
   }
+  _firstLoadWaits = NO;
   content::NavigationController::LoadURLParams params{GURL(UTF8(url))};
   if (params.url.SchemeIsHTTPOrHTTPS() && [self profileIsStartingFilters]) {
     bool already_waiting = _filterWaitingURL != nil;
@@ -4579,6 +4731,7 @@ static TabSharingInfoBarDelegate* ShareInsteadBar(content::WebContents* contents
 
 - (void)stopLoading {
   _filterWaitingURL = nil;
+  _firstLoadWaits = NO;
   if (_contents) {
     _contents->Stop();
   }
@@ -6749,6 +6902,15 @@ views::View* PageHostBrowserView(BrowserWindowInterface* browser) {
     return 2;
   }
   return LoadingProfiles().count(dir) ? 1 : 0;
+}
+
++ (BOOL)profileHasPages:(NSString*)profilePath {
+  Profile* profile = [self loadedProfile:profilePath];
+  return profile && ProfileHasPages(profile);
+}
++ (NSArray<NSString*>*)restExtensionsInProfile:(NSString*)profilePath {
+  Profile* profile = [self loadedProfile:profilePath];
+  return profile ? RestExtensions(profile) : @[];
 }
 
 #pragma mark Preferences

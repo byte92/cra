@@ -310,4 +310,33 @@ struct TypedURLTests {
             #expect(TypedURL.fromInput(input) == "https://" + input)
         }
     }
+
+    /// A device's or a container's short name with its port is an address, over HTTP, as in Chromium's omnibox ("foo:81").
+    /// It was searched, and read as a link of the kind "openwrt:".
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3039"))
+    func aOneWordHostWithAPortIsAnAddress() {
+        for input in ["openwrt:8080", "nas:5000/admin", "NAS:5000", "my-nas:5000?a=1#b", "nas2:65535", "pi_hole:80#top", "test:80/"] {
+            #expect(TypedURL.looksLikeURL(input), "\(input)")
+            #expect(TypedURL.fromInput(input) == "http://" + input)
+            #expect(TypedURL.navigation(typed: input, rowURL: nil, rowIsForTyped: false) == "http://" + input)
+            #expect(TypedURL.pinnedDestination(input) == "http://" + input)
+            #expect(MobileSuggestions.destination(forTyped: input, engine: .google) == "http://" + input)
+        }
+        #expect(TypedURL.fromInput("https://openwrt:8080") == "https://openwrt:8080", "an explicit scheme stays")
+        #expect(TypedURL.fromInput("example.com:8443") == "https://example.com:8443", "a dotted host keeps its rule")
+    }
+
+    /// Still searches: the word alone, a time or a ratio, no port or none there is, more than a port after the colon.
+    /// And a word that is a link's own kind keeps it: "tel:123" is a number to call.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3039"))
+    func aWordAndAColonThatNameNoPortAreNotAnAddress() {
+        for input in ["openwrt", "openwrt:", "12:30", "16:9", "openwrt:0", "openwrt:65536", "openwrt:123456", "john:3:16", "site:example.com",
+                      "openwrt:80a", "openwrt:8080 login", "a@openwrt:80", "tel:123", "TEL:112", "sms:12345", "facetime:123", "javascript:1"] {
+            #expect(!TypedURL.looksLikeURL(input), "\(input)")
+            #expect(TypedURL.navigation(typed: input, rowURL: nil, rowIsForTyped: false) == nil, "\(input)")
+        }
+        for input in ["tel:123", "TEL:112", "sms:12345", "javascript:1", "about:1", "data:1", "file:1", "openwrt:65536"] {
+            #expect(TypedURL.fromInput(input) == input)
+        }
+    }
 }

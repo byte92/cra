@@ -555,6 +555,8 @@ DevTools are a Chromium window too, made 10 pt square in a corner of the screen.
 the page hangs it over the page's area and lays the page's window over the room the docked
 frontend leaves (`DevToolsPlaceholder` in CraCore, `DevToolsWindowChrome`): `MainWindowController`
 for a pane, `LittleWindowController` for a Little Window and a Peek (#348).
+Undocked, their window opens where the last one was left (`DevToolsWindowFrame` in CraCore;
+`cra://debug?devToolsWindow=<label>` logs its frame).
 `cra://debug?inspectAt=x,y` is Inspect in the page's right-click menu (`&target=little` for the
 newest Little Window or Peek) and `cra://debug?devToolsShown=<label>` logs where each Little
 Window's DevTools are.

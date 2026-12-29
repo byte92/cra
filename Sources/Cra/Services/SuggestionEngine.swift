@@ -501,6 +501,10 @@ final class SuggestionEngine {
         var archiveKeys: [Searchable]?
         var historyKeys: [Searchable]?
 
+        /// Signalled once the keys are written. `DispatchWorkItem.wait()` already orders them before the main thread reads
+        /// them, but Thread Sanitizer doesn't follow that wait and reported a race (Nightly, 29 Dec 2026).
+        let written = DispatchSemaphore(value: 0)
+
         init(generation: Int, targetProfile: UUID?, work: PendingSliceWork) {
             self.generation = generation
             self.targetProfile = targetProfile
@@ -703,6 +707,7 @@ final class SuggestionEngine {
             build.tabKeys = tabText.map(Self.searchables)
             build.archiveKeys = archiveText.map(Self.searchables)
             build.historyKeys = historyText.map(Self.searchables)
+            build.written.signal()
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     self?.finishInFlightBuild(build)
@@ -723,6 +728,7 @@ final class SuggestionEngine {
                 || (historySlice?.stamp != stamps.history && build.historyStamp == stamps.history)
             if matchesNeeded {
                 workItem.wait()
+                build.written.wait()
                 finishInFlightBuild(build)
             } else {
                 workItem.cancel()

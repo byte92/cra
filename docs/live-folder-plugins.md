@@ -1,7 +1,7 @@
 # Live folder plugins
 
-Live folders use JavaScript providers and native sidebar rows. GitHub, GitLab, Jira, Azure DevOps,
-RSS Feed and Documents ship in `resources/live-folder-plugins`; they use the same execution and presentation API as
+Live folders use JavaScript providers and native sidebar rows. GitHub, GitLab, GitHub Enterprise, Jira,
+Azure DevOps, RSS Feed and Documents ship in `resources/live-folder-plugins`; they use the same execution and presentation API as
 installed packages. Service-specific requests, parsing, filters, icons, labels and navigation triggers belong
 to the package. Cra owns tabs, persistence, scheduling, profile selection and permission checks.
 
@@ -40,6 +40,20 @@ At least one ownership filter and one category must be enabled to show issues.
 Rows show the issue key, summary and status. **Projects** lists project keys from matching
 issues and lets you hide projects separately for each folder. Switching a filter refreshes
 the folder; excluded issues are removed after a successful refresh without the usual retention.
+
+## GitHub Enterprise
+
+Add **Live Folders → GitHub Enterprise…** and enter the address you open your company's GitHub at, with a port if it has one
+(`https://github.example.com`; an address copied from any page keeps only the server). Sign in to it in the same Space's Profile
+(Discussion #1591). **Created by Me**, **Review Requests** and **Team Review Requests** are the github.com folder's filters, with its searches.
+
+GitHub Enterprise Server 3.20 answers 406 to the JSON requests the github.com folder makes, so the plugin asks for `/pulls?q=…` as HTML
+and reads the classic list: 25 rows a page, the 100 most recently updated a filter. A page that carries github.com's newer dashboard
+(`pullsDashboardSurfaceContentRoute`, as JSON in the page) is read from that. A page with neither a list it can read nor a count of 0 is
+"unexpected", so a server upgrade can't empty the folder. Reading the classic page is adapted from
+[asahasrabuddhe's plugin](https://github.com/asahasrabuddhe/cra-github-enterprise-live-folder) (MIT), written against a 3.20 server;
+other versions, and GitHub Enterprise Cloud's own addresses (`https://example.ghe.com`), are untested. Its rows have no hover card or checks.
+github.com itself, Enterprise Cloud organisations included, stays with the **GitHub** folder.
 
 ## Azure DevOps
 

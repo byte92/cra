@@ -24,6 +24,14 @@ import Foundation
         return true
     }
     @objc public static func loadState(ofProfile profile: String?) -> Int { settingsByProfile[profile ?? "Default"] == nil ? 0 : 2 }
+    /// Profile keys with a page open, and the ones whose extensions were put to rest (#3000).
+    public static var withPages: Set<String> = []
+    public static var rested: [String] = []
+    @objc public static func profileHasPages(_ profile: String?) -> Bool { withPages.contains(profile ?? "Default") }
+    @objc public static func restExtensions(inProfile profile: String?) -> [String] {
+        rested.append(profile ?? "Default")
+        return ["aaaabbbbccccddddeeeeffffgggghhhh"]
+    }
     @objc public static func installWebStoreExtension(_ id: String, manifest: String, profilePath: String?,
                                                       completion: @escaping (String?) -> Void) {
         installs.append((id, profilePath ?? "Default"))

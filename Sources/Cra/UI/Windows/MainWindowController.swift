@@ -931,6 +931,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             if mode == .editURL, let peek = self?.sidebarPeek { peek.openCommandBar() } else { self?.openCommandBar(mode) }
         }
         sidebarActions.newTabInGroup = { [weak self] group in self?.openCommandBar(.newTab, group: group) }
+        sidebarActions.addressEditor = { [weak self] in
+            guard let self, self.commandBar.isOpen, self.commandBar.mode == .editURL else { return nil }
+            return self.commandPanel.firstResponder as? CommandFieldEditor
+        }
         sidebarActions.openAddressPanel = { [weak self] mode in
             if mode == .editURL, let peek = self?.sidebarPeek { peek.openCommandBar() } else { self?.openCommandBar(mode, fromSidebarAddress: true) }
         }
@@ -1067,7 +1071,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             guard let self else { return }
             let t = typed.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !t.isEmpty else { return }
-            self.loadInSelectedTab(self.isAddress(t) ? SuggestionEngine.urlFromInput(t) : self.commandBar.engine.searchURL(t))
+            let url = self.isAddress(t) ? SuggestionEngine.urlFromInput(t) : self.commandBar.engine.searchURL(t)
+            if !self.opensTypedNewTab(url, fillsSelected: true) { self.loadInSelectedTab(url) }
         }
         sidebarActions.commitAddress = { [weak self] typed in
             guard let self else { return }

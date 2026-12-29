@@ -561,7 +561,7 @@ extension AppDelegate {
         // resize the window, then a double click on the strip above the card (its first click starts a window drag), all
         // through the app's event queue as a mouse sends them; two seconds later cra.log says whether the window zoomed and
         // stayed so. The release of the double click went on to AppKit's title bar, which had the edge's press, and it
-        // zoomed the window straight back (3 Dec 2026, TitleStripPress).
+        // zoomed the window straight back (3 Dec 2026, TitleStripPress). `fills`: it fills its screen, so Cra starts its drags (#3030).
         if let label = dict["stripDoubleClick"] {
             // On the left half of its screen at full height, as Rectangle's ⌃⌥← leaves it: the zoom only widens the window,
             // so the release still lands on the strip.
@@ -582,7 +582,8 @@ extension AppDelegate {
                     }
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                    CraLog.note("strip double click \(label): zoomed=\(w.isZoomed ? 1 : 0) grew=\(w.frame.width > before.width + 1 ? 1 : 0)")
+                    CraLog.note("strip double click \(label): zoomed=\(w.isZoomed ? 1 : 0) grew=\(w.frame.width > before.width + 1 ? 1 : 0) "
+                        + "fills=\(w.isFilledForDrag ? 1 : 0)")
                 }
             }
             return true
@@ -983,6 +984,17 @@ extension AppDelegate {
         }
         if let d = dict["devToolsHandleDrag"].flatMap(Double.init), let page = main.currentBrowser?.containerView {
             EmbeddedDevTools.debugDragHandle(page: page, by: CGFloat(d))
+            return true
+        }
+        // devToolsWindow=<label>[&frame=<x>,<y>,<w>,<h>]: the current tab's undocked DevTools window put there first, as by
+        // its edges and title bar; then "devtools window <label>: <x>,<y> <w>x<h>", or none while it has no window.
+        if let label = dict["devToolsWindow"] {
+            let w = main.currentBrowser?.devToolsWindow.flatMap { $0.isVisible && $0.styleMask.contains(.titled) ? $0 : nil }
+            if let f = dict["frame"]?.split(separator: ",").compactMap({ Double($0) }), f.count == 4 {
+                w?.setFrame(NSRect(x: f[0], y: f[1], width: f[2], height: f[3]), display: true)
+            }
+            CraLog.note("devtools window \(label): "
+                + (w.map { "\(Int($0.frame.minX)),\(Int($0.frame.minY)) \(Int($0.frame.width))x\(Int($0.frame.height))" } ?? "none"))
             return true
         }
         if let label = dict["devToolsShown"] {

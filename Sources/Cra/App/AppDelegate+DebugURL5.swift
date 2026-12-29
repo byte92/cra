@@ -440,6 +440,15 @@ extension AppDelegate {
             store.settings.personalFiltersEnabled = v != "none"
             return true
         }
+        // documentStartScript=<js>|none: replaces Chromium's raw document-start script for a scenario (#2995).
+        // isolated=<js> runs after Cra's own script in the isolated world.
+        if let script = dict["documentStartScript"], ProcessInfo.processInfo.environment["CRA_COMMAND_FILE"] != nil {
+            CraEngineRuntime.setDocumentStartScript(script == "none" ? PageScript.mainWorld : script,
+                                                    isolatedScript: PageScript.isolatedWorld + "\n" + (dict["isolated"] ?? ""),
+                                                    world: PageScript.world)
+            CraLog.note("document start script: \(script == "none" ? 0 : script.utf8.count) bytes")
+            return true
+        }
         // blockFilters=<label>: the Block lists sheet's My filters, "block filters <label>: pane=privacy sheet=1 editing=1 keys=1
         // cursor=<at>/<length> visible=1 saved=<filters, ⏎ between lines>" (keys: the editor has them; visible: it is inside the
         // sheet's scroll view). type=<text> types it there first; press=done|cancel|save is that button.

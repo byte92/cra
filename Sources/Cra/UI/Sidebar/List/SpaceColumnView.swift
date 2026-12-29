@@ -404,6 +404,17 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         }
         return nil
     }
+    /// Scenarios (cra://debug?nameBand=<label>): how far the band under a tab dragged onto the shown space's name reaches,
+    /// as "x=<left> width=<w> column=<w> clipped=0|1" in the column, or nil without a name.
+    static func debugBand(ui: SidebarUIState) -> String? {
+        for h in all.allObjects where h.ui === ui {
+            guard let w = h.window, w.isVisible, !h.isHiddenOrHasHiddenAncestor else { continue }
+            h.placeDropBand()
+            return String(format: "x=%.0f width=%.0f column=%.0f clipped=%d", h.frame.minX + h.dropBand.frame.minX, h.dropBand.frame.width,
+                          h.superview?.bounds.width ?? -1, h.clipsToBounds || h.layer?.masksToBounds == true ? 1 : 0)
+        }
+        return nil
+    }
     /// `cra://debug?favoritesScale=` (#1919): the name's size in points.
     var debugNameSize: CGFloat { title.font?.pointSize ?? 0 }
 
@@ -429,7 +440,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         let h = bounds.height, w = bounds.width
         // Arc's 12 pt, times Corners (#2923).
         let corner = CraMetrics.roundness.radius(arc: 12, side: h)
-        if layer?.cornerRadius != corner { layer?.cornerRadius = corner }
+        setLayerCorner(corner)
         moveToPill.layer?.cornerRadius = CraMetrics.roundness.radius(arc: 8, side: 27.5)
         let es = emoji.intrinsicContentSize
         let ew = emoji.attributedStringValue.size().width
@@ -2709,7 +2720,9 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
     fileprivate func refreshGlassPreparation() {
         let oldOpacity = glassStyle?.opacity
         refreshGlass()
-        if model?.selected == true, oldOpacity != glassStyle?.opacity || model?.monochromeGlass == true { refresh() }
+        // Clear glass changes every tile's fill and shadow, Tinted only the open one's.
+        guard let model, model.selected || model.clearGlass else { return }
+        if oldOpacity != glassStyle?.opacity || model.monochromeGlass { refresh() }
     }
 
     private struct GlassStyle: Equatable {
@@ -3084,7 +3097,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         let corner = FavoriteTileMetrics.corner(on: bounds.size)
-        if layer?.cornerRadius != corner { layer?.cornerRadius = corner }
+        setLayerCorner(corner)
         if shade.cornerRadius != corner { shade.cornerRadius = corner }
         keyRingLayer?.frame = bounds
         shade.frame = bounds
@@ -3635,5 +3648,17 @@ extension FavoriteTileView: PointerHovering {
         hoveredCell = nil
         ArcTooltipController.shared.mouseExited(self)
         FavoritePreviewCard.shared.leave(self)
+    }
+}
+
+private extension NSView {
+    /// Gives the view's own layer the corner `radius`, clipping as it did. AppKit turns `clipsToBounds` on whenever a
+    /// view's layer gets a corner radius (macOS 26), so one set again in `layout` cut off what the view draws past its
+    /// edges: the open favorite's shadow (#1237) and the space name's drop band.
+    func setLayerCorner(_ radius: CGFloat) {
+        guard layer?.cornerRadius != radius else { return }
+        let clips = clipsToBounds
+        layer?.cornerRadius = radius
+        if clipsToBounds != clips { clipsToBounds = clips }
     }
 }

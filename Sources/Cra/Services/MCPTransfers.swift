@@ -298,6 +298,10 @@ final class MCPTransfers {
             case .interrupted:
                 state = "failed"
                 failure = .interrupted
+            case .held:
+                // The engine cancels it next: nobody can keep a file for an agent (#3051).
+                state = "failed"
+                failure = .held(info.held ?? .blocked)
             default: break
             }
             if state != "in_progress" { stopTimeout() }

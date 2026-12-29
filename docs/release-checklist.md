@@ -502,6 +502,10 @@ built release app with a test profile. Note anything that fails in the release's
 - **#774:** the same two displays: a click on a link that downloads (with and without Ask Where to
   Save), a page's file picker and an alert leave the primary display on its full-screen Space,
   and only Cra's download flight shows, no arrow of Chromium's.
+- **#3051:** a download Safe Browsing calls dangerous (testsafebrowsing.appspot.com, a download warning) says
+  "Dangerous download" in the list over the Library button and on Library ▸ Downloads, with Discard alone in the row and
+  Keep Download in its right-click menu. Discard leaves nothing in the Downloads folder, Keep Download saves the file.
+  The verdict needs the real service; an insecure one is `download-held-insecure.scenario`'s.
 - **#231:** with Keep Cra in the menu bar on, the C shows in the menu bar in light and dark.
   ⌘Q takes the windows and the Dock icon away, and focus goes to the app behind. A full-screen
   window leaves its Space first. ⌥⌘N from another app opens a Little Window at once, with the
@@ -609,6 +613,13 @@ built release app with a test profile. Note anything that fails in the release's
 - **#203:** import a store extension from Arc, open a page, then reload the extension in
   `chrome://extensions`: it stays on and shows as from the Web Store. "Add to Chrome" puts
   nothing in `~/Downloads` and shows no save panel.
+- **Imported extension data:** import from Arc with Arc running, with an extension that is set up and signed in there (a
+  password manager, Tampermonkey). After the restart it has its settings and is signed in or asks only to unlock, and Arc's
+  own still works.
+- **External installs:** on a test copy whose data folder has `Chromium/External Extensions/<id>.json` with the
+  store's `external_update_url` for an imported store extension, open a page, then quit and reopen Cra twice. The
+  extension stays in the toolbar, the Extensions menu and Settings ▸ Extensions (`Secure Preferences` has it at
+  location 6 by then). The store's download needs the real Web Store, which no scenario has.
 - **#43:** Load unpacked in `chrome://extensions`. The extension shows in the open Extensions
   popover within about 1 s, and so does an on/off switch.
 - **#41:** on a test copy, `Extensions.triggerAction` on a turned-off extension answers "No

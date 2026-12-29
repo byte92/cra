@@ -36,6 +36,11 @@ public enum SidebarHeaderLayout {
             }
         }
 
+        /// On a dark theme macOS' own glass draws a Tinted button darker than the sidebar (36 on 43), so it reads as a
+        /// hole, or not at all on black. There the button takes the address field's fill and glass instead (#3056).
+        public func usesFieldFill(dark: Bool) -> Bool { style == .tinted && dark }
+        public func usesMacOSGlass(dark: Bool) -> Bool { style == .tinted && !dark }
+
         public static let size: Double = 36
         public static let inset: Double = 8
         public static let gap: Double = 6

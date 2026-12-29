@@ -503,6 +503,12 @@ checks through its `pw` cookie.
 `cra://debug?dragEnd=<text>` ends a drag of the window's tab whose URL holds the text, let go
 with nothing taking it, the way a drag out of the sidebar ends: outside every Cra window it opens
 in a new Blank Window (`&at=x,y` picks the point, from the screen's top left).
+
+`cra://debug?heldDownload=insecure|dangerous|blocked[&name=<file>][&target=little]` lists a download Chromium holds
+(#3051), as an engine would report it, in the front window or the newest Little Window's card; `download=keep|discard`
+answers the held one, `downloadsTray=<label>&running=keep|discard` presses its row's button, and
+`downloadState=<label>&partials=1` counts the `.crdownload` files in the Downloads folder.
+
 `cra://debug?downloadMotion=<label>` logs how the download on the Library button last came or went (`last=landed glyph=down with it`,
 `last=tucked glyph=bounces`), whether it stands there or is in the open list, and whether the list is open (#1747).
 `cra://debug?downloadsDockWait=<label>` puts the hover checks' pointer on the Library button, then in the bar beside it, and logs

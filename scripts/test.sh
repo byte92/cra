@@ -29,6 +29,7 @@ suite "Engine element checks" python3 Tests/test_element_checks.py
 suite "Engine patches apply again" python3 Tests/test_apply_patches.py
 suite "Engine strings say Cra in every language (#1768)" python3 Tests/test_rebrand_strings.py
 suite "Adaptive dark mode engine" python3 Tests/test_adaptive_dark_engine.py
+suite "Held downloads in the engine (#3051)" python3 Tests/test_download_hold.py
 suite "Chromium filter worker and loader" Tests/test-filter-worker.sh
 suite "Filter list scriptlets (#845)" node --test Tests/ScriptletTests.js
 suite "Procedural element hiding" node --test Tests/ProceduralTests.js

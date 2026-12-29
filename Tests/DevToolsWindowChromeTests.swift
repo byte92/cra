@@ -43,8 +43,15 @@ enum DevToolsWindowChromeTests {
         return (parent, host)
     }
 
+    /// Runs what the windows left on the main queue, however slow the Mac: a fixed 0.05 s was too short once on GitHub's
+    /// runner. The queue is first in, first out, so when a block added now has run, a close forwarded before it has too.
+    /// The second round and the last 0.05 s catch a close forwarded by the first one (a recursion).
     @MainActor
     private static func pump() {
+        for _ in 0..<2 {
+            DispatchQueue.main.async { CFRunLoopStop(CFRunLoopGetMain()) }
+            expect(CFRunLoopRunInMode(.defaultMode, 10, false) == .stopped, "the main queue runs within 10 s")
+        }
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
     }
 

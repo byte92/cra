@@ -89,7 +89,8 @@ final class SoftwareUpdater: NSObject {
     /// The last release Sparkle offered, so a staged copy of it can be found (showReady has no item).
     private(set) var offeredRelease: Release?
 
-    @ObservationIgnored private lazy var prewarmer = UpdatePrewarmer(clock: app?.composition.clock ?? LiveScheduler.shared)
+    /// Runs a staged update once while it waits (UpdatePrewarm); AppDelegate stops it as Cra quits.
+    @ObservationIgnored private(set) lazy var prewarmer = UpdatePrewarmer(clock: app?.composition.clock ?? LiveScheduler.shared)
 
     // MARK: Cra.app replaced while it runs
 

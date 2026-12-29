@@ -235,6 +235,11 @@ struct TypedURLTests {
         #expect(TypedURL.fromInput(input) == url)
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3082"), arguments: ["LOCALHOST", "LocalHost/Admin?Key=Value"])
+    func localhostIgnoresCase(input: String) {
+        #expect(TypedURL.navigation(typed: input, rowURL: nil, rowIsForTyped: false) == "http://" + input)
+    }
+
     @Test(.bug("https://github.com/crabrowser/cra/issues/1248"))
     func localhostPrefixesReachTypedDestinations() {
         for input in ["localhost@evil.example", "localhost:3000@evil.example", "localhostfoo", "user@example.com"] {

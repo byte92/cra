@@ -1756,6 +1756,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                 + "\(download.fullPath.isEmpty ? "no file name yet" : "has its file name"), \(download.receivedBytes) of \(download.totalBytes) bytes")
         } else if download.state == .cancelled || download.state == .interrupted, known?.running == true {
             CraLog.note("Download \(download.identifier) \(download.state == .cancelled ? "cancelled" : "failed"): \(download.receivedBytes) of \(download.totalBytes) bytes")
+        } else if let held = download.held, known?.hold != held {
+            CraLog.note("Download \(download.identifier) held: \(held)")
         }
         if inserted { ChromeDownloadAnimation.suppress() }
         // A download asking where to save flies, and is listed, once the panel has given it a place, never on Cancel
@@ -1769,7 +1771,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
         if !isIncognito, let sourceTab, let sourceBrowser, !sourceBrowser.isIncognito, !sourceBrowser.isAgent, !sourceBrowser.isClosed {
             let state: MCPDownloadObservation.State = switch download.state {
-            case .inProgress: .inProgress
+            // A held one hasn't ended: kept, it finishes (#3051).
+            case .inProgress, .held: .inProgress
             case .complete: download.fullPath.isEmpty ? .interrupted : .complete
             case .cancelled: .cancelled
             case .interrupted: .interrupted
@@ -1778,7 +1781,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             }
             let firstReport = inserted && known == nil
             // A resumed download is in progress again; the rest of its progress is no news to an agent.
-            let resumed = state == .inProgress && known?.running == false
+            let resumed = state == .inProgress && known?.running == false && known?.hold == nil
             if firstReport || resumed || state != .inProgress {
                 MCPServer.shared.noteDownload(id: download.identifier, state: state, firstReport: firstReport, tabID: sourceTab, browser: sourceBrowser)
             }
@@ -1794,7 +1797,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             DownloadHistory.shared.report(id: download.identifier, name: name, path: download.fullPath, received: download.receivedBytes,
                                           total: download.totalBytes, percent: download.percent, complete: download.state == .complete,
                                           cancelled: download.state == .cancelled, failed: download.state == .interrupted,
-                                          paused: download.paused, incognito: isIncognito, url: download.url)
+                                          paused: download.paused, hold: download.held, incognito: isIncognito, url: download.url)
         }
         updateRecentDownload(download)
         if download.state == .cancelled || download.state == .interrupted || (download.state == .complete && download.fullPath.isEmpty) {

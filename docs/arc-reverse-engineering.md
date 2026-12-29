@@ -2056,8 +2056,8 @@ opened from Dia ▸ Import from Another Browser… (stopped before "Begin Import
 - [O] Extensions in Arc and Dia: `User Data/<profile>/Secure Preferences` → extensions.settings;
   location 1 (Web Store) manifests keep `key`, so a copy loaded with --load-extension keeps its ID.
   Cra copies the version folder to `<data dir>/Extensions/<id>` (location 8 in Cra's prefs);
-  verified: 21 of Arc's extensions load with Arc's IDs. [U] Extension storage (Local Extension
-  Settings) is not copied, so sign-ins inside extensions start fresh.
+  verified: 21 of Arc's extensions load with Arc's IDs. Their data comes along too
+  (`ExtensionDataImport`, below).
 - [O] Since GitHub #203 a copy of a Web Store extension (the store's `update_url`, folder named
   after the ID its `key` gives) becomes the store's own install in each profile it loads in, as
   Dia's `ExtensionsController` installs from the store: the first page a profile loads sends
@@ -2158,6 +2158,11 @@ browsers on this Mac read read-only. Dia's onboarding itself was not re-run past
   of the same kind; the import keeps it, and a Firefox export's `httpRealm` gives it (#2492). Until 23 Dec every one was
   saved as 0; `repairImportedLogins` sets the ones with a sign-in box's realm (`https://host/<realm>`) to 1, once a profile.
   Partitioned cookies (`top_frame_site_key`) keep their site and `has_cross_site_ancestor`.
+- [O] Extension data (`ExtensionDataImport`). Chromium keeps an extension's chrome.storage in `Local Extension Settings/<id>`
+  and `Sync Extension Settings/<id>`, and its IndexedDB in `IndexedDB/chrome-extension_<id>_0.*`: folders of its own, so the
+  import copies them whole to `pending-extension-data/<Cra profile>/<id>` and `main.swift` moves them in before Chromium
+  starts. An extension that already has data in the Cra profile keeps all of it. Not copied: its localStorage (one LevelDB
+  for every site), its cookies, service worker caches and the switches in `Secure Preferences` (site access, shortcuts).
 - [O] Cra's own Safe Storage (reported by Rainatsu, 27 Oct 2026). Until then Cra ran Chromium with
   `--use-mock-keychain`, so its profile's v10 values used the public secret "mock_password", and imports
   moved Keychain-protected data under it. Now Chromium reads "Cra Safe Storage" (account "Chromium"):

@@ -140,6 +140,7 @@ MainActor.assumeIsolated {
     if profileIsFree {
         let profile = AppPaths.chromiumCache.appendingPathComponent("Default", isDirectory: true)
         if CredentialImport.hasPending { CredentialImport.applyPending(root: AppPaths.chromiumCache) }
+        ExtensionDataImport.applyPending(root: AppPaths.chromiumCache)
         CredentialImport.repairImportedCookies(profileDir: profile)
         for folder in ProfileCleanup.chromiumFolders {
             CredentialImport.repairImportedLogins(profileDir: AppPaths.chromiumCache.appendingPathComponent(folder, isDirectory: true))
@@ -165,7 +166,7 @@ MainActor.assumeIsolated {
     var scopes = extensions.profiles
     if profileIsFree {
         do {
-            paths.append(try ChromiumFilterLists.install())
+            paths.append(try ChromiumFilterLists.install(restoreRules: delegate.store.settings.craBlocks(on: .chromium)))
             scopes = scopes.map { $0 + ",*" }
         } catch { CraLog.note("network filter setup failed: " + error.localizedDescription) }
     }

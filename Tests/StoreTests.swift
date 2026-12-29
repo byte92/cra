@@ -305,6 +305,8 @@ enum StoreTests {
             { recentCardsKeepSplitsWhole() },
             { try repairImportedCookiesMarkerSkipsSubsequentScans() },
             { try importedCookiesKeepTheirSignIns() },
+            { try importedExtensionsBringTheirData() },
+            { try importedExtensionDataNeverReplacesCras() },
             { try tableInserterMatchesSchemaAndFinalizesCleanly() },
             { try importedSignInBoxPasswordsKeepTheirKind() },
             { passwordFilesNameSignInBoxes() },
@@ -13526,6 +13528,97 @@ enum StoreTests {
         expect(rows.map { "\($0["top_frame_site_key"] ?? "") \($0["has_cross_site_ancestor"] ?? "")" } == ["https://other.test 1", "https://example.test 0", " 1"],
                "partitioned cookies stay under their site")
         expect(!CredentialImport.hasPending, "nothing stays staged")
+    }
+
+    /// Writes files into a folder: path to contents.
+    private static func write(_ files: [String: String], in dir: URL) throws {
+        for (path, text) in files {
+            let file = dir.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: file)
+        }
+    }
+
+    private static func read(_ path: String, in dir: URL) -> String? { try? String(contentsOf: dir.appendingPathComponent(path), encoding: .utf8) }
+
+    private static func withExtensionData(_ body: (_ arc: URL, _ cra: URL) throws -> Void) throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("cra-extension-data-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.removeItem(at: ExtensionDataImport.pendingDirectory)
+        defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ExtensionDataImport.pendingDirectory) }
+        try body(root.appendingPathComponent("Arc", isDirectory: true), root.appendingPathComponent("Cra", isDirectory: true))
+    }
+
+    /// An imported extension starts with the settings and data it had, in the Cra profile of each source profile. They
+    /// stayed in the other browser, so every imported extension started as new.
+    private static func importedExtensionsBringTheirData() throws {
+        let id = String(repeating: "a", count: 32), other = String(repeating: "b", count: 32)
+        let local = "Local Extension Settings/\(id)", sync = "Sync Extension Settings/\(id)", idb = "IndexedDB/chrome-extension_\(id)_0.indexeddb"
+        try withExtensionData { arc, cra in
+            try write(["\(local)/CURRENT": "c", "\(local)/000003.log": "home", "\(local)/LOCK": "", "\(local)/LOG": "log",
+                       "\(sync)/000003.log": "home sync", "\(idb).leveldb/000003.log": "home db", "\(idb).blob/1/00/2": "home blob",
+                       "Local Extension Settings/\(other)/000003.log": "not picked"], in: arc.appendingPathComponent("Default"))
+            try write(["\(local)/000005.ldb": "work"], in: arc.appendingPathComponent("Profile 2"))
+            let map = ImportProfileMap(folders: ["Default": "Default", "Profile 2": "Profile X"])
+            let staged = ExtensionDataImport.stage(sourceID: id, targetID: id, profiles: ["Default": true, "Profile 2": true], userData: arc, map: map, loadsIn: nil)
+            expect(staged == .staged, "the data is staged")
+            let mode = (try? FileManager.default.attributesOfItem(atPath: ExtensionDataImport.pendingDirectory.path)[.posixPermissions]) as? Int
+            expect(mode == 0o700, "owner only while it waits")
+            // Cra opened the extension's settings once and saved nothing.
+            try write(["\(local)/CURRENT": "cra", "\(local)/MANIFEST-000001": "m", "\(local)/000003.log": ""], in: cra.appendingPathComponent("Default"))
+            ExtensionDataImport.applyPending(root: cra)
+            let home = cra.appendingPathComponent("Default"), work = cra.appendingPathComponent("Profile X")
+            expect(read("\(local)/000003.log", in: home) == "home" && read("\(local)/CURRENT", in: home) == "c" && read("\(local)/MANIFEST-000001", in: home) == nil,
+                   "chrome.storage.local, in place of an empty one")
+            expect(read("\(sync)/000003.log", in: home) == "home sync" && read("\(idb).leveldb/000003.log", in: home) == "home db"
+                   && read("\(idb).blob/1/00/2", in: home) == "home blob", "chrome.storage.sync and IndexedDB")
+            expect(read("\(local)/000005.ldb", in: work) == "work" && read("\(local)/000003.log", in: work) == nil, "each profile has its own")
+            expect(read("\(local)/LOG", in: home) == nil && read("Local Extension Settings/\(other)/000003.log", in: home) == nil, "nothing else")
+            expect(!FileManager.default.fileExists(atPath: ExtensionDataImport.pendingDirectory.path), "nothing stays staged")
+            expect(read("\(local)/000003.log", in: arc.appendingPathComponent("Default")) == "home", "the other browser keeps its own")
+
+            expect(ExtensionDataImport.stage(sourceID: other, targetID: other, profiles: ["Profile 2": true], userData: arc, map: map, loadsIn: nil) == .nothing,
+                   "an extension without data")
+            expect(ExtensionDataImport.stage(sourceID: id, targetID: other, profiles: ["Default": true, "Profile 2": true], userData: arc, map: map,
+                                             loadsIn: ["Profile X"]) == .staged, "a copy with another ID, in one profile")
+            ExtensionDataImport.applyPending(root: cra)
+            expect(read("Local Extension Settings/\(other)/000005.ldb", in: work) == "work" && read("Local Extension Settings/\(other)/000003.log", in: home) == nil,
+                   "its settings are under Cra's ID, only where it loads")
+        }
+    }
+
+    /// Importing again is safe: an extension Cra has data for keeps all of it, and a move that was cut short goes on.
+    private static func importedExtensionDataNeverReplacesCras() throws {
+        let id = String(repeating: "a", count: 32), local = "Local Extension Settings/\(id)", sync = "Sync Extension Settings/\(id)"
+        try withExtensionData { arc, cra in
+            let home = cra.appendingPathComponent("Default"), pending = ExtensionDataImport.pendingDirectory.appendingPathComponent("Default")
+            func stage() -> ExtensionDataImport.Outcome {
+                ExtensionDataImport.stage(sourceID: id, targetID: id, profiles: ["Default": true], userData: arc, map: ImportProfileMap(), loadsIn: nil)
+            }
+            try write(["\(local)/000003.log": "arc", "\(sync)/000003.log": "arc"], in: arc.appendingPathComponent("Default"))
+            try write(["\(local)/000003.log": "cra"], in: home)
+            expect(stage() == .staged, "staged")
+            ExtensionDataImport.applyPending(root: cra)
+            expect(read("\(local)/000003.log", in: home) == "cra" && read("\(sync)/000003.log", in: home) == nil, "Cra's data stays, not mixed with the other's")
+            expect(!FileManager.default.fileExists(atPath: ExtensionDataImport.pendingDirectory.path), "the other's is dropped")
+
+            try FileManager.default.removeItem(at: home.appendingPathComponent(local))
+            // chrome.storage.local was moved in, then Cra was killed; another copy never finished.
+            try write(["\(local)/000003.log": "arc"], in: home)
+            try write(["\(id).applying/\(sync)/000003.log": "arc", "\(String(repeating: "b", count: 32)).copying/x": "half"], in: pending)
+            ExtensionDataImport.applyPending(root: cra)
+            expect(read("\(sync)/000003.log", in: home) == "arc" && !FileManager.default.fileExists(atPath: ExtensionDataImport.pendingDirectory.path),
+                   "the rest follows, and the half copy goes")
+
+            // The profile can't be written: what was staged waits for the next launch.
+            try FileManager.default.removeItem(at: home)
+            expect(stage() == .staged, "staged again")
+            try write(["Sync Extension Settings": "a file in the way"], in: home)
+            ExtensionDataImport.applyPending(root: cra)
+            expect(read("\(id)/\(local)/000003.log", in: pending) == "arc" && read("\(local)/000003.log", in: home) == nil, "all of it waits")
+            try FileManager.default.removeItem(at: home.appendingPathComponent("Sync Extension Settings"))
+            ExtensionDataImport.applyPending(root: cra)
+            expect(read("\(local)/000003.log", in: home) == "arc" && read("\(sync)/000003.log", in: home) == "arc", "and goes in then")
+        }
     }
 
     private static func repairImportedCookiesMarkerSkipsSubsequentScans() throws {

@@ -6,6 +6,17 @@ private func roundSidebarButton(_ layer: CALayer?) {
     layer?.cornerCurve = .continuous
 }
 
+/// The 6 pt corner on the highlight of a space's icon, the Library's button and Developer Mode's ⌄. Settings ▸ Design ▸
+/// Sidebar ▸ Tab size ▸ Corners scales it, as it does the + and the other buttons beside them (#3076).
+@MainActor
+enum SidebarButtonCorner {
+    private static let views = NSHashTable<NSView>.weakObjects()
+    /// `view` lays out again when Corners changes: it keeps its size, so nothing else asks it to.
+    static func follow(_ view: NSView) { views.add(view) }
+    static func densityChanged() { for v in views.allObjects { v.needsLayout = true } }
+    static func radius(in bounds: CGRect) -> CGFloat { CraMetrics.roundness.radius(arc: 6, side: min(bounds.width, bounds.height)) }
+}
+
 /// The whole left column in AppKit, laid out like Arc: traffic lights + sidebar toggle with the
 /// nav buttons at the right of the top row, the space pager (favorites, header, tab list), the
 /// update banner and the dock. The Library takes the column over while it is open.
@@ -1482,6 +1493,7 @@ final class SidebarTopBarView: NSView {
                 context.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.7, 0.3, 1)
                 back.animator().frame = frame
                 glass.animator().frame = capsule
+                historyGlass.fill?.animator().frame = capsule
             }
         } else {
             back.frame = frame
@@ -1627,6 +1639,7 @@ private final class DevMenuChevron: NSView, PointerHovering, SidebarGlassButton 
         super.init(frame: .zero)
         wantsLayer = true
         roundSidebarButton(layer)
+        SidebarButtonCorner.follow(self)
         updateSymbol()
         image.imageScaling = .scaleNone
         image.autoresizingMask = [.width, .height]
@@ -1668,7 +1681,9 @@ private final class DevMenuChevron: NSView, PointerHovering, SidebarGlassButton 
             let shift = fill.placeOnGlass(in: bounds, part: .right)
             image.frame = bounds.offsetBy(dx: shift - 0.5, dy: isFlipped ? 0.5 : -0.5)
         } else {
-            fill.place(in: bounds, corner: layer?.cornerRadius ?? 6)
+            let corner = SidebarButtonCorner.radius(in: bounds)
+            layer?.cornerRadius = corner
+            fill.place(in: bounds, corner: corner)
             image.frame = bounds
         }
     }
@@ -2923,6 +2938,16 @@ final class SpaceDockView: NSView {
         for d in all.allObjects { d.needsLayout = true }
     }
 
+    /// Scenarios (cra://debug?boxCorners=<label>, #3076): the highlights' corners over their shorter sides as drawn, of the
+    /// widest space's cell, the Library's button and the +, as "space=<r>/<side> library=<r>/<side> plus=<r>/<side>".
+    static func debugCorners(ui: SidebarUIState) -> String? {
+        guard let dock = all.allObjects.first(where: { $0.ui === ui && $0.window != nil }),
+              let cell = dock.cells.values.max(by: { $0.bounds.width < $1.bounds.width }) else { return nil }
+        let plus = dock.plus.debugHoverFill
+        return "space=\(cell.debugCorner) library=\(dock.library.debugCorner) "
+            + String(format: "plus=%.0f/%.0f", plus.radius, min(plus.frame.width, plus.frame.height))
+    }
+
     /// Scenarios (cra://debug?spaceDock=<label>): what each cell of the window's dock draws, at what width.
     static func debugLine(ui: SidebarUIState, material: Bool = false) -> String? {
         guard let dock = all.allObjects.first(where: { $0.ui === ui && $0.window != nil }) else { return nil }
@@ -3327,6 +3352,7 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         super.init(frame: .zero)
         wantsLayer = true
         roundSidebarButton(layer)
+        SidebarButtonCorner.follow(self)
         pressFill = SidebarPressFill(in: self)
         emojiHolder.wantsLayer = true
         emojiHolder.layerUsesCoreImageFilters = true
@@ -3477,6 +3503,7 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
 
     /// Scenarios (cra://debug?buttonPress=space, #1750): the fill's scale.
     var debugPressFill: String { "fill=\(pressFill.debugScale) nudge=+0.0" }
+    var debugCorner: String { pressFill.debugCorner }
 
     var debugInk: String {
         if emojiHolder.isHidden {
@@ -3552,7 +3579,7 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
             let inset = bounds.insetBy(dx: (bounds.width - side) / 2, dy: (bounds.height - side) / 2)
             pressFill.place(in: inset, corner: side / 2)
         } else {
-            pressFill.place(in: bounds, corner: 6)
+            pressFill.place(in: bounds, corner: SidebarButtonCorner.radius(in: bounds))
         }
         emojiHolder.frame = bounds
         // Arc's icon shows only in a cell of 22 pt or more (squeezed cells are dots), so it keeps its 13 pt there. A
@@ -3696,6 +3723,7 @@ final class LibraryButtonView: NSView, SidebarGlassButton {
         binTip = ArcTooltipAnchorView(frame: .zero)
         super.init(frame: .zero)
         wantsLayer = true
+        SidebarButtonCorner.follow(self)
         // The hover fill under the glyph, on its own layer so a press shrinks it (#1750). Rounding the button itself
         // would clip the overhanging thumbnail.
         pressFill = SidebarPressFill(in: self)
@@ -3880,7 +3908,7 @@ final class LibraryButtonView: NSView, SidebarGlassButton {
         super.layout()
         glyph.frame = bounds
         if glassNavigation { pressFill.placeOnGlass(in: bounds) }
-        else { pressFill.place(in: bounds, corner: 6) }
+        else { pressFill.place(in: bounds, corner: SidebarButtonCorner.radius(in: bounds)) }
         tip.frame = bounds
         let c = NSPoint(x: bounds.midX + Self.binOffset.width, y: bounds.midY + Self.binOffset.height)
         bin.frame = NSRect(x: c.x - 16, y: c.y - 16, width: 32, height: 32)
@@ -3992,6 +4020,7 @@ final class LibraryButtonView: NSView, SidebarGlassButton {
     }
     /// Scenarios (cra://debug?buttonPress=library, #1750): the fill's scale.
     var debugPressReadout: String { "fill=\(pressFill.debugScale) nudge=+0.0" }
+    var debugCorner: String { pressFill.debugCorner }
     /// Scenarios (cra://debug?buttonPress=library, #1750): the glyph's ink opacity.
     var debugGlyphInk: String { String(format: "%.2f", glyph.inkOpacity) }
     /// Anywhere on it, the bin too: the Library, on Downloads while the bin is up. Cra's bin opened a Finder

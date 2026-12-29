@@ -2084,6 +2084,19 @@ final class SpaceListView: NSView, NSDraggingSource {
         return nil
     }
 
+    /// Scenarios (cra://debug?boxCorners=<label>, #3076): the box round the shown list's first closed group with a color, as
+    /// "box=<r>/<the box's height>", or nil without one.
+    static func debugBoxCorner(ui: SidebarUIState) -> String? {
+        for l in all.allObjects where l.ui === ui {
+            guard let w = l.window, w.isVisible, !l.isHiddenOrHasHiddenAncestor else { continue }
+            for r in l.rows {
+                guard let row = l.views[r.key], let height = row.debugBoxHeight else { continue }
+                return String(format: "box=%.0f/%.0f", row.debugDrawnFillCorner, height)
+            }
+        }
+        return nil
+    }
+
     /// Scenarios (cra://debug?shapeCorners=<label>, #2923): the shown list's New Tab row's fill and its first open
     /// folder's card, as "newTab=<r>/<the fill's height> card=<r>", or nil without a New Tab row.
     static func debugShapeCorners(ui: SidebarUIState) -> String? {

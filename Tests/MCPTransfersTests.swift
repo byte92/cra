@@ -77,6 +77,7 @@ enum MCPTransfersTests {
     static func main() {
         testCompletedValidationAndErrors()
         testCancelledAndInterrupted()
+        testHeldDownload()
         testDirectWindowlessTimeout()
         testOwnedHelperTimeoutAsyncCloseAndReattach()
         testUploadBeforeDownloadInitOrder()
@@ -314,6 +315,24 @@ enum MCPTransfersTests {
                   "\(status)")
             transfers.close()
         }
+    }
+
+    // promise: #3051
+    static func testHeldDownload() {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let browser = CraBrowser(isAgent: true)
+        let transfers = MCPTransfers(browser)
+        let started = decode(try! transfers.run("page_download", arguments: ["url": "http://example.test/held"]))
+        let info = makeInfo(state: .held, received: 12, total: 12)
+        info.hold = .insecure
+        browser.emit(info)
+        let status = decode(try! transfers.run("download_status", arguments: ["downloadId": started["downloadId"] as! String]))
+        check("a held download fails at once and says why",
+              status["status"] as? String == "failed" && (status["error"] as? String)?.contains("insecure") == true && status["path"] == nil,
+              "\(status)")
+        check("the page can download again", browser.agentDownloadReady, "")
+        transfers.close()
     }
 
     static func testDirectWindowlessTimeout() {

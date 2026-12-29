@@ -12,7 +12,7 @@ public enum TypedURL {
     private static let dottedHost = #"[\w\-]+(\.[\w\-]+)+\.?"#
 
     private static func isLocalhost(_ t: String) -> Bool {
-        t.range(of: #"^localhost\.?(:\d*)?([/?#].*)?$"#, options: .regularExpression) != nil
+        t.range(of: #"^localhost\.?(:\d*)?([/?#].*)?$"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// A dotted-quad IPv4 address (each octet 0...255), with optional port and path, query or fragment.

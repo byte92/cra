@@ -668,6 +668,19 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         // wait for Chromium to make the page.
         let fill = PageEngines.spareFill(url: tab.url, incognito: incognito, history: history, tab: tabID)
         let browser = Perf.time(.pageCreate) { () -> CraBrowser in
+            // A paused site's exception is a session rule. Start its profile now and navigate
+            // when the worker restores the exception, keeping the tab's back and forward list.
+            if loadInitialURL, source == nil, fill.canTake, ChromiumFilterLists.restoringRules,
+               BlockLists.shared.isPaused(url: tab.url), CraEngineRuntime.supportsSparePages() {
+                let spare = SparePages.shared.take(profilePath: profilePath)
+                    ?? CraBrowser(spareWithFrame: container.bounds, profilePath: profilePath)
+                spare.delegate = self
+                ChromiumFilterLists.afterRestoringPauses { [weak spare, weak store = self.store] in
+                    guard let spare, spare.isSpare, !spare.isClosed, let url = store?.item(tabID)?.tab?.url else { return }
+                    spare.takeSpare(withURL: url, history: url == tab.url ? fill.history : nil)
+                }
+                return spare
+            }
             if source == nil, fill.canTake, let spare = SparePages.shared.take(profilePath: profilePath) {
                 spare.delegate = self
                 // Hold off loading the tab's URL when an MCP caller needs Network.enable armed first, using
@@ -3759,7 +3772,8 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         if url.lowercased().hasPrefix("cra:") { return nil }
         // An ad the page opens in a new tab, often on a click anywhere on it, which Chromium's pop-up blocker lets
         // through: the lists' `$popup` rules stop it, as uBlock Origin's do (PopupFilters).
-        if BlockLists.shared.blocks(on: PageEngines.engine(of: browser)), BlockLists.shared.blocksPopup(url: url, opener: browser.currentURL) {
+        let engine = PageEngines.engine(of: browser)
+        if BlockLists.shared.blocks(on: engine), BlockLists.shared.blocksPopup(url: url, opener: browser.currentURL, on: engine) {
             CraLog.note("pop-up to \(URL(string: url)?.host ?? "?") stopped by a $popup rule")
             return nil
         }

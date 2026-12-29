@@ -39,12 +39,13 @@ extension AppDelegate {
         }
         if let mode = dict["coverWindow"] { main.debugCoverWindow(mode); return true }
         if let mode = dict["missionControl"] { main.debugMissionControl(mode); return true }
-        // littleDownload=<label>[&hover=1|0][&cancel=1] (#1928): the newest Little Window's download card, after the pointer
-        // goes over it or off it, or its ✕ is pressed.
+        // littleDownload=<label>[&hover=1|0][&cancel=1][&answer=keep|discard] (#1928, #3051): the newest Little Window's download card, after the pointer
+        // goes over it or off it, or its ✕ or a held one's button is pressed.
         if let label = dict["littleDownload"] {
             guard let w = littleWindows.last else { CraLog.note("little download \(label): no Little Window"); return true }
             if let hover = dict["hover"] { w.downloadCard.debugHover(hover == "1") }
-            let pressed = dict["cancel"] == "1" ? (w.downloadCard.debugPressCancel() ? " cancel pressed" : " no cancel") : ""
+            let pressed = (dict["cancel"] == "1" ? (w.downloadCard.debugPressCancel() ? " cancel pressed" : " no cancel") : "")
+                + (dict["answer"].map { w.downloadCard.debugAnswer($0) ? " \($0) pressed" : " no \($0)" } ?? "")
             CraLog.note("little download \(label):\(pressed) \(w.downloadCard.readout(page: w.debugPageOnScreen))")
             return true
         }
@@ -1248,6 +1249,13 @@ extension AppDelegate {
                         + [SpaceHeaderView.debugCorners(ui: main.sidebarUI) ?? "name=none button=none",
                            SpaceListView.debugShapeCorners(ui: main.sidebarUI) ?? "newTab=none card=none",
                            FavoritesGridView.debugTilesFit(ui: main.sidebarUI) ?? "tiles=none"].joined(separator: " "))
+            return true
+        }
+        // boxCorners=<label>: "box corners <label>: box=<r>/<height> space=<r>/<side> library=<r>/<side> plus=<r>/<side>", the
+        // corners of a colored group's box and of the dock's highlights as drawn, over the side they have to fit (#3076).
+        if let label = dict["boxCorners"] {
+            CraLog.note("box corners \(label): " + [SpaceListView.debugBoxCorner(ui: main.sidebarUI) ?? "box=none",
+                                                    SpaceDockView.debugCorners(ui: main.sidebarUI) ?? "space=none"].joined(separator: " "))
             return true
         }
         // nameBand=<label>: "name band <label>: x=<left> width=<w> column=<w> clipped=0|1", the band that shows under a tab

@@ -46,6 +46,8 @@ public enum DownloadList {
         public var cancelled = false
         /// Paused from its menu (#272): still in progress for Chromium, so quitting would cancel it.
         public var paused = false
+        /// Chromium has all its bytes and waits for Keep or Discard (#3051).
+        public var hold: DownloadHold?
         /// When Chromium last reported on it.
         public var updated: Date
         /// When it last received bytes (Chromium reports a stalled one again and again, unchanged).
@@ -70,12 +72,20 @@ public enum DownloadList {
             moved = updated
         }
 
-        /// Still in progress, paused or not.
-        public var running: Bool { !failed && !cancelled }
+        /// Still in progress, paused or not. A held one isn't: nothing more happens until it is answered.
+        public var running: Bool { !failed && !cancelled && hold == nil }
         public var row: DownloadRow.State {
-            failed ? .failed : cancelled ? .cancelled : paused ? .paused
+            if let hold, !failed, !cancelled { return .held(hold) }
+            return failed ? .failed : cancelled ? .cancelled : paused ? .paused
                 : .downloading(received: received, total: total, bytesPerSecond: bytesPerSecond)
         }
+    }
+
+    /// Why an automatic update restart waits: it would cancel a download in progress, and drop a held file nobody has
+    /// answered, maybe while no one is at the Mac. Quitting yourself doesn't ask about a held one (#3051).
+    public static func updateBlocker(_ live: [Live]) -> String? {
+        if live.contains(where: \.running) { return "a download is in progress" }
+        return live.contains { $0.hold != nil && !$0.failed && !$0.cancelled } ? "a download waits for Keep or Discard" : nil
     }
 
     /// How far the downloads still in progress have got together, 0…1, for the ring on the Library
@@ -134,6 +144,11 @@ public enum DownloadList {
         public var trayShowsAge: Bool {
             if case .finished = self { return true }
             return false
+        }
+
+        public var live: Live? {
+            if case .live(let l) = self { return l }
+            return nil
         }
 
         public var id: String {

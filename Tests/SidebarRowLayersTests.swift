@@ -48,7 +48,7 @@ enum CraMetrics {
     static let rowCorner: CGFloat = 10
     static let rowFillCorner: CGFloat = 10
     static let roundness: CornerRoundness = .arc
-    static func cardCorner(level: Int) -> CGFloat { SidebarFolderCards.cornerRadius(level: level, roundness: roundness) }
+    static func boxCorner(level: Int, height: CGFloat) -> CGFloat { TabSize(roundness: roundness).boxCorner(level: level, height: height) }
 }
 
 enum SidebarListMetrics {

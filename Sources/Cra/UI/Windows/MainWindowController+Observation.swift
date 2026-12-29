@@ -141,6 +141,7 @@ extension MainWindowController {
             SpaceHeaderView.densityChanged()
             SidebarGlyphButton.densityChanged()
             SpaceDockView.densityChanged()
+            SidebarButtonCorner.densityChanged()
             NowPlayingIslandCardView.densityChanged()
             SidebarURLPill.densityChanged()
         }

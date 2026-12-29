@@ -488,6 +488,7 @@ enum BrowserManagerLifecycleTests {
         askedPageCloseCase()
         fullscreenTabLeftCase()
         await sparePagesCase()
+        restoringPausedSiteCase()
         duplicatePageCase()
         await tabFaviconsCase()
         sameFaviconStoresNothingCase()
@@ -3536,6 +3537,33 @@ enum BrowserManagerLifecycleTests {
         manager.sleepIdleTabs(TabSleepPolicy(hiddenFor: 60))
         expect(runtime.browser.replies.contains { $0.method == isolatedProbe }, "a refused page is probed again after the back-off")
         manager.closeAll()
+    }
+
+    @MainActor
+    private static func restoringPausedSiteCase() {
+        SparePages.shared.dropAll()
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView(), clock: ManualScheduler())
+        let url = "https://paused.example/article"
+        BlockLists.shared.pausedURL = url
+        ChromiumFilterLists.restoringRules = true
+        defer {
+            ChromiumFilterLists.restoringRules = false
+            ChromiumFilterLists.pending = []
+            BlockLists.shared.pausedURL = nil
+            manager.closeAll()
+            SparePages.shared.dropAll()
+        }
+        let tab = store.createTab(url: url).id
+        let waiting = manager.ensureRuntime(for: tab)!.browser
+        let normal = manager.ensureRuntime(for: store.createTab(url: "https://other.example/").id)!.browser
+        expect(waiting.isSpare && waiting.takenURL == nil, "a paused page waits without sending its first request")
+        expect(!normal.isSpare && ChromiumFilterLists.pending.count == 1, "an ordinary page does not wait for a pause")
+        let closed = manager.ensureRuntime(for: store.createTab(url: url).id)!.browser
+        closed.finishClose()
+        ChromiumFilterLists.pending.forEach { $0() }
+        expect(waiting.takenURL == url, "the same paused page starts when its exception is ready")
+        expect(closed.takenURL == nil, "a tab closed while waiting does not start a load")
     }
 
     /// Pages made ahead (SparePages): a tab that needs a page takes its profile's spare, made

@@ -262,6 +262,83 @@ enum ExtensionStoreMigrationTests {
         }
     }
 
+    /// An extension a descriptor in "External Extensions" names: at the launch after Cra let go of its copy, Chromium
+    /// changed the profile's store install from location 1 to 6. Cra listed a profile's installs only at 1 and 4, so the
+    /// extension ran and chrome://extensions had it, but the toolbar, the Extensions menu and Settings didn't.
+    // promise: #3080
+    static func externalInstallsAreListed() throws {
+        func entry(_ install: Install, location: Int, off: [Int] = [], fromStore: Bool = true) -> [String: Any] {
+            ["location": location, "from_webstore": fromStore, "path": install.relativePath, "disable_reasons": off]
+        }
+
+        try run("store-install-becomes-external") { install in
+            try install.installStoreCopy()
+            try install.writeSettings(install.settings())
+            try JSONSerialization.data(withJSONObject: ["shared": [String](), "profiles": ["Default": [install.id]]])
+                .write(to: AppPaths.file("pinned-extensions.json"))
+            check(ExtensionStore.loadList().paths.isEmpty, "the store's install replaces the copy before Chromium starts")
+            // Chromium starts: the descriptor's install takes over the profile's own. Its own component extensions sit
+            // beside it (5, and 10 for the ones it fetches).
+            let folder = install.destination.path
+            try install.liveSettings([install.id: entry(install, location: 6),
+                                      "component": ["location": 5, "path": folder],
+                                      "fetched": ["location": 10, "path": folder]])
+            let store = ExtensionStore()
+            check(store.entries.map(\.extensionID) == [install.id],
+                  "an install Chromium made external stays listed, Chromium's own stay out: \(store.entries.map(\.extensionID))")
+            check(store.entries.first?.managedByChrome == true && store.entries.first?.url == install.destination,
+                  "it is the profile's own install, removed in chrome://extensions")
+            check(store.entries(inProfile: "Default").map(\.extensionID) == [install.id], "the toolbar and the Extensions menu have it")
+            check(store.pinnedIDs(inProfile: "Default") == [install.id], "its pin stays")
+            check(store.entries.first?.source == .webStore && store.installableIDsByProfile == ["Default": [install.id]],
+                  "the store still has it: Settings can share it, and a container keeps it")
+
+            try install.liveSettings([install.id: entry(install, location: 6, off: [1])])
+            store.reload()
+            check(store.entries.map(\.extensionID) == [install.id] && store.entries(inProfile: "Default").isEmpty,
+                  "turned off, it stays in Settings as off and leaves the toolbar")
+
+            // The next launch reads the files, before the profile loads.
+            try install.writeSettings([install.id: entry(install, location: 6)])
+            CraEngineRuntime.settingsByProfile = [:]
+            let restarted = ExtensionStore()
+            check(restarted.entries(inProfile: "Default").map(\.extensionID) == [install.id], "still listed after a restart")
+            check(restarted.pinnedIDs(inProfile: "Default") == [install.id], "and still pinned")
+
+            try install.liveSettings([:])
+            restarted.reload()
+            check(restarted.entries.isEmpty, "removed in chrome://extensions, it leaves the list")
+        }
+
+        // Another profile still loads the copy: one row, with both profiles.
+        try run("external-beside-a-copy") { install in
+            try install.installStoreCopy()
+            try install.writeSettings([install.id: entry(install, location: 6)])
+            try install.writeSettings([install.id: ["location": 8, "path": install.copy.path]],
+                                      in: AppPaths.chromiumCache.appendingPathComponent("Profile 1", isDirectory: true))
+            try JSONSerialization.data(withJSONObject: [install.id: ["Profile 1"]]).write(to: AppPaths.file("extension-profiles.json"))
+            let store = ExtensionStore()
+            check(store.entries.count == 1 && store.entries.first?.profiles == ["Default", "Profile 1"],
+                  "the profile whose install Chromium made external has it too: \(store.entries.map { $0.profiles ?? [] })")
+            check(ExtensionStore.loadList().profiles == "Profile 1", "the copy keeps loading only where it did")
+        }
+
+        // A descriptor that names a .crx: location 2, off until the person turns it on (DISABLE_EXTERNAL_EXTENSION).
+        try run("external-crx") { install in
+            try FileManager.default.removeItem(at: install.copy)
+            try install.installStoreCopy()
+            try install.liveSettings([install.id: entry(install, location: 2, off: [1 << 13], fromStore: false)])
+            let store = ExtensionStore()
+            check(store.entries.map(\.extensionID) == [install.id] && store.entries(inProfile: "Default").isEmpty,
+                  "a .crx Chromium installed from a descriptor is listed, off until it is turned on")
+            check(store.entries.first?.fromWebStore == false && store.installableIDsByProfile.isEmpty,
+                  "the store doesn't have it: nothing to share it from")
+            try install.liveSettings([install.id: entry(install, location: 2, fromStore: false)])
+            store.reload()
+            check(store.entries(inProfile: "Default").map(\.extensionID) == [install.id], "turned on, the toolbar has it")
+        }
+    }
+
     /// chrome://newtab opens Cra's home page only where no extension that's turned on has a new tab page of its own
     /// (Discussion #1653, #2008): not one turned off, and not one of another profile.
     // promise: #1653
@@ -753,6 +830,7 @@ enum ExtensionStoreMigrationTests {
         try removedCopiesStayRemoved()
         try removedCopyWithEmptyEntry()
         try newTabPageReplacedPerProfile()
+        try externalInstallsAreListed()
         try pinnedComeOnlyFromAnImportedBrowser()
 
         try run("live-reload") { install in

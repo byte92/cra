@@ -108,4 +108,17 @@ struct SidebarNavigationGlassTests {
         #expect(!glass.isNarrow(width: 263, fullscreen: false, developer: true))
         #expect(glass.toggleX(fullscreen: false) == glass.toggleX)
     }
+
+    @Test("On a dark theme a Tinted button wears the address field's fill, on a light one macOS' glass; Clear has neither",
+          .bug("https://github.com/crabrowser/cra/issues/3056"))
+    func darkThemesFillTheButtonsLikeTheField() throws {
+        var settings = GlassControlsChoice.tinted.applied(to: AppSettings())
+        settings.liquidGlassSidebarButtons = true
+        let tinted = try #require(SidebarHeaderLayout.Glass(settings: settings, supported: true, reduceTransparency: false))
+        #expect(tinted.usesFieldFill(dark: true) && !tinted.usesMacOSGlass(dark: true))
+        #expect(!tinted.usesFieldFill(dark: false) && tinted.usesMacOSGlass(dark: false))
+        settings = GlassControlsChoice.clear.applied(to: settings)
+        let clear = try #require(SidebarHeaderLayout.Glass(settings: settings, supported: true, reduceTransparency: false))
+        #expect(!clear.usesFieldFill(dark: true) && !clear.usesMacOSGlass(dark: false))
+    }
 }

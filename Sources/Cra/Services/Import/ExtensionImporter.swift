@@ -25,8 +25,8 @@ struct ImportableExtension: Identifiable {
 }
 
 enum ExtensionImporter {
-    /// Chrome's Manifest::Location: 1 internal (Web Store), 4 unpacked. Component
-    /// (5) and external installs belong to the browser itself and are skipped.
+    /// Chrome's Manifest::Location: 1 internal (Web Store), 4 unpacked. Component (5) extensions are the browser's
+    /// own, and external installs come from descriptors on that browser's side: neither is imported.
     private static let importableLocations: Set<Int> = [1, 4]
 
     static func extensions(inBrowserSupportDir supportDir: URL) -> [ImportableExtension] {
@@ -110,10 +110,11 @@ enum ExtensionImporter {
     static func extensions(inProfile dir: URL) -> [ImportableExtension] { extensions(settings: settings(inProfile: dir), inProfile: dir) }
 
     /// The profile's extensions.settings, from its files or (Cra's own profiles) live from Chromium.
-    static func extensions(settings: [String: Any], inProfile dir: URL) -> [ImportableExtension] {
+    /// `also`: more locations to list, for Cra's own profiles (ExternalInstalls).
+    static func extensions(settings: [String: Any], inProfile dir: URL, also locations: Set<Int> = []) -> [ImportableExtension] {
         settings.compactMap { id, value -> ImportableExtension? in
             guard let s = value as? [String: Any], let location = s["location"] as? Int,
-                  importableLocations.contains(location), let path = s["path"] as? String else { return nil }
+                  importableLocations.contains(location) || locations.contains(location), let path = s["path"] as? String else { return nil }
             let folder = path.hasPrefix("/") ? URL(fileURLWithPath: path, isDirectory: true)
                 : dir.appendingPathComponent("Extensions", isDirectory: true).appendingPathComponent(path, isDirectory: true)
             guard let data = try? Data(contentsOf: folder.appendingPathComponent("manifest.json")),

@@ -132,10 +132,10 @@ extension ExtensionStore {
         var optionsPath: String?
         /// It has a new tab page of its own (chrome_url_overrides), which shows at chrome://newtab (#2008).
         var replacesNewTab = false
-        /// Installed by Chrome into the profile (Web Store); Chrome owns the folder and
-        /// loads changes at once, so removing goes through chrome://extensions.
+        /// Installed by Chrome into the profile (the Web Store, Load unpacked, an External Extensions descriptor);
+        /// Chrome owns the folder and loads changes at once, so removing goes through chrome://extensions.
         var managedByChrome = false
-        /// Chromium's Manifest::Location (1 internal, 4 unpacked, 8 command line); nil when unknown.
+        /// Chromium's Manifest::Location (1 internal, 2 and 6 external, 4 unpacked, 8 command line); nil when unknown.
         var installLocation: Int?
         /// True for an unpacked extension loaded directly via chrome://extensions ("Load unpacked", location 4),
         /// excluding app-bundled extensions (UnpackedCopies.linksInPlace).
@@ -156,8 +156,8 @@ extension ExtensionStore {
         var disabledProfiles: Set<String> = []
         /// Profile folders that allow it in incognito (chrome://extensions ▸ Allow in Incognito, GitHub #620).
         var incognitoProfiles: Set<String> = []
-        /// The Chrome Web Store's own install in some profile, which Settings can share with every profile
-        /// (discussion #595).
+        /// The Chrome Web Store's own install in some profile, or Chromium's external install of an extension the store
+        /// has (ExternalInstalls), which Settings can share with every profile (discussion #595).
         var fromWebStore = false
         /// Where Cra gets it from for another profile; nil: Settings can't share it.
         @MainActor var source: ExtensionSource? {
@@ -904,7 +904,8 @@ extension ExtensionStore {
         var managed: [Entry] = []
         for profile in profiles {
             // Turned-off ones stay listed (as off) so their pins come back with them.
-            for e in ExtensionImporter.extensions(settings: settings[profile] ?? [:], inProfile: root.appendingPathComponent(profile, isDirectory: true)) {
+            for e in ExtensionImporter.extensions(settings: settings[profile] ?? [:], inProfile: root.appendingPathComponent(profile, isDirectory: true),
+                                                  also: ExternalInstalls.locations) {
                 // The store's install of a copy that still loads from its folder in other profiles.
                 if loaded.contains(e.id) {
                     guard let i = list.firstIndex(where: { $0.extensionID == e.id }), list[i].profiles?.contains(profile) == false else { continue }
@@ -923,7 +924,8 @@ extension ExtensionStore {
                 }
                 guard let i else { continue }
                 managed[i].profiles?.insert(profile)
-                if WebStoreInstalls.isStoreInstall(settings: settings[profile]?[e.id] as? [String: Any]) { managed[i].fromWebStore = true }
+                let own = settings[profile]?[e.id] as? [String: Any]
+                if WebStoreInstalls.isStoreInstall(settings: own) || ExternalInstalls.isFromWebStore(settings: own) { managed[i].fromWebStore = true }
                 if !managed[i].fromWebStore, e.location == UnpackedCopies.unpackedLocation, managed[i].url == e.folder {
                     managed[i].installLocation = e.location
                 }

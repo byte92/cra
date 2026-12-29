@@ -1491,8 +1491,9 @@ class SidebarRowView: NSView {
         f.size.height += decor.growBox
         return f
     }
-    /// The fill layer is drawn as the box.
-    private var boxed = false
+    /// How many cards deep the box the fill layer is drawn as is; nil while it draws the fill.
+    private var boxedLevel: Int?
+    private var boxed: Bool { boxedLevel != nil }
     /// cra://debug?groupHeaders=: the box is drawn, read from the layer.
     var drawsBox: Bool { fillLayer.borderWidth > 0 }
     /// cra://debug?groupColors=: the box's fill while it is drawn, read from the layer.
@@ -1557,13 +1558,13 @@ class SidebarRowView: NSView {
                 list?.hideGlowSpill(for: self)
                 glowFadeSpans = SelectedTabGlowFade()
                 glowFadeState = nil
-                fillLayer.cornerRadius = CraMetrics.cardCorner(level: level)
+                fillLayer.cornerRadius = CraMetrics.boxCorner(level: level, height: fillFrame.height)
             } else {
                 fillLayer.borderWidth = 0
                 fillLayer.cornerRadius = fillCorner
             }
             CATransaction.commit()
-            boxed = level != nil
+            boxedLevel = level
         }
         if !boxed { fillLayer.backgroundColor = fill.cgColor }
     }
@@ -1915,7 +1916,7 @@ class SidebarRowView: NSView {
     override func layout() {
         super.layout()
         fillLayer.frame = fillFrame
-        if !boxed { fillLayer.cornerRadius = fillCorner }
+        fillLayer.cornerRadius = boxedLevel.map { CraMetrics.boxCorner(level: $0, height: fillFrame.height) } ?? fillCorner
         selectionGlass?.fit(to: fillRect)
         if (shadowLayer?.shadowOpacity ?? 0) > 0 || hairlineLayer?.isHidden == false { placeShadow() }
         if let keyRingLayer {
@@ -2117,7 +2118,7 @@ private final class DropBadgeView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = CraMetrics.rowCorner
+        layer?.cornerRadius = CraMetrics.rowFillCorner
         layer?.cornerCurve = .continuous
         layer?.borderWidth = 1.5
         pill.wantsLayer = true

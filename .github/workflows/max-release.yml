@@ -28,25 +28,38 @@ jobs:
 
   build:
     needs: plan
-    if: needs.plan.outputs.sha != ''
-    # Try a different arm64 pool on the first capacity retry.
-    runs-on: ${{ github.event.inputs.runner_retry == '1' && 'macos-26' || 'xcode-27' }}
+    if: >-
+      needs.plan.outputs.sha != '' && github.repository == 'byte92/cra'
+      && github.ref == 'refs/heads/feat/max-openai-compatible'
+      && contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name)
+    runs-on: cra-max-mini
     timeout-minutes: 90
+    outputs:
+      ready: ${{ steps.tools.outputs.ready }}
     permissions:
       contents: read
     env:
       MAX_BUILD_NUMBER: ${{ needs.plan.outputs.number }}
       MAX_VERSION: 1.0.${{ needs.plan.outputs.number }}
-      CRA_SWIFT_JOBS: '3'
+      CRA_SWIFT_JOBS: '6'
+      CRA_SWIFTC_JOBS: '6'
     steps:
+      - id: tools
+        name: Check Mac mini toolchain
+        run: |
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          xcrun --find actool
+          xcrun --sdk macosx --show-sdk-version
+          command -v gh
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - name: Test Max, the updater and packaging
         run: |
-          xcodebuild -version
-          swift test --package-path Packages/CraCore -j 3 --filter 'Max|UpdateChannel|UpdateSource|BoostTests|FolderShareLink'
+          swift test --package-path Packages/CraCore -j "$CRA_SWIFT_JOBS" --filter 'Max|UpdateChannel|UpdateSource|BoostTests|FolderShareLink'
           scripts/test-max-remote.sh
           scripts/test-max-remote-actions.sh
           scripts/test-ask-on-page-lifecycle.sh
@@ -64,7 +77,7 @@ jobs:
 
   publish:
     needs: [plan, build]
-    runs-on: macos-26
+    runs-on: cra-max-mini
     environment: max-updates
     timeout-minutes: 20
     permissions:
@@ -74,7 +87,7 @@ jobs:
       MAX_SHA: ${{ needs.plan.outputs.sha }}
     steps:
       # Only get the signing script from the trusted workflow revision. No app
-      # checkout, caches or executable artifacts from the build job are used here.
+      # checkout or executable artifact is required in this job.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.sha }}
@@ -112,33 +125,12 @@ jobs:
     timeout-minutes: 3
     permissions:
       statuses: write
-      actions: write
-      checks: read
     steps:
       - name: Record result on the merged commit
         env:
           GH_TOKEN: ${{ github.token }}
           MAX_SHA: ${{ needs.plan.outputs.sha }}
-          RESULT: ${{ needs.publish.result == 'success' && 'success' || 'failure' }}
-          PREVIOUS: ${{ github.event.inputs.runner_retry || '0' }}
+          RESULT: ${{ needs.publish.result == 'success' && 'success' || needs.build.outputs.ready != 'true' && 'error' || 'failure' }}
         run: |
-          # Retry only a GitHub capacity failure. Never retry failed tests or a
-          # user cancellation. A new run rechecks the branch and release number.
-          # A runner timeout can report failure in needs but cancelled in the jobs API.
-          if [[ "$RESULT" != success ]]; then
-            jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
-              --jq '.jobs[] | select(.conclusion == "cancelled" and (.steps | length) == 0) | .id')
-            for job in $jobs; do
-              if gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message' \
-                  | grep -Fq 'The job was not acquired by Runner of type hosted'; then
-                RESULT=error
-                break
-              fi
-            done
-          fi
           gh api "repos/byte92/cra/statuses/$MAX_SHA" -f state="$RESULT" -f context='Max / release' \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          if [[ "$RESULT" == error && "$PREVIOUS" =~ ^[01]$ ]]; then
-            gh workflow run max-updates.yml --repo "$GITHUB_REPOSITORY" --ref feat/max-openai-compatible \
-              -f runner_retry="$((PREVIOUS + 1))"
-          fi

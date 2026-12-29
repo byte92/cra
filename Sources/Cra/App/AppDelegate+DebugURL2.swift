@@ -32,6 +32,9 @@ extension AppDelegate {
             guard let b = BoostStore.shared.boosts.first(where: { $0.name == n && !BuiltInBoosts.isBuiltIn($0.id) }) else {
                 CraLog.note("boost open \(n): none"); return true
             }
+            // An open Site Control Center closes first, as from its own Edit. A click elsewhere closes it for a person, but
+            // not in a copy that isn't the active app, and the next press on its button then closed it (boost-size-zooms-site).
+            main.siteControlCenter.close()
             main.openBoostEditor(b.id)
             CraLog.note("boost open \(n): opened"); return true
         }

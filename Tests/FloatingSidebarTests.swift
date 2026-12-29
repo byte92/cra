@@ -59,6 +59,7 @@ enum FloatingSidebarTests {
         // CRA_FLAGS=sidebar=window (scripts/test-floating-sidebar.sh's second run): the sidebar drawn in the browser window.
         if FloatingSidebarController.inWindow {
             drawnInTheWindow()
+            pictureGoesOverPictureInPicture()
             followsARounderWindowCorner()
             lightsStandInOnTheRight()
             lightsSlideWithTheSidebar(.left)
@@ -1402,6 +1403,74 @@ enum FloatingSidebarTests {
         sidebar.show()
         drainAnimations()
         expect(sidebar.isShown && host.superview === shell && !panel.isVisible, "out again, it is back in the window, never in its panel")
+        sidebar.hide(animated: false)
+        drainAnimations()
+        window.close()
+    }
+
+    /// Drawn in the browser window (the default since 20 Dec 2026) the sidebar has no window to lift, and a video on
+    /// Safari's engine coming back from the system's Picture in Picture covered it again: a picture of it goes over that
+    /// window for the moment, and away with the sidebar (#1844).
+    // promise: #1844
+    @MainActor
+    private static func pictureGoesOverPictureInPicture() {
+        let window = LightsWindow(contentRect: NSRect(x: -10000, y: -10000, width: 1400, height: 880),
+                                  styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let shell = ShellView(frame: NSRect(origin: .zero, size: window.frame.size))
+        window.contentView = shell
+        let sidebar = FloatingSidebarController(shell: shell, window: window, palette: { SpacePalette() }, makeBackground: { NSView() })
+        sidebar.pressedMouseButtons = { 0 }
+        sidebar.sidebarHidden = { true }
+        sidebar.craInFront = { true }
+        let real = FloatingSidebarReturnPicture.picture
+        defer { FloatingSidebarReturnPicture.picture = real }
+        var asked: NSRect?, taken = 0
+        FloatingSidebarReturnPicture.picture = { _, rect in
+            asked = rect
+            taken += 1
+            return CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
+        }
+        func over() -> [NSWindow] { (window.childWindows ?? []).filter { $0.level.rawValue > PictureInPictureReturn.systemWindowLevel } }
+
+        sidebar.liftOverPictureInPicture(true)
+        expect(over().isEmpty, "with the sidebar away nothing goes over the video")
+        sidebar.show()
+        drainAnimations()
+        sidebar.liftOverPictureInPicture(true)
+        sidebar.liftOverPictureInPicture(true)
+        expect(over().count == 1, "a picture of the sidebar goes over the system's Picture in Picture window, once however often asked")
+        expect(over().first?.frame == sidebar.drawnIn?.frame && asked == sidebar.drawnIn?.frame && sidebar.drawnIn?.window === over().first,
+               "exactly where the sidebar is")
+        expect(over().first?.ignoresMouseEvents == true && over().first?.canBecomeKey == false, "and takes no clicks and no keys")
+        let first = taken
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.35))
+        expect(taken > first, "it follows what the sidebar shows (another tab selected)")
+        sidebar.liftOverPictureInPicture(false)
+        expect(over().isEmpty && (window.childWindows ?? []).isEmpty && sidebar.drawnIn?.window === window, "once the video is home it is gone")
+        let last = taken
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.25))
+        expect(taken == last, "and no more pictures are taken")
+
+        sidebar.liftOverPictureInPicture(true)
+        NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp)
+        expect(over().isEmpty, "another app coming forward ends it at once")
+        sidebar.craInFront = { false }
+        sidebar.liftOverPictureInPicture(true)
+        expect(over().isEmpty, "with another app in front it never goes over its windows")
+        sidebar.craInFront = { true }
+        sidebar.liftOverPictureInPicture(true)
+        sidebar.hide(animated: true)
+        expect(over().isEmpty, "a sidebar sliding away leaves no picture of itself behind")
+        drainAnimations()
+
+        FloatingSidebarReturnPicture.picture = { _, _ in nil }
+        sidebar.show()
+        drainAnimations()
+        sidebar.liftOverPictureInPicture(true)
+        expect((window.childWindows ?? []).isEmpty && sidebar.drawnIn?.window === window, "without a picture of the window nothing goes over it")
+        sidebar.liftOverPictureInPicture(false)
         sidebar.hide(animated: false)
         drainAnimations()
         window.close()

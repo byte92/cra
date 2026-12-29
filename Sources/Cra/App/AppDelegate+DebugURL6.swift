@@ -291,16 +291,17 @@ extension AppDelegate {
             return true
         }
         // floatingSidebarPiP=<label> (#1844): for 3 s, every 50 ms, whether another app's window at the system Picture in
-        // Picture window's level is over the floating sidebar's panel where they meet. "floating sidebar pip <label>:
-        // samples=<n> seen=<with that window up> covered=<with it over the sidebar> level=<the panel's, highest>".
+        // Picture window's level is over the floating sidebar where they meet: its panel, or the window it is drawn in
+        // (FloatingSidebarController.drawnIn). "floating sidebar pip <label>: samples=<n> seen=<with that window up>
+        // covered=<with it over the sidebar> level=<that window's, highest>".
         if let label = dict["floatingSidebarPiP"] {
             let pid = Int(ProcessInfo.processInfo.processIdentifier)
             var samples = 0, seen = 0, covered = 0, level = Int.min
             func sample() {
-                guard let panel = main.floatingSidebar?.panelWindow, panel.windowNumber > 0 else { return }
+                guard let (drawn, frame) = main.floatingSidebar?.drawnIn, drawn.windowNumber > 0 else { return }
                 samples += 1
-                level = max(level, panel.level.rawValue)
-                let n = CGWindowID(panel.windowNumber)
+                level = max(level, drawn.level.rawValue)
+                let n = CGWindowID(drawn.windowNumber)
                 func bounds(_ w: [String: Any]) -> CGRect? {
                     (w[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) }
                 }
@@ -309,7 +310,8 @@ extension AppDelegate {
                 }
                 let all = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
                 if all.contains(where: isSystemPiP) { seen += 1 }
-                let own = (CGWindowListCopyWindowInfo(.optionIncludingWindow, n) as? [[String: Any]])?.first.flatMap(bounds) ?? .zero
+                // The window server counts from the top of the first screen.
+                let own = CGRect(x: frame.minX, y: (NSScreen.screens.first?.frame.maxY ?? 0) - frame.maxY, width: frame.width, height: frame.height)
                 let above = CGWindowListCopyWindowInfo(.optionOnScreenAboveWindow, n) as? [[String: Any]] ?? []
                 if above.contains(where: { isSystemPiP($0) && (bounds($0)?.intersects(own) ?? false) }) { covered += 1 }
             }

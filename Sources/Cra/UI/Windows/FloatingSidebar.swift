@@ -1228,6 +1228,8 @@ final class FloatingSidebarController {
     /// The level the panels had before a video coming back from the system's Picture in Picture lifted them (#1844).
     private var levelBeforeLift: NSWindow.Level?
     private var liftResignObserver: NSObjectProtocol?
+    /// What goes over it while the sidebar is drawn in the browser window.
+    private(set) var returnPicture: FloatingSidebarReturnPicture?
 
     /// A video on Safari's engine is coming back from the system's Picture in Picture window (`returning`), or has
     /// come back: the panels go over that window for the moment it grows into the page, then back to their level
@@ -1235,12 +1237,20 @@ final class FloatingSidebarController {
     func liftOverPictureInPicture(_ returning: Bool) {
         let normal = levelBeforeLift ?? panel?.level ?? .normal
         let level = NSWindow.Level(rawValue: PictureInPictureReturn.sidebarLevel(
-            returning: returning && panel?.parent === window, sidebarOut: isShown,
+            returning: returning && panel.map(attached) == true, sidebarOut: isShown,
             appActive: craInFront(), normal: normal.rawValue))
         let lifted = level != normal
         guard lifted != (levelBeforeLift != nil) else { return }
+        if Self.inWindow {
+            // Drawn in the browser window, which can't go over it: a picture of the sidebar does.
+            returnPicture?.end()
+            returnPicture = lifted ? FloatingSidebarReturnPicture(over: window, level: level, radius: cornerRadius, radii: cornerRadii,
+                                                                  place: { [weak self] in self?.targetFrame ?? .zero }) : nil
+            guard lifted == (returnPicture != nil) else { return }
+        } else {
+            for w in [shadowPanel, panel].compactMap({ $0 }) { w.level = level }
+        }
         levelBeforeLift = lifted ? normal : nil
-        for w in [shadowPanel, panel].compactMap({ $0 }) { w.level = level }
         if lifted {
             liftResignObserver = NotificationCenter.default.addObserver(
                 forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -1252,6 +1262,14 @@ final class FloatingSidebarController {
             liftResignObserver = nil
             CraLog.note("floating sidebar: back to level \(level.rawValue)")
         }
+    }
+
+    /// Where the sidebar shows on screen: its panel, or drawn in the browser window, that window (its picture while a video
+    /// comes back) and the sidebar's place in it.
+    /// For cra://debug?floatingSidebarPiP.
+    var drawnIn: (window: NSWindow, frame: NSRect)? {
+        guard let panel else { return nil }
+        return Self.inWindow ? (returnPicture?.window ?? window, targetFrame) : (panel, panel.frame)
     }
 
     /// The panel's collection behaviour for its role in full screen (TrafficLightLayout.floatingPanelRole, #1175).
@@ -1945,6 +1963,8 @@ final class FloatingSidebarController {
             PointerHover.sweep(window: self.window)
         }
         guard animated else { finish(); return }
+        // A picture of it (liftOverPictureInPicture) would stay behind while it slides away.
+        if Self.inWindow { liftOverPictureInPicture(false) }
         slide(shown: false) { finish() }
     }
 

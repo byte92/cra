@@ -852,7 +852,9 @@ extension AppDelegate {
             if let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                         windowNumber: w.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
                                         isARepeat: false, keyCode: code) {
-                CraLog.note("app key \(code) to \(String(describing: type(of: w.firstResponder ?? w)))")
+                // A field's editor may be a class of its own (CommandFieldEditor): AppKit's name first, then that.
+                let taker = w.firstResponder ?? w, kind = String(describing: type(of: taker))
+                CraLog.note("app key \(code) to \(taker is NSTextView && kind != "NSTextView" ? "NSTextView (\(kind))" : kind)")
                 NSApp.sendEvent(e)
             }
             return true

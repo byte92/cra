@@ -29,7 +29,8 @@ jobs:
   build:
     needs: plan
     if: needs.plan.outputs.sha != ''
-    runs-on: macos-26
+    # Xcode 26.6 cannot compile the upstream Boost and FolderShareLink sources.
+    runs-on: xcode-27
     timeout-minutes: 90
     permissions:
       contents: read

@@ -40,11 +40,13 @@ def sync():
 
 def next_build(head):
     releases = api("releases?per_page=100")
-    versions = [int(m[1]) for r in releases
-                if (m := re.fullmatch(r"max-v1\.0\.(\d+)", r["tag_name"]))]
-    version = max(versions, default=0)
-    if version:
-        tag = f"max-v1.0.{version}"
+    # A failed upload can leave a draft without a Git tag. Reserve its number
+    # without treating it as a published update or overwriting its files.
+    versions = {int(m[1]): r for r in releases
+                if (m := re.fullmatch(r"max-v1\.0\.(\d+)", r["tag_name"]))}
+    published = [v for v, r in versions.items() if not r.get("draft") and not r.get("prerelease")]
+    if published:
+        tag = versions[max(published)]["tag_name"]
         if api(f"git/ref/tags/{tag}")["object"]["sha"] == head:
             return None
     if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
@@ -53,13 +55,18 @@ def next_build(head):
         if any(s["context"] == CONTEXT and s["state"] == "failure" for s in statuses):
             print("Last build failed. Retry with Run workflow or push a fix.")
             return None
-    return version + 1
+    return max(versions, default=0) + 1
 
 
 if __name__ == "__main__":
     if os.environ.get("GITHUB_REPOSITORY") != REPO or os.environ.get("GITHUB_REF") != f"refs/heads/{BRANCH}":
         sys.exit("Wrong repository or branch")
-    sha = sync()
+    if sys.argv[1:] == ["--plan"]:
+        sha = api(f"git/ref/heads/{BRANCH}")["object"]["sha"]
+    elif len(sys.argv) == 1:
+        sha = sync()
+    else:
+        sys.exit("Usage: sync.py [--plan]")
     number = next_build(sha)
     print(f"Max at {sha}, next build: {number}")
     if number:

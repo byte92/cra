@@ -44,6 +44,13 @@ class SyncTests(unittest.TestCase):
         self.assertIsNone(sync.next_build(sync.sync()))
         self.assertFalse(any(c.kwargs for c in api.call_args_list))
 
+    @patch.dict(os.environ, GITHUB_EVENT_NAME="workflow_dispatch")
+    @patch("sync.api")
+    def test_draft_reserves_number_but_is_not_live(self, api):
+        api.return_value = [dict(tag_name="max-v1.0.1", draft=True)]
+        self.assertEqual(sync.next_build("new"), 2)
+        api.assert_called_once()
+
     @patch.dict(os.environ, GITHUB_EVENT_NAME="schedule")
     @patch("sync.api")
     def test_only_manual_retry_on_failed_head(self, api):

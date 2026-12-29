@@ -53,6 +53,12 @@ class SyncTests(unittest.TestCase):
 
     @patch.dict(os.environ, GITHUB_EVENT_NAME="schedule")
     @patch("sync.api")
+    def test_runner_shortage_allows_scheduled_retry(self, api):
+        api.side_effect = [[], {"statuses": [dict(context=sync.CONTEXT, state="error")]}]
+        self.assertEqual(sync.next_build("unstarted"), 1)
+
+    @patch.dict(os.environ, GITHUB_EVENT_NAME="schedule")
+    @patch("sync.api")
     def test_only_manual_retry_on_failed_head(self, api):
         api.side_effect = [[], {"statuses": [dict(context=sync.CONTEXT, state="failure")]}]
         self.assertIsNone(sync.next_build("f"))

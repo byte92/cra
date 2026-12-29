@@ -112,12 +112,33 @@ jobs:
     timeout-minutes: 3
     permissions:
       statuses: write
+      actions: write
+      checks: read
     steps:
       - name: Record result on the merged commit
         env:
           GH_TOKEN: ${{ github.token }}
           MAX_SHA: ${{ needs.plan.outputs.sha }}
           RESULT: ${{ needs.publish.result == 'success' && 'success' || 'failure' }}
+          CANCELLED_JOB: ${{ needs.build.result == 'cancelled' || needs.publish.result == 'cancelled' }}
+          PREVIOUS: ${{ github.event.inputs.runner_retry || '0' }}
         run: |
+          # Retry only a GitHub capacity failure. Never retry failed tests or a
+          # user cancellation. A new run rechecks the branch and release number.
+          if [[ "$CANCELLED_JOB" == true ]]; then
+            jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+              --jq '.jobs[] | select(.conclusion == "cancelled" and (.steps | length) == 0) | .id')
+            for job in $jobs; do
+              if gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message' \
+                  | grep -Fq 'The job was not acquired by Runner of type hosted'; then
+                RESULT=error
+                break
+              fi
+            done
+          fi
           gh api "repos/byte92/cra/statuses/$MAX_SHA" -f state="$RESULT" -f context='Max / release' \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [[ "$RESULT" == error && "$PREVIOUS" =~ ^[01]$ ]]; then
+            gh workflow run max-updates.yml --repo "$GITHUB_REPOSITORY" --ref feat/max-openai-compatible \
+              -f runner_retry="$((PREVIOUS + 1))"
+          fi

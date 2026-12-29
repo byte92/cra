@@ -29,8 +29,8 @@ jobs:
   build:
     needs: plan
     if: needs.plan.outputs.sha != ''
-    # Xcode 26.6 cannot compile the upstream Boost and FolderShareLink sources.
-    runs-on: xcode-27
+    # Try a different arm64 pool on the first capacity retry.
+    runs-on: ${{ github.event.inputs.runner_retry == '1' && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 90
     permissions:
       contents: read
@@ -46,7 +46,7 @@ jobs:
       - name: Test Max, the updater and packaging
         run: |
           xcodebuild -version
-          swift test --package-path Packages/CraCore -j 3 --filter 'Max|UpdateChannel|UpdateSource'
+          swift test --package-path Packages/CraCore -j 3 --filter 'Max|UpdateChannel|UpdateSource|BoostTests|FolderShareLink'
           scripts/test-max-remote.sh
           scripts/test-max-remote-actions.sh
           scripts/test-ask-on-page-lifecycle.sh

@@ -42,3 +42,6 @@ jobs:
       contents: write
       statuses: write
     uses: ./.github/workflows/max-release.yml
+    # Explicitly pass only this name so the publish job can resolve its environment secret.
+    secrets:
+      MAX_SPARKLE_PRIVATE_KEY: ${{ secrets.MAX_SPARKLE_PRIVATE_KEY }}

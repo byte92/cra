@@ -1,6 +1,9 @@
 name: Build and publish Max
 on:
   workflow_call:
+    secrets:
+      MAX_SPARKLE_PRIVATE_KEY:
+        required: true
 permissions: {}
 env:
   MAX_PUBLIC_KEY: FK3EOFqLUPBOucquDrVGH7A09mPmx0ZCPp9uXSG8dus=

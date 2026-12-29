@@ -57,9 +57,11 @@ jobs:
           echo 'ready=true' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          path: max-source
           ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - name: Test Max, the updater and packaging
+        working-directory: max-source
         run: |
           swift test --package-path Packages/CraCore -j "$CRA_SWIFT_JOBS" --filter 'Max|UpdateChannel|UpdateSource|BoostTests|FolderShareLink'
           scripts/test-max-remote.sh
@@ -67,6 +69,7 @@ jobs:
           scripts/test-ask-on-page-lifecycle.sh
           scripts/test-package-max.sh
       - name: Build and verify Apple silicon app
+        working-directory: max-source
         run: scripts/package-max.sh
       # Both jobs use the same dedicated runner. Keep the archive outside
       # checkout and RUNNER_TEMP, both of which are cleaned between jobs.
@@ -77,7 +80,7 @@ jobs:
           umask 077
           dest="$(dirname "$GITHUB_WORKSPACE")/max-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           mkdir "$dest"
-          mv build/max-dist/CraDev.zip "$dest/CraDev.zip"
+          mv max-source/build/max-dist/CraDev.zip "$dest/CraDev.zip"
           echo "digest=$(shasum -a 256 "$dest/CraDev.zip" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
 
@@ -96,6 +99,8 @@ jobs:
       # checkout or executable artifact is required in this job.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # Do not apply signing-only sparse checkout to the persistent build tree.
+          path: max-publisher
           ref: ${{ github.sha }}
           sparse-checkout-cone-mode: false
           sparse-checkout: /scripts/max-update/sign.sh
@@ -108,10 +113,10 @@ jobs:
           set -euo pipefail
           [[ "$DIGEST" =~ ^[a-f0-9]{64}$ && "$BUILD_ATTEMPT" =~ ^[0-9]+$ ]]
           src="$(dirname "$GITHUB_WORKSPACE")/max-$GITHUB_RUN_ID-$BUILD_ATTEMPT"
-          mkdir -p dist
+          mkdir "$RUNNER_TEMP/dist"
           test -f "$src/CraDev.zip" && test ! -L "$src/CraDev.zip"
-          cp "$src/CraDev.zip" dist/CraDev.zip
-          echo "$DIGEST  dist/CraDev.zip" | shasum -a 256 -c -
+          cp "$src/CraDev.zip" "$RUNNER_TEMP/dist/CraDev.zip"
+          echo "$DIGEST  $RUNNER_TEMP/dist/CraDev.zip" | shasum -a 256 -c -
       - name: Get the pinned Sparkle signing tool
         run: |
           cd "$RUNNER_TEMP"
@@ -122,11 +127,12 @@ jobs:
         env:
           MAX_SPARKLE_PRIVATE_KEY: ${{ secrets.MAX_SPARKLE_PRIVATE_KEY }}
           MAX_SIGN_TOOL: ${{ runner.temp }}/bin/sign_update
-        run: scripts/max-update/sign.sh dist
+        run: max-publisher/scripts/max-update/sign.sh "$RUNNER_TEMP/dist"
       - name: Publish complete update to the fork
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          cd "$RUNNER_TEMP"
           version="1.0.$MAX_BUILD_NUMBER"
           gh release create "max-v$version" dist/CraDev.zip dist/appcast.xml dist/SHA256SUMS.txt \
             --repo byte92/cra --target "$MAX_SHA" --title "CraDev Max $version" --latest \

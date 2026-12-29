@@ -13,7 +13,9 @@ enum MaxRemoteHarness {
 
     static func main() async throws {
         guard let port = CommandLine.arguments.last.flatMap(UInt16.init), port != 0 else { exit(2) }
-        let client = try MaxRemoteClient(baseURL: "http://127.0.0.1:\(port)/v1", model: "fixture", apiKey: "test-only")
+        let profile = try MaxRemoteProfile().editing(baseURL: "http://127.0.0.1:\(port)/v1", model: "fixture",
+                                                      newKey: "test-only", clearKey: false)
+        let client = try profile.makeClient()
         let clock = ManualScheduler()
         let store = SidebarStore(clock: clock)
         let sid = store.spaces.keys.first!
@@ -44,7 +46,19 @@ enum MaxRemoteHarness {
         check(!ResponsiveTitles.available(incognito: false, local: true), "a remote route cannot fall back to Apple")
         let unapproved = await ResponsiveTitles.ask(title: "A title that must never leave the Mac", characters: 16)
         check(unapproved == nil, "no title request without its grant")
-        remote.configure(client: client, isRemote: true, features: Set(MaxRemoteFeature.allCases))
+        let before = remote.revision
+        var watchChanges = 0
+        store.notifyMeChanged = { enabled in
+            check(enabled && remote.allows(.notifyMe), "background checks start only after the grant is saved")
+            watchChanges += 1
+        }
+        if let updated = profile.settingAll(true, in: store.settings, save: { next in
+            remote.configure(client: client, isRemote: next.isRemote, features: next.features)
+            return true
+        }) { store.settings = updated }
+        check(remote.revision == before + 1 && watchChanges == 1, "one bulk action, one route change and one watch transition")
+        check(MaxRemoteFeature.allCases.allSatisfy { remote.allows($0) && store.settings[keyPath: $0.setting] },
+              "the bulk action enables every remote feature in the live store")
         check(tabs.offers(sid, store: store) && !tabs.currentModelAvailable, "independent of Apple Intelligence")
         let task = tabs.tidy(sid, store: store)
         await task?.value

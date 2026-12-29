@@ -6,6 +6,23 @@ public enum MaxRemoteFeature: String, Codable, CaseIterable, Sendable {
     case askOnPage, tidyTabs, tidyTabTitles, fiveSecondPreviews
     case instantLinks, responsiveTabTitles, tidyDownloads, tidyGroupNames
     case groupEmoji, groupAutoColor, notifyMe
+
+    /// Single rows and the bulk action must refer to the same synced feature switches.
+    public var setting: WritableKeyPath<AppSettings, Bool> {
+        switch self {
+        case .askOnPage: \.askOnPage
+        case .tidyTabs: \.tidyTabs
+        case .tidyTabTitles: \.tidyTabTitles
+        case .fiveSecondPreviews: \.fiveSecondPreviews
+        case .instantLinks: \.instantLinks
+        case .responsiveTabTitles: \.responsiveTabTitles
+        case .tidyDownloads: \.tidyDownloads
+        case .tidyGroupNames: \.tidyGroupNames
+        case .groupEmoji: \.groupEmoji
+        case .groupAutoColor: \.groupAutoColor
+        case .notifyMe: \.notifyMe
+        }
+    }
 }
 
 /// Per-Mac consent is separate from the ordinary feature switches (which can arrive via settings sync).
@@ -36,6 +53,23 @@ public struct MaxRemoteProfile: Codable, Equatable, Sendable {
     }
 
     public init() {}
+
+    public func enabledCount(in settings: AppSettings) -> Int {
+        guard isRemote else { return 0 }
+        return features.filter { settings[keyPath: $0.setting] }.count
+    }
+
+    /// Save all grants together before publishing any switch changes. A single settings
+    /// assignment lets services see a complete snapshot, including scheduled watches.
+    public func settingAll(_ enabled: Bool, in settings: AppSettings, save: (Self) -> Bool) -> AppSettings? {
+        guard isRemote else { return nil }
+        var next = self
+        next.features = enabled ? Set(MaxRemoteFeature.allCases) : []
+        guard next == self || save(next) else { return nil }
+        var updated = settings
+        for feature in MaxRemoteFeature.allCases { updated[keyPath: feature.setting] = enabled }
+        return updated
+    }
 
     public func makeClient() throws -> MaxRemoteClient {
         try MaxRemoteClient(baseURL: baseURL, model: model, apiKey: apiKey)

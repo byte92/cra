@@ -3,6 +3,58 @@ import Foundation
 import Testing
 
 struct MaxRemoteTests {
+    @Test func bulkGrantsAndSwitchesStayTogether() throws {
+        var profile = try MaxRemoteProfile().editing(baseURL: "https://example.test", model: "fixture",
+                                                      newKey: "test-only", clearKey: false)
+        var settings = AppSettings()
+        settings.chatGPTInCommandBar = true
+        settings.askOnPage = true
+        settings.notifyMe = false
+        settings.folderCards = false
+        settings.groupCommandClickedLinks = false
+        profile.features = [.askOnPage, .notifyMe]
+        #expect(profile.enabledCount(in: settings) == 1)
+
+        var writes: [MaxRemoteProfile] = []
+        func save(_ value: MaxRemoteProfile) -> Bool { writes.append(value); return true }
+        let on = try #require(profile.settingAll(true, in: settings, save: save))
+        #expect(writes.count == 1)
+        let active = try #require(writes.first)
+        #expect(active.features == Set(MaxRemoteFeature.allCases))
+        #expect(active.enabledCount(in: on) == 11)
+        #expect(on.askOnPage && on.tidyTabs && on.tidyTabTitles && on.fiveSecondPreviews && on.instantLinks)
+        #expect(on.responsiveTabTitles && on.tidyDownloads && on.tidyGroupNames && on.groupEmoji && on.groupAutoColor && on.notifyMe)
+        #expect(on.chatGPTInCommandBar && !on.folderCards && !on.groupCommandClickedLinks)
+
+        var synced = on
+        synced.groupEmoji = false
+        #expect(active.enabledCount(in: synced) == 10)
+        #expect(active.settingAll(true, in: synced, save: save) == on)
+        #expect(writes.count == 1, "restoring a synced switch does not restart every service")
+        let off = try #require(active.settingAll(false, in: on, save: save))
+        #expect(writes.count == 2)
+        let saved = try #require(writes.last)
+        #expect(saved.isRemote && saved.features.isEmpty && saved.apiKey == profile.apiKey)
+        #expect(saved.baseURL == profile.baseURL && saved.model == profile.model)
+        #expect(active.enabledCount(in: off) == 0)
+        #expect(off.chatGPTInCommandBar && !off.folderCards && !off.groupCommandClickedLinks)
+        #expect(saved.enabledCount(in: on) == 0, "ordinary synced preferences alone cannot grant access")
+    }
+
+    @Test func bulkActionNeedsARemoteProfileAndSuccessfulSave() throws {
+        var attempts = 0
+        func reject(_: MaxRemoteProfile) -> Bool { attempts += 1; return false }
+        let local = MaxRemoteProfile()
+        let settings = AppSettings()
+        #expect(local.settingAll(true, in: settings, save: reject) == nil)
+        #expect(attempts == 0)
+        let remote = try local.editing(baseURL: "https://example.test", model: "fixture", newKey: "", clearKey: false)
+        #expect(remote.settingAll(true, in: settings, save: reject) == nil)
+        #expect(attempts == 1 && remote.features.isEmpty)
+        let on = try #require(remote.settingAll(true, in: settings) { _ in true })
+        #expect(!on.chatGPTInCommandBar)
+    }
+
     @Test @MainActor func upgradingKeepsOnlyExistingGrants() throws {
         let json = """
         {"baseURL":"https://example.test/v1","model":"test","apiKey":"fixture","isRemote":true,

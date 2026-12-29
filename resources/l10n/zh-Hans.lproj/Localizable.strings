@@ -3537,7 +3537,9 @@
 "OpenAI-compatible API" = "OpenAI 兼容接口";
 "Forget configuration…" = "清除配置…";
 "Use Apple Intelligence" = "改用 Apple 智能";
-"Choose which features can send data to this endpoint. Automatic requests may incur charges." = "请逐项开启允许向此接口发送数据的功能。自动请求可能产生费用。";
+"Remote features · %@ of %@ on" = "自定义接口功能 · 已开启 %@/%@ 项";
+"Turn Off All" = "全部关闭";
+"Enabled features can send questions, searches, page excerpts, titles and filenames to this endpoint. Automatic requests, including background checks of saved watches, may incur charges." = "开启后，问题、搜索词、网页片段、标题和文件名可能发送到此接口。自动请求可能产生费用，包括在后台检查已保存的网页监控。";
 "Also turn on" = "还需开启";
 "Forget the endpoint, API key and remote permissions?" = "要清除接口地址、API 密钥和远程授权吗？";
 "Use an HTTPS Chat Completions endpoint. A connection test sends only a short test message." = "请输入支持 Chat Completions 的 HTTPS 地址。测试连接只会发送一条简短的测试消息。";

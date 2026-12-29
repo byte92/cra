@@ -10,7 +10,9 @@ struct MaxPane: View {
     /// Max's mark in Arc's tile: Apple's, or sparkles before macOS 15.1.
     static var glyph: String { SettingsTab.ai.symbol }
 
-    private func toggle(_ feature: MaxRemoteFeature, _ setting: Binding<Bool>) -> Binding<Bool> {
+    private func toggle(_ feature: MaxRemoteFeature) -> Binding<Bool> {
+        @Bindable var store = store
+        let setting = $store.settings[dynamicMember: feature.setting]
         guard MaxRemote.shared.isRemote else { return setting }
         return Binding(get: {
             setting.wrappedValue && MaxRemote.shared.allows(feature)
@@ -41,7 +43,7 @@ struct MaxPane: View {
                     SettingsFeatureCard {
                         SettingsSwitchRow("Ask on Page",
                             detail: "Press ⌘F on any page to ask a question and let Max answer it for you in seconds.",
-                            isOn: toggle(.askOnPage, $store.settings.askOnPage), enabled: remote || available) {
+                            isOn: toggle(.askOnPage), enabled: remote || available) {
                             AskOnPagePicture()
                         } below: {
                             if remote { remoteNote(L10n.tr("Sends your question, conversation, page title, domain and a page excerpt.")) }
@@ -50,7 +52,7 @@ struct MaxPane: View {
                         SettingsSwitchRow("Tidy Tabs",
                             detail: Text(L10n.tr("Press the \(L10nSlots.at(0)) icon to let your Sidebar organize itself whenever you have six or more Today Tabs."),
                                          slots: [Text(Image(nsImage: BroomGlyph.image).renderingMode(.template))]),
-                            isOn: toggle(.tidyTabs, $store.settings.tidyTabs), enabled: remote || available) {
+                            isOn: toggle(.tidyTabs), enabled: remote || available) {
                             TidyTabsPicture()
                         } below: {
                             if remote { remoteNote(L10n.tr("Sends tab titles, domain fallbacks and group names when you organize tabs.")) }
@@ -58,7 +60,7 @@ struct MaxPane: View {
                         SettingsCardDivider()
                         SettingsSwitchRow("Tidy Tab Titles",
                             detail: "Have your tabs automatically renamed with tidier, shorter titles when you Pin them.",
-                            isOn: toggle(.tidyTabTitles, $store.settings.tidyTabTitles), enabled: remote || available) {
+                            isOn: toggle(.tidyTabTitles), enabled: remote || available) {
                             TidyTabTitlesPicture()
                         } below: {
                             if remote { remoteNote(L10n.tr("Sends the title and domain when you pin a tab.")) }
@@ -66,14 +68,14 @@ struct MaxPane: View {
                         SettingsCardDivider()
                         SettingsSwitchRow("5-Second Previews",
                             detail: "Hover links on Google, X and Hacker News for a summary, or any link with Shift held.",
-                            isOn: toggle(.fiveSecondPreviews, $store.settings.fiveSecondPreviews), enabled: remote || available) {
+                            isOn: toggle(.fiveSecondPreviews), enabled: remote || available) {
                             FiveSecondPreviewsPicture()
                         } below: {
                             if remote { remoteNote(L10n.tr("Hovering can send the linked page’s title, domain and text automatically.")) }
                         }
                         SettingsCardDivider()
                         SettingsSwitchRow(InstantLinks.settingsTitle, detail: InstantLinks.settingsDetail,
-                                          isOn: toggle(.instantLinks, $store.settings.instantLinks), enabled: remote || available) {
+                                          isOn: toggle(.instantLinks), enabled: remote || available) {
                             InstantLinksPicture()
                         } below: {
                             if remote { remoteNote(L10n.tr("Sends your search when you press ⇧↩. The resulting queries also go to your search engine.")) }
@@ -81,7 +83,7 @@ struct MaxPane: View {
                         SettingsCardDivider()
                         SettingsSwitchRow("Responsive tab titles",
                                           detail: "Tab titles too long for the sidebar get a shorter version that fits its width.",
-                                          isOn: toggle(.responsiveTabTitles, $store.settings.responsiveTabTitles), enabled: remote || available) {
+                                          isOn: toggle(.responsiveTabTitles), enabled: remote || available) {
                             ResponsiveTabTitlesPicture()
                         } below: {
                             if remote { remoteNote(L10n.tr("Automatically sends long page titles when they do not fit the sidebar.")) }
@@ -89,7 +91,7 @@ struct MaxPane: View {
                         SettingsCardDivider()
                         SettingsSwitchRow("Tidy Downloads",
                                           detail: "Keep your many files more organized with smartly renamed downloads — and make them a little easier to find later.",
-                                          isOn: toggle(.tidyDownloads, $store.settings.tidyDownloads), enabled: remote || available) {
+                                          isOn: toggle(.tidyDownloads), enabled: remote || available) {
                             TidyDownloadsPicture()
                         } below: {
                             if remote { remoteNote(L10n.tr("Can send the filename, source page title and domain when downloading. No file contents are uploaded.")) }
@@ -98,7 +100,7 @@ struct MaxPane: View {
                         // The folder ⌘-clicked links make (Tabs ▸ New tabs ▸ "Group links you ⌘-click") named by Max.
                         SettingsSwitchRow("Tidy Group Names",
                                           detail: "Folders from ⌘-clicked links are named after their tabs.",
-                                          isOn: toggle(.tidyGroupNames, $store.settings.tidyGroupNames), enabled: remote || available) {
+                                          isOn: toggle(.tidyGroupNames), enabled: remote || available) {
                             TidyGroupNamesPicture()
                         } below: {
                             if remote { remoteNote(L10n.tr("Automatically sends tab titles and domains to name groups created by ⌘-clicking links.")) }
@@ -109,7 +111,7 @@ struct MaxPane: View {
                         // (GroupEmoji).
                         SettingsSwitchRow("Add emoji to new tab groups",
                                           detail: "New tab groups get an emoji from their tab titles.",
-                                          isOn: toggle(.groupEmoji, $store.settings.groupEmoji), enabled: remote || available) {
+                                          isOn: toggle(.groupEmoji), enabled: remote || available) {
                             GroupEmojiPicture()
                         } below: {
                             if remote { remoteNote(L10n.tr("Can send tab titles from new groups to suggest an emoji.")) }
@@ -120,7 +122,7 @@ struct MaxPane: View {
                         // pages (GroupAutoColor).
                         SettingsSwitchRow("Add color to new tab groups",
                                           detail: "New tab groups get a color that fits their pages.",
-                                          isOn: toggle(.groupAutoColor, $store.settings.groupAutoColor), enabled: remote || available) {
+                                          isOn: toggle(.groupAutoColor), enabled: remote || available) {
                             GroupAutoColorPicture()
                         } below: {
                             if remote { remoteNote(L10n.tr("Can send tab titles from new groups and a list of candidate colors.")) }
@@ -130,7 +132,7 @@ struct MaxPane: View {
                         // Cra's own, after Safari's: pages checked in the background for what you described.
                         SettingsSwitchRow("Notify Me",
                                           detail: "Cra watches a page for you and tells you when it changes.",
-                                          isOn: toggle(.notifyMe, $store.settings.notifyMe), enabled: remote || available) {
+                                          isOn: toggle(.notifyMe), enabled: remote || available) {
                             NotifyMePicture()
                         } below: {
                             if remote { remoteNote(L10n.tr("Background checks for existing and new watches can send your conditions, page excerpts and changes. Each check may make multiple requests.")) }

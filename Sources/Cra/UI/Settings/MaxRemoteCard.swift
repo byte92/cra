@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Editing is staged. Typing an address never sends a request or changes a running feature.
 struct MaxRemoteCard: View {
+    @Environment(SidebarStore.self) private var store
     private var preferences: MaxRemotePreferences { .shared }
     @State private var editing = false
     @State private var confirmingRemoval = false
@@ -28,6 +29,10 @@ struct MaxRemoteCard: View {
                     Button(L10n.tr("OpenAI-compatible API…")) { editing = true }
                         .controlSize(.small)
                 }
+                if profile.isRemote {
+                    SettingsCardDivider()
+                    featureControls(profile)
+                }
                 if profile.isRemote || !profile.baseURL.isEmpty || preferences.errorMessage != nil {
                     SettingsCardDivider()
                     HStack {
@@ -48,11 +53,6 @@ struct MaxRemoteCard: View {
             if let error = preferences.errorMessage {
                 Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
-            if profile.isRemote {
-                Text(L10n.tr("Choose which features can send data to this endpoint. Automatic requests may incur charges."))
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, SettingsMetrics.cardRowInset)
-            }
         }
         .font(.system(size: Design.TypeSize.tooltip))
         .sheet(isPresented: $editing) { MaxRemoteEditor(saved: preferences.profile) }
@@ -60,6 +60,32 @@ struct MaxRemoteCard: View {
                             isPresented: $confirmingRemoval, titleVisibility: .visible) {
             Button(L10n.tr("Forget"), role: .destructive) { preferences.forget() }
             Button(L10n.tr("Cancel"), role: .cancel) {}
+        }
+    }
+
+    private func featureControls(_ profile: MaxRemoteProfile) -> some View {
+        let count = profile.enabledCount(in: store.settings)
+        let total = MaxRemoteFeature.allCases.count
+        let turnOn = count < total
+        return SettingsCardRow {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L10n.tr("Remote features · \(count) of \(total) on"))
+                    .font(.system(size: Design.TypeSize.body, weight: .medium))
+                    .monospacedDigit()
+                Text(L10n.tr("Enabled features can send questions, searches, page excerpts, titles and filenames to this endpoint. Automatic requests, including background checks of saved watches, may incur charges."))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } trailing: {
+            Button(turnOn ? L10n.tr("Turn On All") : L10n.tr("Turn Off All")) {
+                guard preferences.profile == profile,
+                      let updated = profile.settingAll(turnOn, in: store.settings, save: preferences.save) else { return }
+                store.settings = updated
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(turnOn ? Color.accentColor : .gray)
+            .fixedSize()
+            .accessibilityIdentifier("maxRemoteAll")
         }
     }
 }

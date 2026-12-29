@@ -1324,10 +1324,11 @@ extension AppDelegate {
             CraLog.note("today order \(label): \(today.map(row).joined(separator: " | "))")
             return true
         }
-        // holdSwipe=<step>: drive Chromium's two-finger gesture over the front page (#2773).
+        // holdSwipe=<step>: drive Chromium's two-finger gesture over the front page (#2773). With swipe=<dx>,<steps> it is
+        // that command's own: how many ms the Space swipe is held.
         // swipeBack=<label>[&go=1]: what Chromium's two-finger swipe asks the front page's view
         // before a swipe back starts, and with go=1 what it does at the end (#370).
-        if let label = dict["swipeBack"] ?? dict["holdSwipe"] {
+        if let label = dict["swipeBack"] ?? (dict["swipe"] == nil ? dict["holdSwipe"] : nil) {
             let rt = main.browsers.visibleRuntime
             let root = rt?.hostWindow.flatMap { EmbeddedPages.pageViews(of: $0)?.last ?? $0.contentView } ?? rt?.browser.containerView
             if dict["holdSwipe"] != nil {

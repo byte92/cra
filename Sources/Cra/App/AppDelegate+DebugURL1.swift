@@ -952,6 +952,9 @@ extension AppDelegate {
             CraLog.note("key window \(label): app says \(NSApp.keyWindow === main.window ? "main" : NSApp.keyWindow == nil ? "none" : "another"), window says \(main.window?.isKeyWindow == true ? "key" : "not key")")
             return true
         }
+        // littleKeyNews=once: a Little Window told that it is key before Cra is in front isn't told again by AppKit, as
+        // happens now and then (EarlyKeyNews, #3060); any other value: as AppKit does.
+        if let news = dict["littleKeyNews"] { LittleWindow.dropsSecondKeyNews = news == "once"; return true }
         // reopen=1: the reopen event a Dock click or a launcher (Raycast, `open -a`) sends Cra while it runs, once it has
         // brought Cra forward (a scenario's `cover link`). The window with the keyboard comes in front. &behind=1 first
         // sends that window behind the others, as a Raycast hotkey left it behind the other app's (#1789).
@@ -1139,6 +1142,8 @@ extension AppDelegate {
         if let v = dict["sidebarFollowsPage"] { store.settings.sidebarFollowsPage = v == "on"; return true }
         // dialogsInSpaceColor=on|off: Settings ▸ Design ▸ Command Bar ▸ "Dialogs in the space’s color" switched (Discussion #1571).
         if let v = dict["dialogsInSpaceColor"] { store.settings.dialogsInSpaceColor = v == "on"; return true }
+        // littleWindowInSpaceColor=on|off: Settings ▸ Tabs & Links ▸ Views ▸ "Little Window in the space’s color" switched (Discussion #1806).
+        if let v = dict["littleWindowInSpaceColor"] { store.settings.littleWindowInSpaceColor = v == "on"; return true }
         // reduceTransparency=on|off|system: stands in for System Settings ▸ Accessibility ▸ Display ▸ Reduce transparency.
         if let v = dict["reduceTransparency"] { ReduceTransparency.shared.force(v == "system" ? nil : v == "on"); return true }
         // intro=skip: Escape pressed during the first launch intro (#1877).

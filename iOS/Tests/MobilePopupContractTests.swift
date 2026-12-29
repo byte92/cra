@@ -3,6 +3,7 @@ import Foundation
 // The production WKUIDelegate method is compiled below against value-only platform stand-ins.
 // The assertions check its returned navigation owner and original request, not view rendering.
 final class WKWebViewConfiguration {}
+enum UIApplication { static let didReceiveMemoryWarningNotification = Notification.Name("memory-warning") }
 final class UIImage {
     init() {}
     init?(contentsOfFile: String) {
@@ -111,6 +112,7 @@ final class PopupOwner: WebPageDelegate {
               "an unowned page cannot open a popup")
         storeOwnership()
         try! archivedFiles()
+        try! picturesInMemory()
         print("Mobile popup ownership: \(checks) checks passed")
     }
     static func archivedFiles() throws {
@@ -224,6 +226,62 @@ final class PopupOwner: WebPageDelegate {
         check(partial.resumed, "clearing history did not wait for a blocked writer")
         check(removed.allSatisfy { !fm.fileExists(atPath: $0.path) }, "finishing the write cannot recreate deleted files")
         check(files(open.id).allSatisfy { fm.fileExists(atPath: $0.path) }, "clearing history preserves open pages")
+    }
+
+    /// Every tab's picture stayed in memory once shown, screen-sized. A few do, and never at the cost of one that is
+    /// nowhere else, or of a locked tab's blur.
+    static func picturesInMemory() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-pictures-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = TabStore(directory: folder), space = UUID()
+        let tabs = (0..<10).map { store.open(url: "https://example.org/\($0)", space: $0 == 0 ? space : nil) }
+        for tab in tabs { try Data([1]).write(to: folder.appendingPathComponent("Snapshots/\(tab.id).jpg")) }
+        final class Held { weak var image: UIImage?; init(_ image: UIImage?) { self.image = image } }
+        func shown() -> [Held] { tabs.map { tab in autoreleasepool { Held(store.snapshot(tab.id)) } } }
+        func warn() { autoreleasepool { NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil) } }
+        /// `loadSnapshot`'s picture, with `meanwhile` done before it arrives.
+        func loaded(_ id: UUID, meanwhile: () -> Void = {}) -> UIImage? {
+            var arrived = false, picture: UIImage?
+            store.loadSnapshot(id) { picture = $0; arrived = true }
+            meanwhile()
+            let end = Date().addingTimeInterval(5)
+            while !arrived, Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+            check(arrived, "the picture arrives")
+            return picture
+        }
+
+        let looked = shown()
+        check(looked.map { $0.image != nil } == (0..<10).map { $0 >= 10 - MobileTabPictures.kept }, "only the last few pictures looked at stay in memory")
+        check(loaded(tabs[1].id) != nil, "one that was let go is read again")
+        warn()
+        check(looked.allSatisfy { $0.image == nil }, "a memory warning lets every saved picture go")
+
+        let hidden = store.open(url: "https://secret.example/", incognito: true), secret = UIImage(), unsaved = UIImage()
+        store.setSnapshot(secret, for: store.page(for: hidden))
+        store.setSnapshot(unsaved, for: store.page(for: tabs[2]))
+        check(unsaved.encoding.wait(timeout: .now() + 5) == .success, "the capture is being written")
+        _ = shown()
+        warn()
+        check(store.snapshot(hidden.id) === secret && store.snapshot(tabs[2].id) === unsaved, "pictures that are only in memory stay")
+        unsaved.resume.signal()
+        TabStore.waitForFiles()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        warn()
+        check(store.snapshot(tabs[2].id) !== unsaved && store.snapshot(tabs[2].id) != nil, "once written it may go, and is read again")
+        check(store.snapshot(hidden.id) === secret, "an incognito tab's never goes")
+
+        warn()
+        let locked = loaded(tabs[0].id) { store.spaceLock = MobileSpaceLock(withLock: [space]) }
+        check(locked?.isBlurred == true, "a tab whose space locks while its picture loads gets it blurred")
+        store.spaceLock = MobileSpaceLock()
+        warn()
+        store.spaceLock = MobileSpaceLock(withLock: [space])
+        check(loaded(tabs[0].id)?.isBlurred == true, "a locked tab's picture is loaded blurred")
+        store.spaceLock = MobileSpaceLock()
+        warn()
+        store.spaceLock = MobileSpaceLock(withLock: [space])
+        let opened = loaded(tabs[0].id) { store.spaceLock = MobileSpaceLock() }
+        check(opened?.isBlurred == false, "one whose space opens meanwhile gets it clear")
     }
 
     static func storeOwnership() {

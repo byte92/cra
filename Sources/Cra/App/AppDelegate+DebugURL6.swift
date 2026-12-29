@@ -1299,6 +1299,13 @@ extension AppDelegate {
             CraLog.note("tab mute \(label): \(rows.isEmpty ? "none" : rows.joined(separator: ", "))")
             return true
         }
+        // screenRefresh=<seconds>|off: every display says that is its shortest refresh interval, as a display with a broken
+        // description might, and Chromium reads its displays again: "screen refresh: <seconds>" (#3048).
+        if let value = dict["screenRefresh"] {
+            DebugScreenRefresh.set(Double(value))
+            CraLog.note("screen refresh: \(NSScreen.main?.minimumRefreshInterval ?? 0)")
+            return true
+        }
         // pickedCopy=<c2,s3…>[&label=]: rows ⌘/⇧-clicked, then ⇧⌘C typed; see testPickedCopy (#322).
         if let clicks = dict["pickedCopy"] {
             main.testPickedCopy(clicks: clicks, label: dict["label"] ?? clicks)
@@ -1670,6 +1677,27 @@ private enum UnusedKeyCount {
             MainActor.assumeIsolated { count += 1 }
         }
         method_setImplementation(method, imp_implementationWithBlock(block))
+    }
+}
+
+/// The shortest refresh interval macOS gives for a display, replaced for cra://debug?screenRefresh= (#3048).
+@MainActor
+enum DebugScreenRefresh {
+    private typealias IntervalIMP = @convention(c) (AnyObject, Selector) -> TimeInterval
+    nonisolated(unsafe) private static var interval: TimeInterval?
+    private static var replaced = false
+
+    /// nil gives the displays their own interval back.
+    static func set(_ seconds: TimeInterval?) {
+        interval = seconds
+        let sel = #selector(getter: NSScreen.minimumRefreshInterval)
+        if !replaced, let method = class_getInstanceMethod(NSScreen.self, sel) {
+            replaced = true
+            let original = unsafeBitCast(method_getImplementation(method), to: IntervalIMP.self)
+            let block: @convention(block) (AnyObject) -> TimeInterval = { interval ?? original($0, sel) }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        }
+        NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
     }
 }
 

@@ -201,6 +201,14 @@ extension AppDelegate {
         // what its search field shows, or "closed" (Esc closes it, IconPickerEscape).
         // iconPickerSize=<label>: its popover's and its own size, and where its tabs are.
         if let label = dict["iconPickerSize"] { CraLog.note("icon picker size \(label): \(IconPickerEscapeView.sizeReadout)"); return true }
+        // iconPickerKeys=<label>: whether its search field has the keyboard (#3049).
+        if let label = dict["iconPickerKeys"] {
+            CraLog.note("icon picker keys \(label): \(IconPickerEscapeView.searchHasKeys ? "search field" : "elsewhere")")
+            return true
+        }
+        // iconPickerStage=<label>: what its Image tab shows: "drop", "closed and open" for a space's picture, "picture" for
+        // a tab's, or "none" on the other tabs.
+        if let label = dict["iconPickerStage"] { CraLog.note("icon picker stage \(label): \(IconPickerEscapeView.stageReadout)"); return true }
         // iconPickerTab=<n>: the nth of its tabs (Emoji, Icon, Image), as picked there.
         if let n = dict["iconPickerTab"].flatMap(Int.init) {
             CraLog.note("icon picker tab \(n): \(IconPickerEscapeView.pickTab(n) ? "picked" : "none")")
@@ -284,7 +292,7 @@ extension AppDelegate {
             return true
         }
         // libraryShown=<label> (#649): the Library's page on screen, or "closed".
-        // tabIcon=picker|emoji:<e>|symbol:<name>|none[&tab=<tab id, or text in its address>] (#640): Change Icon…
+        // tabIcon=picker|emoji:<e>|symbol:<name>|none|now[&tab=<tab id, or text in its address>] (#640): Change Icon…
         // on the selected tab, or on that tab without selecting it, see testTabIcon.
         if let step = dict["tabIcon"] { main.testTabIcon(step, tab: dict["tab"]); return true }
         // endEditing=<label>: the window's text field gives the keyboard up, as at a click on the page. Behind other apps

@@ -90,10 +90,14 @@ final class SidebarStore {
     }
     func rename(_ id: UUID, to title: String) {}
     func tabs(under id: UUID) -> [SidebarItem] { [] }
-    func space(_ id: UUID) -> Space? { nil }
+    var spaces: [Space] = []
+    func space(_ id: UUID) -> Space? { spaces.first { $0.id == id } }
     func isStandalone(space id: UUID) -> Bool { false }
+    /// Every tab made: its address and the space it was sent to (nil = the one in use).
+    var madeTabs: [(url: String, space: UUID?)] = []
     @discardableResult func createTab(url: String, in space: UUID? = nil, select: Bool, window: UUID) -> SidebarItem {
-        SidebarItem.folder(url, parent: nil)
+        madeTabs.append((url, space))
+        return SidebarItem.folder(url, parent: nil)
     }
     func focusedSpaceID(window: UUID) -> UUID { UUID() }
 }
@@ -132,12 +136,14 @@ final class AppCompositionStub {
 
 @MainActor
 final class BrowserManagerStub {
-    func beginRedirectRouting(for id: UUID, space: UUID) {}
+    var redirectsFollowed: [UUID] = []
+    func beginRedirectRouting(for id: UUID, space: UUID) { redirectsFollowed.append(id) }
 }
 
 @MainActor
 final class MainWindowStub {
     let windowID = UUID()
+    let focusedSpaceID = UUID()
     let browsers = BrowserManagerStub()
     func showWindow(_ sender: Any?) {}
 }
@@ -158,6 +164,14 @@ final class AppDelegate {
     var relaunches = 0
     func prepareForUpdateRelaunch() { relaunches += 1 }
     func useNormalWindow(forSpace id: UUID? = nil) -> MainWindowStub { main }
+    var normalWindow: MainWindowStub { main }
+    /// The spaces asked about, and the answer: refused, `then` doesn't run.
+    var unlocksAsked: [UUID] = []
+    var allowsUnlock = true
+    func unlockSpace(_ id: UUID, then: @escaping @MainActor () -> Void) {
+        unlocksAsked.append(id)
+        if allowsUnlock { then() }
+    }
     var updateBlocker: String?
     func autoUpdateBlocker() -> String? { updateBlocker }
     /// Every question to the pages, for the test to answer.
@@ -225,6 +239,7 @@ enum IdleTimersPrefsTests {
         await testCoalescedRefreshAbortAndForceEdgeCases()
         await testSoftwareUpdaterBundleCheckTimerLifecycle()
         testSoftwareUpdaterPrepareLaunchFlags()
+        testCardLinksUnlockTheirSpaceFirst()
         testUpdateIsNotedAsCraStarts()
         testOnlyTheUpdatedCraTakesTheUpdateNote()
         testAutomaticRestartWaitsForPagesAndDownloads()
@@ -1036,6 +1051,41 @@ enum IdleTimersPrefsTests {
         unsetenv("CRA_TEST_AUTO_UPDATE_LAUNCH")
         updater.prepareLaunchFlags()
         expect(updater.launchedByAutoUpdate, "prepareLaunchFlags is idempotent on repeated calls")
+    }
+
+    // promise: #2850
+    /// The "Cra updated!" card's links unlock the space they open in first: the one Air Traffic Control routes the address
+    /// to, else the one in use. Refused, nothing opens and Star on GitHub stays on the card.
+    @MainActor
+    private static func testCardLinksUnlockTheirSpaceFirst() {
+        let app = AppDelegate(clock: ManualScheduler())
+        let work = Space(id: UUID(), title: "Work", emoji: "", theme: SpaceTheme.presets[0], favoritesContainerID: UUID(),
+                         pinnedContainerID: UUID(), todayContainerID: UUID(), createdAt: Date())
+        app.store.spaces = [work]
+        app.store.settings.linkRoutes = [LinkRoute(match: .contains, text: "crabrowser.app/release-notes", destination: .space(work.id))]
+        let updater = SoftwareUpdater()
+        updater.start(app: app)
+        let inUse = app.main.focusedSpaceID
+
+        app.allowsUnlock = false
+        updater.openReleaseNotes()
+        updater.openSponsors()
+        updater.openRepository()
+        expect(app.unlocksAsked == [work.id, inUse, inUse], "each link asks for the space it opens in")
+        expect(app.store.madeTabs.isEmpty, "refused, nothing opens")
+        expect(UpdatedCardRow.rows(app.store.settings).contains(.star), "and Star on GitHub stays")
+
+        app.allowsUnlock = true
+        updater.openReleaseNotes()
+        expect(app.store.madeTabs.count == 1 && app.store.madeTabs[0].url == UpdatedCardRow.whatsNew.url
+               && app.store.madeTabs[0].space == work.id, "unlocked, a routed link opens in its route's space")
+        expect(app.main.browsers.redirectsFollowed.isEmpty, "where no redirect moves it")
+        updater.openSponsors()
+        expect(app.store.madeTabs.last?.url == UpdatedCardRow.sponsor.url && app.store.madeTabs.last?.space == nil
+               && app.main.browsers.redirectsFollowed.count == 1, "another opens in the space in use, its redirect followed")
+        updater.openRepository()
+        expect(app.store.madeTabs.last?.url == UpdatedCardRow.star.url && !UpdatedCardRow.rows(app.store.settings).contains(.star),
+               "Star on GitHub goes once it has opened")
     }
 
     // promise: #2943

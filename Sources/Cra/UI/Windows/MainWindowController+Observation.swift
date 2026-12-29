@@ -369,8 +369,8 @@ extension MainWindowController {
     private var isActiveWindow: Bool { store.activeWindowID == windowID }
 
     /// `cra://debug?tabIcon=` (#640): "picker" opens Change Icon…'s picker over the selected tab's row, as the
-    /// menu row does; "emoji:<e>", "symbol:<name>" or "none" picks that, as the picker does. Then logs the tab's
-    /// custom icon ("tab icon <step>: key=custom-emoji- dark=-" or "key=none"). `tab`, a tab's id or text in its
+    /// menu row does; "emoji:<e>", "symbol:<name>" or "none" picks that, as the picker does; "now" changes
+    /// nothing. Then logs the tab's custom icon ("tab icon <step>: key=custom-emoji- dark=-" or "key=none"). `tab`, a tab's id or text in its
     /// address, does it on that tab and leaves the selection, as that row's menu does, so its page is not opened.
     func testTabIcon(_ step: String, tab: String? = nil) {
         let named = tab.flatMap { v in
@@ -392,7 +392,7 @@ extension MainWindowController {
         let parts = step.split(separator: ":", maxSplits: 1).map(String.init)
         let icon: SpaceIcon = parts.first == "emoji" && parts.count == 2 ? .emoji(parts[1])
             : parts.first == "symbol" && parts.count == 2 ? .symbol(parts[1]) : .none
-        TabIconPicker.apply(icon, to: id, store: store, favicons: app.favicons)
+        if step != "now" { TabIconPicker.apply(icon, to: id, store: store, favicons: app.favicons) }
         let key = store.item(id)?.tab?.customIconKey
         let prefix = key.map { k in ["custom-emoji-", "custom-symbol-", "custom-"].first { k.hasPrefix($0) } ?? k } ?? "none"
         let dark = app.favicons.glyphIsDark(forKey: key).map { $0 ? "1" : "0" } ?? "-"

@@ -392,6 +392,7 @@ extension AppDelegate {
             if v == "on" { store.settings.setSharesToImproveCra(true) }
             if v == "card-share" { SharingCard.answer(share: true) }
             if v == "card-close" { SharingCard.answer(share: false) }
+            if v == "card-sent" { SharingCard.openWhatsSent() }
             if v == "off" { store.settings.setSharesToImproveCra(false) }
             if v == "send-on" { store.settings.sendAnonymousData = true }
             if v == "send-off" { store.settings.sendAnonymousData = false }

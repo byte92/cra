@@ -325,6 +325,13 @@ struct DesignPagesPage: View {
                                        picture: { SettingsArt.sitesKeptLight },
                                        trailing: { Button(L10n.tr("Sites…")) { showsKeptLightSites = true } })
                 }
+                SettingsCardDivider()
+                // Not in Arc: optically matches emojis, SF symbols and custom space pictures across the dock, header,
+                // space editor and creation previews (SpaceIconSize). Off by default. Lives on Design ▸ Pages to keep
+                // Design ▸ Sidebar within SettingsGateTests.noPageIsAWall (30 rows).
+                SettingsSwitchRow("Normalize space icon sizes",
+                                  detail: "Emojis, symbols and pictures look equally large.",
+                                  isOn: $store.settings.normalizeSpaceIconSize) { SettingsArt.normalizeSpaceIconSize }
             }
             .sheet(isPresented: $showsKeptLightSites) {
                 KeepActiveSitesView(list: \.lightWebsiteList, copy: .keptLight).environment(store)

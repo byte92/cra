@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import SwiftUI
 
 /// One space's page in the pager: Arc's favorites grid and space header, fixed, over the
@@ -319,8 +320,16 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         let wasCollapsed = collapsed
         observation.track({
             guard let space = store.space(spaceID) else { return }
+            let normalize = store.settings.normalizeSpaceIconSize
             emoji.stringValue = space.emoji
-            symbol.image = SpaceIconImage.glyph(for: space, points: 13)
+            let emojiSize: CGFloat = if normalize, !space.emoji.isEmpty {
+                SpaceIconImage.normalizedEmojiFontSize(for: space.emoji, target: SpaceIconSize.headerTarget)
+            } else {
+                14
+            }
+            if emoji.font?.pointSize != emojiSize { emoji.font = .systemFont(ofSize: emojiSize) }
+            symbol.image = SpaceIconImage.glyph(for: space, points: normalize ? SpaceIconSize.headerTarget : 13,
+                                                normalized: normalize)
             title.stringValue = space.title
             blank = space.standaloneWindowID != nil
             colors = SidebarColors(ui.shownPalette(of: space))
@@ -1351,10 +1360,13 @@ final class FavoritesGridView: NSView {
     /// The cell of a split with an icon of its own (Change Icon…), drawn in place of its panes; nil for one without. It
     /// fades when every pane does, as a renamed split's row (UnloadedTabFade).
     private func splitIcon(_ split: SplitData, id: UUID, fade: Double, logoOutline: Bool) -> FavoriteTileModel.Cell? {
-        guard let icon = SpaceMenuIcon.image(emoji: split.emoji ?? "", symbol: split.symbol,
-                                             size: FavoriteTileMetrics.favicon * 13 / 16) else { return nil }
-        // A symbol has no colour of its own; it is drawn in the tile's ink.
-        let key = icon.isTemplate ? nil : split.emoji.map { "split-emoji-\($0)" }
+        guard let icon = SpaceMenuIcon.image(for: split.icon, size: FavoriteTileMetrics.favicon * 13 / 16) else { return nil }
+        // A symbol, or a picture of one colour, has no colour of its own; it is drawn in the tile's ink.
+        let key: String? = switch split.icon {
+        case .emoji(let emoji): "split-emoji-\(emoji)"
+        case .image(let data) where !icon.isTemplate: "split-picture-" + SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        default: nil
+        }
         return .init(id: id, title: "", icon: icon, glyphDark: nil,
                      selectionColors: logoOutline ? favicons.selectionColors(forKey: key, picked: icon) : nil,
                      rimColor: favicons.mainColor(forKey: key, picked: icon), fade: fade)
@@ -3475,13 +3487,12 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         }
         if item.isSplit, let m = model {
             return SidebarMenus.split(id, panes: m.cells.map { ($0.id, $0.title) }, open: m.selected, store: store, ui: ui, actions: actions,
-                                      window: window, changeIcon: { [weak self] in self?.pickSplitIcon() }, leading: {
+                                      window: window, changeIcon: { [weak self] in self?.pickIcon() }, favoriteRows: {
+                Self.moveToProfile($0, id, store)
                 MenuItems.add($0, action: "favoriteTab", title: Self.removeTitle(id, store)) {
                     // A shared split is deleted (⌘Z brings it back, #806); a space's own goes to Pinned.
                     if store.profileList(ofItem: id) != nil { store.removeFavorite(id) } else { store.withPinningWindow(ui.windowID) { store.removeFromFavorites(id) } }
                 }
-                Self.moveToProfile($0, id, store)
-                $0.addItem(.separator())
             })
         }
         let tileColor = item.tab?.tileColor
@@ -3610,16 +3621,10 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         }
     }
 
-    /// Change Icon… (#640): Arc's Emoji | Icon picker under the tile.
+    /// Change Icon… (#640) on a page's tile or a split's: Arc's Emoji | Icon picker under the tile.
     private func pickIcon() {
         guard let grid else { return }
         TabIconPicker.show(for: itemID, store: grid.store, favicons: grid.favicons, anchor: self, rect: bounds)
-    }
-
-    /// Change Icon… on a split's tile: the picker its sidebar row opens, under the tile.
-    private func pickSplitIcon() {
-        guard let grid else { return }
-        TabIconPicker.showSplit(itemID, store: grid.store, anchor: self, rect: bounds)
     }
 
     // ArcTooltipTarget: the title by the pointer.

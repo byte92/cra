@@ -1278,8 +1278,8 @@ Duplicate pressed over AX, StorableSidebar.json read after each.
   shows a trash button.
 - [O live] Share Split View… shows the share warning sheet: "Send this Split View to anyone, on any browser.",
   "Anyone with this link can view your Split View. …", Cancel / Copy Link to Split View (offline, no link made).
-- Cra (#600): SidebarMenus.split follows these rows; SplitData.emoji/symbol hold the icon (SpaceIconPicker without
-  its Image tab); the share link is FolderShareLink's, toast "Copied Folder URL".
+- Cra (#600): SidebarMenus.split follows these rows; SplitData.emoji/symbol hold the icon, or
+  iconImage a picture (Cra's own; the picker is a tab's, TabIconPicker); the share link is FolderShareLink's, toast "Copied Folder URL".
 
 ### Clear cookies / cache (Arc 1.171, 30 Oct)
 - [O] Command bar: "clear" lists Clear Cache and Refresh (selected, above the typed row), then "clear", then
@@ -3360,8 +3360,10 @@ Request from a Cra user (DM, 31 Oct): "the split tabs being pinned, I also need 
   opens the split; the open split's tile is ONE selected tile with no cut (uniform 240/239/232 on a light theme).
 - Cra: favorites hold splits (`SidebarStore.addToFavorites` lifts a pane to its split, `removeFromFavorites` too),
   `FavoriteTileModel.cells` + `FavoriteTileMetrics.cut` (an even-odd mask, dropped while the split is open), a
-  click opens the split on the pressed pane, the tooltip names the hovered pane, the menu is the split row's with
-  "Remove from Favorites" first. Not seen in Arc: the open split's icons (offline Arc had no favicons).
+  click opens the split on the pressed pane, the tooltip names the hovered pane, the menu has the split row's
+  rows, with Change Icon…, Reset Name and Icon and Rename… after Share Split View… and "Remove from Favorites" last,
+  where a page's favorite has them (Cra's own order; Arc's menu on a split's tile not seen).
+  Not seen in Arc: the open split's icons (offline Arc had no favicons).
   A split with an icon of its own (Change Icon…) is one uncut tile with that icon, as its row; not compared with Arc.
 
 ### Folder previews (Arc 1.171, 31 Oct 2026, Swift metadata + offline Arc, 120 fps recordings)

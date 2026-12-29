@@ -746,6 +746,8 @@
 "Scope" = "範囲";
 "and its subdomains" = "サブドメインも含む";
 "this address only" = "このアドレスのみ";
+"Normalize space icon sizes" = "スペースのアイコンのサイズを揃える";
+"Emojis, symbols and pictures look equally large." = "絵文字、記号、画像が同じくらいの大きさに見えるようにします。";
 
 /* Settings ▸ Design ▸ App icon */
 "Icon" = "アイコン";
@@ -963,6 +965,8 @@
 "Links from other apps open in Little Window" = "ほかのアプリからのリンクをLittle Windowで開く";
 "Links from other apps open in a Little Window." = "ほかのアプリでクリックしたリンクをLittle Windowで開きます。";
 "Hide the Little Window toolbar until you need it" = "必要になるまでLittle Windowのツールバーを隠す";
+"Little Window in the space’s color" = "Little Windowをスペースの色にする";
+"The toolbar takes the color of the space it opens into." = "ツールバーが、Little Windowを開くスペースの色になります。";
 "Archive Little Windows after" = "Little Windowの自動アーカイブ";
 "Unused Little Windows close after this long." = "使っていないLittle Windowは、この時間がたつと閉じます。";
 "6 hours (default)" = "6時間（デフォルト）";
@@ -2509,6 +2513,7 @@
 "Emoji" = "絵文字";
 "Image" = "画像";
 "Search" = "検索";
+"No Emoji" = "絵文字が見つかりません";
 "No Symbols" = "記号が見つかりません";
 "Symbols" = "記号";
 "Suggested" = "おすすめ";
@@ -2516,13 +2521,26 @@
 "Symbol Category" = "記号のカテゴリ";
 "Apple Intelligence" = "Apple Intelligence";
 "Apple Intelligence, loading" = "Apple Intelligence、読み込み中";
-"Drop a PNG or SVG here" = "PNGまたはSVGをここにドロップ";
+"Drop a PNG or SVG" = "PNGまたはSVGをドロップ";
+"or click to choose a file" = "またはクリックしてファイルを選択";
+"Drop to use as icon" = "ドロップしてアイコンに使用";
+"Choose or drop an image" = "画像を選択またはドロップ";
+"Drop to replace" = "ドロップして置き換え";
+"Click or drop a PNG or SVG to replace" = "クリックするか、PNGまたはSVGをドロップして置き換え";
+"Image preview. Click to replace." = "画像のプレビュー。クリックすると置き換えます。";
 "Choose Another…" = "ほかの画像を選択…";
+"Choose Another Image" = "ほかの画像を選択";
 "That file isn't a picture Cra can read." = "このファイルは、Craで読み込める画像ではありません。";
-"Drawn in the theme's colour, as the symbols are." = "記号と同じように、テーマの色で表示します。";
-"Shown in full colour when the space is open, in the theme's colour when it isn't." = "スペースを開いているときは元の色で、開いていないときはテーマの色で表示します。";
 "Choose a PNG or SVG for this space's icon" = "このスペースのアイコンに使うPNGまたはSVGを選択してください";
 "Choose" = "選択";
+
+/* The emoji categories; Nature and Symbols are with the symbols */
+"Smileys" = "スマイリー";
+"Food" = "食べ物";
+"Activities" = "アクティビティ";
+"Travel" = "旅行";
+"Objects" = "物";
+"Flags" = "旗";
 
 /* The symbols' categories, as Apple names them */
 "Communication" = "コミュニケーション";

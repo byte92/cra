@@ -2024,7 +2024,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         // Every page has its card, a private one too: it shrinks into it.
         let onRow = store.selected != nil
         // Private tabs have their site's icon too (kept in memory only), and a frosted card at rest.
-        switcher.setTabs(tabs.map(card(for:)), focus: focus)
+        switcher.setTabs(tabs.map(card(for:)), focus: focus, pictures: cardPictures)
         showFavorites(in: switcher)
         switcher.expandedID = onRow ? selected : nil
         // A private page fades into its blurred card as the row opens; no other private card does.

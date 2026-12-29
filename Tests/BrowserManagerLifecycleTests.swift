@@ -741,6 +741,7 @@ enum BrowserManagerLifecycleTests {
         findBarLeavesWithThePageCase()
         findBarComesBackWhereItWasCase()
         await linkAndRedirectSpaceRoutingCase()
+        await redirectToALockedSpaceCase()
         await linkTabLeftBehindCase()
         blockedPopupsFromSharedFavoriteCase()
         popUpPeekAskCase()
@@ -8150,6 +8151,48 @@ enum BrowserManagerLifecycleTests {
         manager.closeAll()
     }
 
+    // promise: #2850
+    /// Another app's link that redirects to an address routed to a locked space goes to a Little Window, in front when its tab
+    /// was: the tab doesn't move behind the lock. With the space unlocked it moves there, as before.
+    @MainActor
+    private static func redirectToALockedSpaceCase() async {
+        let clock = ManualScheduler()
+        let store = SidebarStore()
+        let home = UUID(), work = UUID()
+        store.spaces = [home, work]
+        store.focusedSpace = home
+        store.settings.linkRoutes = [LinkRoute(match: .contains, text: "work.example", destination: .space(work))]
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView(), clock: clock)
+        let observer = Observer()
+        manager.delegate = observer
+
+        func redirected(_ name: String, inFront: Bool = true) async -> UUID {
+            store.focusedSpace = home
+            let tab = store.createTab(url: "https://short.example/\(name)", in: home, select: true).id
+            manager.beginRedirectRouting(for: tab, space: home, fromOtherApp: true)
+            manager.show(tab, focus: false)
+            let page = manager.runtime(for: tab)!.browser
+            if !inFront { manager.show(store.createTab(url: "https://other.example/", in: home, select: true).id, focus: false) }
+            page.navigate(to: "https://work.example/\(name)")
+            await drainMainQueue()
+            return tab
+        }
+        store.lockedSpaces = [work]
+        let front = await redirected("front")
+        let moved = observer.littleWindowMoves.first
+        expect(observer.littleWindowMoves.count == 1 && moved?.tab == front && moved?.url == "https://work.example/front"
+               && moved?.space == work && moved?.activate == true, "a redirect to a locked space goes to a Little Window, in front")
+        expect(store.spaceID(ofItem: front) == home && store.focusedSpace == home, "and its tab doesn't move behind the lock")
+        let behind = await redirected("behind", inFront: false)
+        expect(observer.littleWindowMoves.count == 2 && observer.littleWindowMoves.last?.tab == behind
+               && observer.littleWindowMoves.last?.activate == false, "one left for another tab doesn't come to the front")
+
+        store.lockedSpaces = []
+        let open = await redirected("open")
+        expect(observer.littleWindowMoves.count == 2 && store.spaceID(ofItem: open) == work, "unlocked, the tab moves to the space")
+        manager.closeAll()
+    }
+
     // promise: #868
     /// A link's tab opened in front whose redirect lands after the user went back to another tab: it moves to
     /// the route's space on its own, marked unread as one opened behind is, and the window stays on the tab the
@@ -8350,6 +8393,10 @@ private final class Observer: BrowserManagerDelegate {
     func browserManagerDidUpdate(_ tabID: UUID) { updatedTabs.append(tabID) }
     var statuses: [(message: String, tab: UUID?)] = []
     func browserManager(statusMessage: String, tabID: UUID?) { statuses.append((statusMessage, tabID)) }
+    var littleWindowMoves: [(tab: UUID, url: String, space: UUID, activate: Bool)] = []
+    func browserManagerMovesToLittleWindow(_ tabID: UUID, url: String, space: UUID, activate: Bool) {
+        littleWindowMoves.append((tabID, url, space, activate))
+    }
     var findStates: [AskOnPage.FindState] = []
     var findActions: [CraFindAction] = []
     func browserManager(findState state: AskOnPage.FindState) { findStates.append(state) }

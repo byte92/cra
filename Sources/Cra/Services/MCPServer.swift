@@ -54,7 +54,14 @@ final class MCPServer {
 
     @ObservationIgnored private var generation = UUID()
 
-    @ObservationIgnored private var busyTabs: [UUID: UUID] = [:]
+    @ObservationIgnored private var busyTabs: [UUID: UUID] = [:] {
+        didSet { for tab in oldValue.keys where busyTabs[tab] == nil && tabQueue.hasWaiting(tab) { runNextReads(on: tab) } }
+    }
+
+    /// Reads that wait for their turn on a tab (#3065), and what each does then: run, or refuse when it waited too long.
+    @ObservationIgnored private var tabQueue = MCPTabQueue()
+
+    @ObservationIgnored private var waitingReads: [UUID: (_ refused: Bool) -> Void] = [:]
 
     @ObservationIgnored private var batchTabs: [UUID: Int] = [:]
 
@@ -1281,7 +1288,7 @@ extension MCPServer {
     private func perform(_ name: String, arguments: [String: Any], owner: UUID, agentName: String? = nil,
                          clientID: Int32 = -1, reply: MCPReply? = nil, finishOnEOF: (() -> Void)? = nil,
                          canContinue: @escaping () -> Bool, peerIsOpen: @escaping () -> Bool = { true }, woke: Bool = false,
-                         heldLease: UUID? = nil, completion: @escaping ([String: Any]) -> Void) {
+                         heldLease: UUID? = nil, hasTurn: Bool = false, completion: @escaping ([String: Any]) -> Void) {
         func reject(_ code: MCPInputOutcome.Failure, _ message: String, setting: String? = nil, reason: MCPError.Reason? = nil) {
             completion(MCPInputOutcome.rejected(MCPProtocol.content(message, failed: true), for: name, code: code, setting: setting, reason: reason))
         }
@@ -1334,8 +1341,25 @@ extension MCPServer {
             return
         }
         let holdsLease = heldLease != nil && busyTabs[id] == heldLease
-        guard busyTabs[id] == nil || holdsLease else {
+        switch holdsLease ? .run : MCPTabQueue.turn(for: name, held: busyTabs[id] != nil, inBatch: (batchTabs[id] ?? 0) > 0,
+                                                    behindOthers: !hasTurn && tabQueue.hasWaiting(id)) {
+        case .run: break
+        case .refuse:
             reject(.tabBusy, "Tab is busy with another MCP action. Inspect its result before continuing."); return
+        case .wait:
+            waitForTurn(on: id) { [weak self] refused in
+                guard let self, !refused else {
+                    reject(.tabBusy, "Tab is busy with another MCP action. Inspect its result before continuing."); return
+                }
+                guard canContinue() else {
+                    reject(.pageUnavailable, "Operation cancelled: tab, connection or server changed."); return
+                }
+                // From the start: the tab may have closed, been handed to the user or been closed to agents meanwhile.
+                self.perform(name, arguments: arguments, owner: owner, agentName: agentName, clientID: clientID, reply: reply,
+                             finishOnEOF: finishOnEOF, canContinue: canContinue, peerIsOpen: peerIsOpen, woke: woke,
+                             hasTurn: true, completion: completion)
+            }
+            return
         }
         if let agent = agentTabs[id], agent.owner == owner, name == "tab_show" || name == "tab_close" {
             if name == "tab_show" {
@@ -1390,7 +1414,7 @@ extension MCPServer {
                 }
                 self.perform(name, arguments: arguments, owner: owner, clientID: clientID, reply: reply,
                              finishOnEOF: finishOnEOF, canContinue: canContinue, peerIsOpen: peerIsOpen, woke: true,
-                             heldLease: heldLease, completion: completion)
+                             heldLease: heldLease, hasTurn: hasTurn, completion: completion)
             }
             return
         }
@@ -1583,6 +1607,29 @@ extension MCPServer {
                 } else {
                     completion(MCPError.content(message, code: code, setting: setting))
                 }
+            }
+        }
+    }
+
+    /// Puts a read in the tab's line. `run` is called once: with false when its turn comes, or with true after the limit.
+    private func waitForTurn(on tab: UUID, run: @escaping (_ refused: Bool) -> Void) {
+        let call = UUID()
+        tabQueue.add(call, to: tab)
+        waitingReads[call] = run
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(MCPTabQueue.limitMs))
+            guard let self, self.tabQueue.remove(call, from: tab) else { return }
+            self.waitingReads.removeValue(forKey: call)?(true)
+        }
+        // Free already, with other reads in line: nothing else would call them.
+        if busyTabs[tab] == nil { runNextReads(on: tab) }
+    }
+
+    /// The tab is free: the reads in line run, on the next turn of the main thread, until one has the tab.
+    private func runNextReads(on tab: UUID) {
+        Task { @MainActor [weak self] in
+            while let self, self.busyTabs[tab] == nil, let call = self.tabQueue.next(on: tab) {
+                self.waitingReads.removeValue(forKey: call)?(false)
             }
         }
     }

@@ -279,6 +279,7 @@ enum StoreTests {
             { archiveTabsBelow() },
             { archiveTabsAboveAndOthers() },
             { splitIconAndReset() },
+            { splitPictureIcon() },
             { numberedSidebarItems() },
             { collapsedShortcutTabs() },
             { clearTodayKeepsSelectedAndPlaying() },
@@ -345,6 +346,7 @@ enum StoreTests {
             { repairOfALongList() },
             { try sidebarBackupSurvivesFreshWrites() },
             { try sidebarRecoveryChoice() },
+            { try sidebarRecoveryWithoutDock() },
             { try sidebarRecoveryFailures() },
             { try unreadableSidebarKeepsItsWindows() },
         ]
@@ -4360,6 +4362,33 @@ enum StoreTests {
         expect(reopened.spaceOrder == fresh.spaceOrder, "new work survives the next launch")
         expect((try? Data(contentsOf: recovery)) == bytes, "the last good sidebar survives normal backup rotation")
         expect((try? Data(contentsOf: url.appendingPathExtension("corrupt"))) == bytes.prefix(12), "keep the damaged file too")
+    }
+
+    @MainActor private static func sidebarRecoveryWithoutDock() throws {
+        let url = AppPaths.file("sidebar.json")
+        let store = SidebarStore(clock: ManualScheduler())
+        let space = store.createSpace(title: "Work", emoji: "🌊").id
+        let tab = store.createTab(url: "https://example.org/kept", in: space, select: false)
+        store.pinTab(tab.id)
+        store.saveAll()
+        try Data(contentsOf: url).write(to: url.appendingPathExtension("bak"), options: .atomic)
+        try Data("{".utf8).write(to: url, options: .atomic)
+
+        let background = SidebarStore(clock: ManualScheduler())
+        background.offerSidebarRecovery(canPrompt: false) { fatalError("no dialog without a Dock icon") }
+        expect(background.item(tab.id) != nil, "a background launch restores the pin before sync")
+        background.saveAll()
+        let reopened = SidebarStore(clock: ManualScheduler())
+        expect(reopened.spaces[space] != nil && reopened.item(tab.id)?.parentID == reopened.spaces[space]?.pinnedContainerID,
+               "the next regular launch keeps the pin in its original space")
+
+        var unsupported = reopened.document
+        unsupported.version += 1
+        expect(JSONStore<SidebarDocument>("sidebar.json.bak").saveNow(unsupported), "seed an unsupported backup")
+        try Data("{".utf8).write(to: url, options: .atomic)
+        let rejected = SidebarStore(clock: ManualScheduler())
+        rejected.offerSidebarRecovery(canPrompt: false) { fatalError("no prompt for an unsupported backup") }
+        expect(rejected.spaces[space] == nil, "automatic recovery still checks the backup format")
     }
 
     @MainActor private static func sidebarRecoveryChoice() throws {
@@ -12749,6 +12778,23 @@ enum StoreTests {
         store.setSplitIcon(a.id, .emoji("🙃"))
         expect(store.item(a.id)?.split == nil, "a tab takes no split icon")
         expect(store.integrityProblems().isEmpty, "the sidebar stays sound")
+    }
+
+    /// A split's icon can be a picture too: Duplicate keeps it, and Reset Name and Icon takes it away.
+    @MainActor
+    private static func splitPictureIcon() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        let sid = store.createSpace(title: "Pictures", emoji: "🧩").id
+        let a = store.createTab(url: "https://a.example/", in: sid, select: false)
+        let b = store.createTab(url: "https://b.example/", in: sid, select: false)
+        guard let split = store.createSplit(with: [a.id, b.id]) else { return expect(false, "the split is made") }
+        let picture = SpaceIcon.image(Data([0x89, 0x50, 0x4E, 0x47, 1, 2, 3]))
+        store.setSplitIcon(split.id, .emoji("😀"))
+        store.setSplitIcon(split.id, picture)
+        expect(store.item(split.id)?.split?.icon == picture && store.item(split.id)?.split?.emoji == nil, "a picture replaces the emoji")
+        expect(store.duplicateSplit(split.id)?.split?.icon == picture, "its copy keeps the picture")
+        store.resetSplitNameAndIcon(split.id)
+        expect(store.item(split.id)?.split?.icon == SpaceIcon.none, "Reset Name and Icon takes the picture away")
     }
 
     /// An incognito window's pages all load in one off-the-record context, whatever profile its

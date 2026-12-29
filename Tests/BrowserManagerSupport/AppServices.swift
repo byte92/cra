@@ -139,6 +139,8 @@ enum LinkTabPlacement { typealias Slot = SidebarStore.LinkSlot }
     /// Tabs of a locked space (Discussion #929).
     var lockedItems: Set<UUID> = []
     func isLocked(item id: UUID) -> Bool { lockedItems.contains(id) }
+    var lockedSpaces: Set<UUID> = []
+    func isLocked(space id: UUID?) -> Bool { id.map(lockedSpaces.contains) ?? false }
     var pinnedItems: Set<UUID> = []
     var favoriteItems: Set<UUID> = []
     func isPinned(_ id: UUID) -> Bool { pinnedItems.contains(id) || favoriteItems.contains(id) }

@@ -185,7 +185,7 @@ design-raw-font-size	UI/Sidebar/NowPlayingIsland.swift	3
 design-raw-font-size	UI/Sidebar/SidebarCreationMenu.swift	2
 design-raw-font-size	UI/Sidebar/SidebarMorePanel.swift	2
 design-raw-font-size	UI/Sidebar/SpaceCreationView.swift	1
-design-raw-font-size	UI/Sidebar/SpaceIconPicker.swift	12
+design-raw-font-size	UI/Sidebar/SpaceIconPicker.swift	6
 design-raw-font-size	UI/Sidebar/TabIconPicker.swift	1
 design-raw-font-size	UI/SiteControlCenter.swift	3
 design-raw-font-size	UI/SplitView/InfoBarStrip.swift	1
@@ -272,7 +272,7 @@ design-raw-ink	UI/Sidebar/SidebarItemView.swift	1
 design-raw-ink	UI/Sidebar/SidebarListDrop.swift	1
 design-raw-ink	UI/Sidebar/SidebarRootView.swift	2
 design-raw-ink	UI/Sidebar/SpaceCreationView.swift	11
-design-raw-ink	UI/Sidebar/SpaceIconPicker.swift	3
+design-raw-ink	UI/Sidebar/SpaceIconPicker.swift	6
 design-raw-ink	UI/Sidebar/SpacesManagerView.swift	3
 design-raw-ink	UI/SiteControlCenter.swift	8
 design-raw-ink	UI/SplitView/PageSplitDrop.swift	2
@@ -351,7 +351,7 @@ design-raw-radius	UI/Sidebar/NowPlayingTray.swift	3
 design-raw-radius	UI/Sidebar/SidebarCreationMenu.swift	2
 design-raw-radius	UI/Sidebar/SidebarRootView.swift	1
 design-raw-radius	UI/Sidebar/SpaceCreationView.swift	2
-design-raw-radius	UI/Sidebar/SpaceIconPicker.swift	6
+design-raw-radius	UI/Sidebar/SpaceIconPicker.swift	5
 design-raw-radius	UI/Sidebar/SpacesManagerView.swift	3
 design-raw-radius	UI/SiteControlCenter.swift	4
 design-raw-radius	UI/SplitView/PageSplitDrop.swift	2

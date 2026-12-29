@@ -952,8 +952,7 @@ final class SidebarTopBarView: NSView {
 
     private func needsNarrowRow(_ width: CGFloat) -> Bool {
         if glassNavigation && (navRow || devNav) {
-            let menu = devNav ? SidebarHeaderLayout.Glass.menuWidth : 0
-            return width < SidebarHeaderLayout.Glass.narrowBelow + menu
+            return SidebarHeaderLayout.Glass.isNarrow(width: Double(width), fullscreen: fullscreen, developer: devNav)
         }
         return SidebarHeaderLayout.isNarrow(width: Double(width))
     }
@@ -1369,11 +1368,11 @@ final class SidebarTopBarView: NSView {
 
     func sidebarToggleFrame(_ toggle: SidebarGlyphButton) -> NSRect {
         // With the traffic lights hidden in fullscreen, the toggle takes their place.
-        let afterLights: CGFloat = fullscreen ? 13 : CGFloat(SidebarHeaderLayout.toggleAfterLights)
+        let afterLights: CGFloat = CGFloat(fullscreen ? SidebarHeaderLayout.toggleInFullscreen : SidebarHeaderLayout.toggleAfterLights)
         let size = glassNavigation ? CGFloat(SidebarHeaderLayout.Glass.size) : toggle.size.width
         if glassNavigation {
             toggle.glyphDrop = 0
-            let x = fullscreen ? afterLights : CGFloat(SidebarHeaderLayout.Glass.toggleX)
+            let x = CGFloat(SidebarHeaderLayout.Glass.toggleX(fullscreen: fullscreen))
             return NSRect(x: x, y: rowCenter - size / 2, width: size, height: size)
         }
         // Leave 2 pt before the navigation buttons when they are also in the header.
@@ -1403,7 +1402,7 @@ final class SidebarTopBarView: NSView {
         let paired = hasHistory && !nav[1].isHidden
         if narrow || (glassNavigation && (navRow || devNav)) {
             let boxes = glassNavigation
-                ? SidebarHeaderLayout.Glass.navButtons(width: Double(w), canGoForward: paired, developer: chevron != nil)
+                ? SidebarHeaderLayout.Glass.navButtons(width: Double(w), canGoForward: paired, developer: chevron != nil, fullscreen: fullscreen)
                 : SidebarHeaderLayout.navButtons(width: Double(w))
             for (b, box) in zip(nav, boxes) {
                 let frame = NSRect(x: box.x, y: rowCenter - box.size / 2, width: box.size, height: box.size)
@@ -2748,6 +2747,7 @@ final class SpaceDockView: NSView {
         var agentTabs: Set<UUID> = []
         var agentNames: [UUID: String] = [:]
         var spaceFaces = false
+        var normalizeIcons = false
         observation.track({
             // Settings ▸ AI ▸ Agents ▸ Mark in the sidebar ▸ Face on the space (Discussion #1123): a face on each space an agent
             // works in.
@@ -2766,6 +2766,7 @@ final class SpaceDockView: NSView {
             // keeps the + in a Blank Window).
             spaces = store.isStandalone(window: ui.windowID) || store.hidesSpaceIcons(f) ? [] : store.orderedSpaces
             pending = ui.spaceCreation
+            normalizeIcons = store.settings.normalizeSpaceIconSize
         }) { [weak self] in self?.sync() }
         library.colors = colors
         library.glassNavigation = glassNavigation
@@ -2794,7 +2795,8 @@ final class SpaceDockView: NSView {
                 return c
             }()
             // A dot until a theme is chosen, then the picked icon (SpaceCreationDraft.dockMark).
-            c.show(icon: pending.themeChosen ? pending.icon : .none, title: L10n.tr("Create Space"))
+            c.show(icon: pending.themeChosen ? pending.icon : .none, title: L10n.tr("Create Space"),
+                   normalizeSize: normalizeIcons)
         }
         for s in spaces {
             let c = cells[s.id] ?? {
@@ -2803,7 +2805,7 @@ final class SpaceDockView: NSView {
                 row.addSubview(c)
                 return c
             }()
-            c.show(icon: s.icon, title: s.title)
+            c.show(icon: s.icon, title: s.title, normalizeSize: normalizeIcons)
         }
         // The spaces an agent works in wear its face, its tip naming the agents and how many of the space's tabs.
         let withAgents = MCPAgentPresence.spacesWithAgents(agentTabs, spaceOf: { store.spaceID(ofItem: $0) })
@@ -3267,8 +3269,19 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
     /// it gets the same dimming and desaturation as an emoji while the cell isn't lit.
     private let picture = NSImageView()
     /// What `picture` shows, nil while it shows none. The two shades are drawn for one ink, so another ink draws them again.
-    private struct ShownPicture: Equatable { let data: Data; let style: SpaceIconTint.Style; var ink: NSColor?; var dark = false }
+    private struct ShownPicture: Equatable {
+        let data: Data
+        let style: SpaceIconTint.Style
+        var inkRGBA: UInt32 = 0
+        var dark = false
+        var normalized = false
+        var points: CGFloat = 0
+    }
     private var shownPicture: ShownPicture?
+    /// Settings ▸ Design ▸ Pages ▸ Normalize space icon sizes (SpaceIconSize).
+    private var normalizeSize = false
+    private var symbolNormalized = false
+    private var symbolPoints: CGFloat = 0
     /// Arc's dot, outside `emojiHolder` so its own ink sets how faint it is.
     private let dot = CALayer()
     private var icon = SpaceIcon.none
@@ -3331,7 +3344,8 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func show(icon: SpaceIcon, title: String) {
+    func show(icon: SpaceIcon, title: String, normalizeSize: Bool = false) {
+        self.normalizeSize = normalizeSize
         self.icon = icon
         self.title = title
         setAccessibilityLabel(title)
@@ -3480,20 +3494,31 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
     }
 
     private func showSymbol(_ name: String?) {
-        guard symbolName != name else { return }
+        let target: CGFloat = normalizeSize ? SpaceIconSize.dockTarget(cellWidth: bounds.width > 0 ? bounds.width : SpaceDock.cellWidth) : 0
+        guard symbolName != name || symbolNormalized != normalizeSize || symbolPoints != target else { return }
         symbolName = name
-        // Arc's planet, pizza, skull and shapes come from Ionicons (#944); an SF Symbol takes the view's configuration.
-        symbol.image = name.flatMap { IoniconSpaceGlyph.image(forSymbol: $0, pointSize: 11) ?? NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+        symbolNormalized = normalizeSize
+        symbolPoints = target
+        if normalizeSize {
+            symbol.symbolConfiguration = nil
+            symbol.image = name.flatMap { SpaceIconImage.normalizedSymbol($0, points: target, weight: .medium) }
+        } else {
+            // Arc's planet, pizza, skull and shapes come from Ionicons (#944); an SF Symbol takes the view's configuration.
+            symbol.image = name.flatMap { IoniconSpaceGlyph.image(forSymbol: $0, pointSize: 11) ?? NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+        }
         symbol.isHidden = name == nil
         // Down to fit a narrow sidebar's cell (#988); Arc's cells are wider than any icon, so it draws as is there.
         if symbol.superview == nil { symbol.imageScaling = .scaleProportionallyDown; emojiHolder.addSubview(symbol) }
     }
 
     private func showPicture(_ data: Data?) {
+        let target: CGFloat = normalizeSize ? SpaceIconSize.dockTarget(cellWidth: bounds.width > 0 ? bounds.width : SpaceDock.cellWidth) : 16
         let shown = data.map { data in
             let style = SpaceIconTint.style(isOneColor: SpaceIconImage.isOneColour(data), open: selected)
-            return style == .twoShades ? ShownPicture(data: data, style: style, ink: colors.textPrimary, dark: colors.isDark)
-                : ShownPicture(data: data, style: style)
+            return style == .twoShades
+                ? ShownPicture(data: data, style: style, inkRGBA: SpaceIconImage.inkRGBA(colors.textPrimary),
+                               dark: colors.isDark, normalized: normalizeSize, points: target)
+                : ShownPicture(data: data, style: style, normalized: normalizeSize, points: target)
         }
         guard shownPicture != shown else { return }
         // The same picture as its space opens or closes fades, as the dock's ink does.
@@ -3506,8 +3531,8 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         }
         shownPicture = shown
         picture.image = shown.flatMap {
-            guard let ink = $0.ink else { return SpaceIconImage.picture($0.data, points: 16) }
-            return SpaceIconImage.twoShades($0.data, points: 16, ink: ink, dark: $0.dark)
+            SpaceIconImage.picture($0.data, points: $0.points, open: selected, ink: colors.textPrimary,
+                                   dark: $0.dark, normalized: $0.normalized)
         }
         picture.isHidden = data == nil
         if picture.superview == nil { picture.imageScaling = .scaleProportionallyDown; emojiHolder.addSubview(picture) }
@@ -3534,13 +3559,25 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         // narrow sidebar's dock (#988) keeps icons in narrower cells, drawn smaller, the emoji let out past the cell's
         // edges so the label doesn't clip its ink.
         let size = SpaceDock.iconSize(cellWidth: bounds.width)
-        if emoji.font?.pointSize != size { emoji.font = .systemFont(ofSize: size) }
+        let emojiSize: CGFloat = if normalizeSize, !emoji.stringValue.isEmpty, bounds.width > 0 {
+            SpaceIconImage.normalizedEmojiFontSize(for: emoji.stringValue, target: SpaceIconSize.dockTarget(cellWidth: bounds.width))
+        } else {
+            size
+        }
+        if emoji.font?.pointSize != emojiSize { emoji.font = .systemFont(ofSize: emojiSize) }
         let h = emoji.intrinsicContentSize.height
         let out: CGFloat = bounds.width < SpaceDock.openCellWidth ? 2 : 0
         emoji.frame = emoji.frameHoldingInk(NSRect(x: -out, y: (bounds.height - h) / 2, width: bounds.width + 2 * out, height: h))
         symbol.frame = bounds
         picture.frame = bounds
-        symbol.symbolConfiguration = .init(pointSize: size - 2, weight: .medium)
+        if normalizeSize, bounds.width > 0 {
+            symbol.symbolConfiguration = nil
+            let target = SpaceIconSize.dockTarget(cellWidth: bounds.width)
+            if symbolName != nil, symbolPoints != target { showSymbol(symbolName) }
+            if let shown = shownPicture, shown.points != target { showPicture(shown.data) }
+        } else if !normalizeSize {
+            symbol.symbolConfiguration = .init(pointSize: size - 2, weight: .medium)
+        }
         if case .dot(let d) = mark {
             dot.bounds = CGRect(x: 0, y: 0, width: d, height: d)
             dot.cornerRadius = d / 2

@@ -3683,7 +3683,7 @@ struct SplitRowModel: Equatable {
     var glassOpacity: CGFloat?
     var focusRing: Bool
     var cells: [Cell]
-    /// Arc's Change Icon… on a split (#600): its emoji or glyph, shown where the pane count goes.
+    /// Arc's Change Icon… on a split (#600): its emoji, glyph or picture, shown where the pane count goes.
     var icon: NSImage? = nil
     /// Below 1, a renamed split's icon (or count) and name are drawn faded: none of its pages is loaded (#2549).
     var fade: Double = 1

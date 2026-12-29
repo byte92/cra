@@ -72,6 +72,7 @@ enum DevToolsWindowChrome {
     }
 
     /// Saves its window's frame at every move and resize, not while it is in full screen or on its way in or out.
+    /// Also forwards window closes (red traffic-light button, AX, AppleScript, direct `close()`) to `performClose:`.
     /// (Not an ObserverBag: those are counted as open browser windows, `cra://debug?windowsHeld=`.)
     @MainActor private final class FrameKeeper {
         private var fullScreen = false
@@ -88,6 +89,12 @@ enum DevToolsWindowChrome {
             }
             on(NSWindow.willEnterFullScreenNotification) { keeper, _ in keeper.fullScreen = true }
             on(NSWindow.didExitFullScreenNotification) { keeper, _ in keeper.fullScreen = false }
+            on(NSWindow.willCloseNotification) { _, window in
+                DevToolsWindowChrome.frameKeepers.removeObject(forKey: window)
+                // AppKit's _close: calls -[NSWindow close] directly, bypassing CraDevToolsHostWindow.performClose:.
+                // Run after close() unwinds; when Chromium initiated the close, devToolsClosed: already cleared page = nil.
+                DispatchQueue.main.async { [weak window] in window?.performClose(nil) }
+            }
         }
 
         deinit { for token in tokens { NotificationCenter.default.removeObserver(token) } }

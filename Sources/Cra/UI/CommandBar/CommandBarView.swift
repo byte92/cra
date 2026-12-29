@@ -213,19 +213,19 @@ final class CommandBarView: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    private var shownTones: (theme: SpaceTheme?, dark: Bool, bar: CommandBarTones, light: LittleCard.LightTones?)?
+    private var shownTones: (theme: SpaceTheme?, dark: Bool, tint: RGB?, bar: CommandBarTones, light: LittleCard.LightTones?)?
 
     /// The space's palette in the bar's own appearance (CraCore CommandBarTones), worked out once per
     /// theme and appearance rather than on every keystroke.
     private func tones(dark: Bool) -> (CommandBarTones, LittleCard.LightTones?) {
         let lightCard = card != nil && !dark
-        if let t = shownTones, t.theme == controller.theme, t.dark == dark, (t.light != nil) == lightCard {
+        if let t = shownTones, t.theme == controller.theme, t.dark == dark, t.tint == card?.tint, (t.light != nil) == lightCard {
             return (t.bar, t.light)
         }
         let theme = controller.theme ?? SpaceTheme(colors: ["#010220"], intensity: 1, noise: 0, appearance: "dark")
         let bar = CommandBarTones(theme: theme, dark: dark)
-        let light = lightCard ? LittleCard.LightTones(theme: theme) : nil
-        shownTones = (controller.theme, dark, bar, light)
+        let light = lightCard ? LittleCard.LightTones(theme: theme, tint: card?.tint) : nil
+        shownTones = (controller.theme, dark, card?.tint, bar, light)
         return (bar, light)
     }
 
@@ -393,11 +393,12 @@ final class CommandBarView: NSView {
             closeTile.layer?.backgroundColor = NSColor(lightCard.close).cgColor
             closeTile.contentTintColor = secondary
         } else {
-            tint.layer?.backgroundColor = LittlePalette.cardBar.cgColor
-            border.strokeColor = LittlePalette.cardBarBorder.cgColor
-            divider.layer?.backgroundColor = LittlePalette.cardDivider.cgColor
-            closeTile.layer?.backgroundColor = LittlePalette.cardClose.cgColor
-            closeTile.contentTintColor = LittlePalette.cardCloseGlyph
+            let fixed = LittleFixedTones.arc.tinted(by: card?.tint)
+            tint.layer?.backgroundColor = NSColor(fixed.cardBar).cgColor
+            border.strokeColor = NSColor(fixed.cardBarBorder).cgColor
+            divider.layer?.backgroundColor = NSColor(fixed.cardDivider).cgColor
+            closeTile.layer?.backgroundColor = NSColor(fixed.cardClose).cgColor
+            closeTile.contentTintColor = NSColor(fixed.cardCloseGlyph)
         }
         let scope = c.scope
         if c.isOpen, (scope == nil) != (shownScope == nil) {
@@ -909,6 +910,8 @@ struct CommandBarCard: Equatable {
     var bottom: CGFloat
     var closeTrailing: CGFloat
     var dividerInset: CGFloat
+    /// The space's colour with "Little Window in the space’s color" on (#3059), nil for Arc's own card.
+    var tint: RGB?
 }
 
 /// The glow's panel reaches 420 pt past the bar, so near the top of the screen it crosses the

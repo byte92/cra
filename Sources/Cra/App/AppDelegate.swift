@@ -98,8 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             headless: isHeadless,
             startedByAppLauncher: WebAppLaunch.startedByLauncher(arguments: CommandLine.arguments))
         inDock = launchPolicy == .regular
-        store.offerSidebarRecovery {
-            guard inDock else { return false }
+        store.offerSidebarRecovery(canPrompt: inDock) {
             let dialog = AppDialog(
                 title: L10n.tr("Restore your sidebar?"),
                 message: L10n.tr("Cra couldn’t read your spaces and tabs. You can restore the previous backup or start fresh. The backup will be kept either way."),
@@ -1880,8 +1879,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // #1930: and not in a window on a desktop the user has left while one is on the desktop they're on.
         useNormalWindowOnShowingDesktop(onScreen: before?.stack ?? StackedWindow.onScreen())
         // Arc's Air Traffic Control: the first matching route, else the default
-        // ("Links from other apps open in Little Arc").
+        // ("Links from other apps open in Little Arc"). A locked space would hide the page: a Little Window shows it (#2850).
         let destination = store.settings.destination(forExternalURL: url)
+            .outsideLock(inUse: main.focusedSpaceID, exists: { store.space($0) != nil }, isLocked: { store.isLocked(space: $0) })
         if case .littleWindow = destination {} else { putWindowsBackInStrip(inFront: true) }
         switch destination {
         case .littleWindow(let space):
@@ -1894,7 +1894,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             store.createTab(url: url, in: id, select: true, window: target.windowID, fresh: true)
         case .space, .mostRecentSpace:
             let tab = store.createTab(url: url, select: true, fresh: true)
-            main.browsers.beginRedirectRouting(for: tab.id, space: store.focusedSpaceID(window: main.windowID))
+            main.browsers.beginRedirectRouting(for: tab.id, space: store.focusedSpaceID(window: main.windowID), fromOtherApp: true)
         }
         main.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -2817,7 +2817,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         func q(_ name: String) -> String? { comps?.queryItems?.first { $0.name == name }?.value }
         // What comes forward is InternalURLRaise's. A background test instance
         // (CRA_TEST_BACKGROUND) never comes to the front.
-        let little = u.host == "open" && q("little") == "1"
+        // space=<id> (#168): a real, normal space, as Air Traffic Control routes to; an unknown
+        // or incognito one opens where it did before, in the space in use.
+        let space = openableSpace(q("space").flatMap(UUID.init(uuidString:)))
+        // A locked space would hide the page, as for any link from another app: a Little Window shows it (#2850).
+        let outsideLock = u.host == "open" && q("little") != "1" && store.isLocked(space: space ?? normalWindow.focusedSpaceID)
+        let little = u.host == "open" && q("little") == "1" || outsideLock
         let background = u.host == "open" && q("background") == "1"
         if InternalURLRaise.raises(host: u.host, little: little, background: background, littleWindowIsKey: keyLittleWindow != nil),
            !HitchMonitor.background {
@@ -2841,11 +2846,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if !background, !little, store.settings.startOnNewTab, let m = main, m.commandBar.isOpen, m.selectedTab == nil {
                 m.commandBar.close()
             }
-            // space=<id> (#168): a real, normal space, as Air Traffic Control routes to; an unknown
-            // or incognito one opens where it did before, in the space in use.
-            let space = openableSpace(q("space").flatMap(UUID.init(uuidString:)))
             if little {
-                openLittleWindow(url: url, space: space)
+                openLittleWindow(url: url, activate: !(outsideLock && background), space: space, fromOtherApp: outsideLock)
             } else if let space {
                 // Held: useNormalWindow(forSpace:) can change which window is main.
                 let target = useNormalWindow(forSpace: space)

@@ -2286,7 +2286,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         let defaultEngine = SearchEngines.shared.defaultEngine(profilePath: profilePath, legacy: store.settings.searchEngine)
         let engines = ChromiumSearchEngine.spaceChoices(among: SearchEngines.shared.keywords(profilePath: profilePath, custom: store.settings.customSearchEngines))
         let view = SpaceEditorView(profiles: store.profiles, defaultProfileName: store.profileName(nil), initialProfile: initialProfile, searchEngines: engines,
-                                   defaultEngineName: defaultEngine.name, onSave: { [weak panel] title, icon, theme, profile, newName, searchEngine in
+                                   defaultEngineName: defaultEngine.name, normalizeSpaceIconSize: store.settings.normalizeSpaceIconSize, onSave: { [weak panel] title, icon, theme, profile, newName, searchEngine in
             let id = store.createSpace(title: title, emoji: icon.emoji, symbol: icon.symbol, iconImage: icon.image,
                                        tintsIconImage: icon.image.map(SpaceIconImage.isOneColour) ?? false, theme: theme).id
             switch profile {

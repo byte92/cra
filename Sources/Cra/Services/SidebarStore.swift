@@ -1909,8 +1909,7 @@ extension SidebarStore {
         guard !split.children.isEmpty, items[parent] != nil else { return nil }
         var s = SplitData()
         s.orientation = data.orientation
-        s.emoji = data.emoji
-        s.symbol = data.symbol
+        s.icon = data.icon
         s.widthFactors = Dictionary(uniqueKeysWithValues: data.widthFactors.compactMap { k, v in copies[k].map { ($0, v) } })
         s.grid = data.grid
         s.stacks = data.stacks.map { st in
@@ -1998,9 +1997,10 @@ extension SidebarStore {
 
     /// Once at launch, after profile cleanup but before the first window or sync. A backup can
     /// still name a deleted profile. Keep the file in that case, never recreate the profile.
-    func offerSidebarRecovery(_ confirm: () -> Bool) {
+    func offerSidebarRecovery(canPrompt: Bool = true, _ confirm: () -> Bool) {
         guard let backup = sidebarBackup else { return }
-        let restores = backup.document.canRecover(deletedProfiles: ProfileCleanup.removedAtLaunch) && confirm()
+        // A headless or site app launch can't ask. Starting fresh there would sync an empty sidebar.
+        let restores = backup.document.canRecover(deletedProfiles: ProfileCleanup.removedAtLaunch) && (!canPrompt || confirm())
         // Until the answer windows.json stays the old sidebar's (keepsSavedWindows).
         sidebarBackup = nil
         guard restores else { return schedulePrefsSave() }
@@ -2613,7 +2613,7 @@ extension SidebarStore {
         for id in split.children.reversed() { separateFromSplit(id) }
     }
 
-    /// Arc's Change Icon… on a split (#600): an emoji or a glyph, or `.none` to take it away.
+    /// Arc's Change Icon… on a split (#600): an emoji, a glyph or a picture, or `.none` to take it away.
     func setSplitIcon(_ splitID: UUID, _ icon: SpaceIcon) {
         guard var split = items[splitID], var s = split.split else { return }
         s.icon = icon

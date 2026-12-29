@@ -281,6 +281,9 @@ protocol BrowserManagerDelegate: AnyObject {
     /// Arc's ⌥⌘-click: a link clicked in `tabID` with both keys down, the switch on. Return true when it opens
     /// in a Little Window (after Chromium's call returns).
     func browserManagerOpensLittleWindow(url: String, fromTab tabID: UUID) -> Bool
+    /// Another app's link in `tabID` was redirected to `url`, routed to the locked `space` (#2850): it goes to a Little
+    /// Window and the tab closes (after Chromium's call returns).
+    func browserManagerMovesToLittleWindow(_ tabID: UUID, url: String, space: UUID, activate: Bool)
     /// The page's context menu: Open Link in New Window, Little Window or Incognito Window.
     func browserManagerOpenLink(_ url: String, in kind: CraLinkWindow, space: UUID?, fromIncognito: Bool)
     /// The page's context menu: Open Link in Split View, a pane beside `tabID`'s (#257).
@@ -305,6 +308,7 @@ protocol BrowserManagerDelegate: AnyObject {
 }
 
 extension BrowserManagerDelegate {
+    func browserManagerMovesToLittleWindow(_ tabID: UUID, url: String, space: UUID, activate: Bool) {}
     func browserManager(findPageLoaded tabID: UUID) {}
     func browserManager(findPageLeft tabID: UUID) {}
     func browserManagerDidLoadFormPage(_ browser: CraBrowser) {}
@@ -3610,10 +3614,10 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
 
     /// A new tab that Air Traffic Control may still move while it redirects to its first page (#868): a
     /// page's link, a ⌘T address or another app's link that opened where no route sent it.
-    func beginRedirectRouting(for tabID: UUID, space: UUID?) {
+    func beginRedirectRouting(for tabID: UUID, space: UUID?, fromOtherApp: Bool = false) {
         guard let space, !store.isStandalone(window: windowID), !store.isStandalone(space: space),
               !store.isPinned(tabID) else { return }
-        redirectStates[tabID] = LinkRedirectState()
+        redirectStates[tabID] = LinkRedirectState(fromOtherApp: fromOtherApp)
     }
 
     /// An address the user typed for the tab (⌘L): it stays in the tab and its space (#868).
@@ -3642,9 +3646,13 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
             state: &state,
             routes: store.settings.linkRoutes,
             spaceAvailable: { self.isRouteSpaceAvailable($0) },
+            isLocked: { self.store.isLocked(space: $0) },
             now: clock.now
         )
         redirectStates[id] = state.isTransient ? state : nil
+        if case .littleWindow(let space, let inFront) = decision {
+            delegate?.browserManagerMovesToLittleWindow(id, url: url, space: space, activate: inFront)
+        }
         guard case .moveTab(let targetSpace, let follow) = decision else { return }
         let oldProfile = browser.profilePath
         if follow {

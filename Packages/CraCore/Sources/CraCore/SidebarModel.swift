@@ -145,6 +145,9 @@ public struct SplitData: Codable, Equatable {
     /// picker's Icon tab. With one, the row shows it and the name (or "N Tabs") instead of the panes.
     public var emoji: String?
     public var symbol: String?
+    /// The user's own picture as the split's icon (not in Arc), PNG bytes as `Space.iconImage` holds them. Older Cra skips
+    /// the key: the split shows its panes there, and saving drops the picture.
+    public var iconImage: Data?
     /// A grid split's column and row sizes (Links ▸ "Show four panes as a grid", Discussion #1050; not
     /// in Arc). Nil until a grid divider is dragged: equal shares. Older Cra skips the key.
     public var grid: SplitGridFactors?
@@ -152,12 +155,13 @@ public struct SplitData: Codable, Equatable {
     /// their panes, with their sizes (`SplitStacks`). Nil for Arc's one row or column. Older Cra skips the key.
     public var stacks: SplitStacks?
 
-    /// The icon as the picker gives it; `.none` clears it. A picture isn't offered for a split.
+    /// The icon as the picker gives it; `.none` clears it.
     public var icon: SpaceIcon {
-        get { SpaceIcon(emoji: emoji ?? "", symbol: symbol) }
+        get { SpaceIcon(emoji: emoji ?? "", symbol: symbol, image: iconImage) }
         set {
             emoji = newValue.emoji.isEmpty ? nil : newValue.emoji
             symbol = newValue.symbol
+            iconImage = newValue.image
         }
     }
 
@@ -170,6 +174,9 @@ public struct SplitData: Codable, Equatable {
         timeLastActiveAt = try c.decodeIfPresent(Date.self, forKey: .timeLastActiveAt)
         emoji = try c.decodeIfPresent(String.self, forKey: .emoji)
         symbol = try c.decodeIfPresent(String.self, forKey: .symbol)
+        // As a space's: bytes far past what the app makes, or not bytes at all, are dropped and the split still loads.
+        iconImage = ((try? c.decodeIfPresent(Data.self, forKey: .iconImage)) ?? nil)
+            .flatMap { $0.count <= Space.maxIconImageBytes ? $0 : nil }
         grid = try? c.decodeIfPresent(SplitGridFactors.self, forKey: .grid)
         stacks = try? c.decodeIfPresent(SplitStacks.self, forKey: .stacks)
     }
@@ -1128,6 +1135,9 @@ public struct AppSettings: Codable, Equatable {
     /// Settings ▸ Tabs ▸ Space header (not in Arc; SherpaScott on Discord, 30 Nov 2026): off, no space shows its
     /// header, with any number of spaces (SpaceHeaderVisibility). On by default.
     public var showSpaceHeader: Bool = true
+    /// Settings ▸ Design ▸ Pages ▸ "Normalize space icon sizes" (not in Arc), off by default: optically matches
+    /// the visual size of emojis, symbols and custom images across the space dock and header (SpaceIconSize).
+    public var normalizeSpaceIconSize: Bool = false
     /// Arc's showSpaceHeaderOnSingleUnnamedSpaces: with only one space, its header (and the
     /// dock's lone space icon) can be hidden, for people who don't use spaces.
     public var showSpaceHeaderOnSingleSpace: Bool = true
@@ -1204,6 +1214,9 @@ public struct AppSettings: Codable, Equatable {
     public var sidebarFollowsPage: Bool = false
     /// Discussion #1571, not in Arc: Cra's dialogs and permission cards in the space's colour (DialogTint). Off by default.
     public var dialogsInSpaceColor: Bool = false
+    /// Discussion #1806, not in Arc: a Little Window's strip in the colour of the space "Open in" names (LittleChromeTint).
+    /// Off by default.
+    public var littleWindowInSpaceColor: Bool = false
     /// GitHub #1219 draws a white hairline inside the dark floating sidebar; GitHub #1277 asks to turn it off.
     /// On by default so the line stays as it is until someone changes the setting.
     public var floatingSidebarOutline: Bool = true
@@ -1743,6 +1756,7 @@ extension AppSettings {
         showReaderButton = try c.decodeIfPresent(Bool.self, forKey: .showReaderButton) ?? false
         showSpaceHeaderOnSingleSpace = try c.decodeIfPresent(Bool.self, forKey: .showSpaceHeaderOnSingleSpace) ?? true
         showSpaceHeader = (try? c.decodeIfPresent(Bool.self, forKey: .showSpaceHeader)) ?? true
+        normalizeSpaceIconSize = try c.decodeIfPresent(Bool.self, forKey: .normalizeSpaceIconSize) ?? false
         sharedFavorites = try c.decodeIfPresent(Bool.self, forKey: .sharedFavorites) ?? false
         favoritesInDraggedOutWindows = (try? c.decodeIfPresent(Bool.self, forKey: .favoritesInDraggedOutWindows)) ?? false
         edgeToEdgeContent = try c.decodeIfPresent(Bool.self, forKey: .edgeToEdgeContent) ?? false
@@ -1762,6 +1776,7 @@ extension AppSettings {
         sidebarGlassOpacity = Self.clampedSidebarGlassOpacity((try? c.decode(Double.self, forKey: .sidebarGlassOpacity)) ?? Self.defaultSidebarGlassOpacity)
         sidebarFollowsPage = try c.decodeIfPresent(Bool.self, forKey: .sidebarFollowsPage) ?? false
         dialogsInSpaceColor = try c.decodeIfPresent(Bool.self, forKey: .dialogsInSpaceColor) ?? false
+        littleWindowInSpaceColor = try c.decodeIfPresent(Bool.self, forKey: .littleWindowInSpaceColor) ?? false
         floatingSidebarOutline = try c.decodeIfPresent(Bool.self, forKey: .floatingSidebarOutline) ?? true
         nowPlayingTint = (try? c.decodeIfPresent(NowPlayingTint.self, forKey: .nowPlayingTint)) ?? .arc
         nowPlayingStyle = (try? c.decodeIfPresent(NowPlayingStyle.self, forKey: .nowPlayingStyle)) ?? .arc

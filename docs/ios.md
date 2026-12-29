@@ -70,6 +70,7 @@ Launch arguments put the app in a state for a screenshot or a test:
 | `-CraCountHaptics YES` | Counts each haptic tick in its control's accessibility value and a hidden `haptic-count` element, for UI tests; pull to refresh has no control, so it only adds to the total |
 | `-CraTraceLogo YES` | Lists, in the empty home logo's accessibility value, the angle of every frame it moved, in radians, for UI tests |
 | `-CraTraceNewTabDrawer YES` | Keeps the new tab drawer's rise, field morph, material, side-button state and plus visibility in hidden `new-tab-drawer-trace` and `new-tab-drawer-drag-trace` elements, for UI tests |
+| `-CraReadCardPictures YES` | Each card of the tab row says in its accessibility value whether it holds its page's picture, for UI tests |
 | `-CraTracePrivateDisk YES` | Lists, in a hidden `private-disk-trace` element, every file written since launch that names an open incognito tab's id or site, and whether its icon and picture are in memory, for UI tests |
 
 Writing a UI test (`iOS/CraUITests`): pages are `data:` addresses passed with `-CraOpenURL`, so

@@ -1011,7 +1011,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                     selected: selected, highlighted: selected && !placeholder, glassOpacity: selected ? glassOpacity : nil,
                     focusRing: focusID.map { f in children.contains { $0.id == f } } ?? false,
                     cells: cells,
-                    icon: item.split.flatMap { SpaceMenuIcon.image(emoji: $0.emoji ?? "", symbol: $0.symbol) },
+                    icon: item.split.flatMap { SpaceMenuIcon.image(for: $0.icon) },
                     fade: fade.name))
             default:
                 return nil
@@ -2564,12 +2564,12 @@ final class SpaceListView: NSView, NSDraggingSource {
         }
     }
 
-    /// Arc's Change Icon… on a split (#600): the Emoji / Icon picker under the row's icon.
+    /// Arc's Change Icon… on a split (#600): a tab's picker, under the row's icon.
     func showSplitIconPicker(_ id: UUID) {
         guard let row = views[.item(id)] as? SplitRowView else { return }
         // A split showing its panes has no icon yet: the arrow points at the row's start, as Arc's does.
         let rect = row.model?.named == true ? row.iconRect : NSRect(x: CraMetrics.rowLeading, y: 0, width: CraMetrics.favicon, height: row.bounds.height)
-        TabIconPicker.showSplit(id, store: store, anchor: row, rect: rect)
+        TabIconPicker.show(for: id, store: store, favicons: favicons, anchor: row, rect: rect)
     }
 
     /// Change Icon… on a tab's row (#640): the picker under the row's icon.

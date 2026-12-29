@@ -901,14 +901,7 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
             CraLog.note("WebKit Picture in Picture: \(action) (WebKit: can toggle \(Self.flag(web, "_canTogglePictureInPicture")), active \(Self.flag(web, "_isPictureInPictureActive")))")
             switch action {
             case .toggle: Self.togglePictureInPicture(web)
-            case .page:
-                runPictureInPicture("""
-                (() => { if (document.pictureInPictureElement) return;
-                  const area = v => { const r = v.getBoundingClientRect(); return r.width * r.height; };
-                  const v = [...document.querySelectorAll('video')].filter(v => v.readyState >= 1)
-                    .sort((a, b) => ((b.paused ? 0 : 1) - (a.paused ? 0 : 1)) || (area(b) - area(a)))[0];
-                  v?.requestPictureInPicture().catch(() => {}); })()
-                """)
+            case .page: runPictureInPicture(PictureInPictureRequest.script(engine: .webKit, automatic: automatic, request: true))
             case .exit: Self.endPictureInPicture(web)
             case .none: break
             }
@@ -1040,8 +1033,23 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
         const v = document.pictureInPictureElement;
         if (v && e.target === v && (ev === 'play' || ev === 'pause')) post({ t: 'pipPlaying', on: ev === 'play' });
       }, true);
-      addEventListener('enterpictureinpicture', e => post({ t: 'pip', on: true, playing: !e.target.paused }), true);
-      addEventListener('leavepictureinpicture', () => post({ t: 'pip', on: false }), true);
+      // A detached video's leave never reaches the window. If the player also releases its source,
+      // WebKit can report only the move back inline. Stop listening before the next episode (#2210).
+      let pipEvents;
+      addEventListener('enterpictureinpicture', ({ target: pip }) => {
+        pipEvents?.abort();
+        const events = new AbortController();
+        pipEvents = events;
+        const leave = () => {
+          events.abort();
+          post({ t: 'pip', on: false });
+        };
+        pip.addEventListener('leavepictureinpicture', leave, { signal: events.signal });
+        pip.addEventListener('webkitpresentationmodechanged', () => {
+          if (\(PictureInPictureRequest.webKitReleasedVideo)) leave();
+        }, { signal: events.signal });
+        post({ t: 'pip', on: true, playing: !pip.paused });
+      }, true);
       {
         // Every frame reports the link under the pointer in it, as Chromium's frames do; `f` names the frame, whose ""
         // clears only its own link (FrameLinkHover), and `top` says whether it is the top one, where a ⇧-click peeks.

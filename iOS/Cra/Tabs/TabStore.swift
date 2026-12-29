@@ -13,6 +13,9 @@ final class TabStore {
     private var snapshots: [UUID: UIImage] = [:]
     /// Locked tabs' pictures, blurred, while they are locked.
     private var blurred: [UUID: UIImage] = [:]
+    /// Which of `snapshots` may go, being on disk too.
+    private var pictures = MobileTabPictures()
+    private var memoryWarning: NSObjectProtocol?
     /// The Mac's locked spaces: which of the tabs are hidden now. Which spaces have a lock is saved with the tabs.
     var spaceLock: MobileSpaceLock {
         didSet {
@@ -26,6 +29,7 @@ final class TabStore {
     private var captures: [UUID: Capture] = [:]
     private var pendingEvictions: Set<UUID> = []
     private static let encoding = DispatchQueue(label: "cra.tab-snapshots", qos: .utility)
+    private static let decoding = DispatchQueue(label: "cra.tab-pictures", qos: .userInitiated)
     private let now: () -> Date
 
     init(directory: URL, now: @escaping () -> Date = Date.init) {
@@ -39,6 +43,11 @@ final class TabStore {
             document = MobileTabsDocument()
         }
         spaceLock = MobileSpaceLock(withLock: document.lockedSpaces)
+        memoryWarning = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification,
+                                                               object: nil, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            for id in self.pictures.memoryWarning() { self.snapshots[id] = nil }
+        }
     }
 
     static var defaultDirectory: URL {
@@ -165,6 +174,7 @@ final class TabStore {
     private func discardSnapshots(_ id: UUID) {
         snapshots[id] = nil
         blurred[id] = nil
+        pictures.forget(id)
     }
 
     private func removeFiles(_ ids: Set<UUID>) {
@@ -257,13 +267,47 @@ final class TabStore {
         return blurred[id]
     }
 
+    /// `snapshot(_:)` without the wait: a picture that isn't in memory is read, decoded and, for a locked tab, blurred
+    /// off the main thread. Whether it comes back blurred is decided as it arrives: its space may lock on the way.
+    func loadSnapshot(_ id: UUID, then: @escaping (UIImage?) -> Void) {
+        guard let tab = document.tabs.first(where: { $0.id == id }) else { return then(nil) }
+        let locked = spaceLock.hides(tab)
+        if snapshots[id] != nil || (locked && blurred[id] != nil) { return then(snapshot(id)) }
+        let file = files.snapshot(id)
+        Self.decoding.async { [weak self] in
+            let saved = Self.savedPicture(at: file)
+            let image = locked ? saved?.blurredBeyondReading() : saved
+            DispatchQueue.main.async {
+                guard let self, let tab = self.document.tabs.first(where: { $0.id == id }) else { return then(nil) }
+                // One taken meanwhile is newer than the file's.
+                if self.snapshots[id] == nil, let image, self.spaceLock.hides(tab) == locked {
+                    if locked { self.blurred[id] = image } else { self.keepSaved(image, for: id) }
+                }
+                then(self.snapshot(id))
+            }
+        }
+    }
+
     private func clearSnapshot(_ id: UUID) -> UIImage? {
-        if let image = snapshots[id] { return image }
-        // A picture saved before captures were checked may be a black one: it is looked at once,
-        // here, and dropped rather than shown.
-        guard let image = UIImage(contentsOfFile: files.snapshot(id).path), !image.looksBlank else { return nil }
-        snapshots[id] = image
+        if let image = snapshots[id] {
+            pictures.used(id)
+            return image
+        }
+        guard let image = Self.savedPicture(at: files.snapshot(id)) else { return nil }
+        keepSaved(image, for: id)
         return image
+    }
+
+    /// The picture in `file`. One saved before captures were checked may be a black one: it is dropped rather than
+    /// shown. Looking at it decodes it, too.
+    private static func savedPicture(at file: URL) -> UIImage? {
+        guard let image = UIImage(contentsOfFile: file.path), !image.looksBlank else { return nil }
+        return image
+    }
+
+    private func keepSaved(_ image: UIImage, for id: UUID) {
+        snapshots[id] = image
+        for old in pictures.usedSaved(id) { snapshots[old] = nil }
     }
 
     @discardableResult
@@ -273,12 +317,20 @@ final class TabStore {
         guard pages[id] === page, let tab = document.tabs.first(where: { $0.id == id }) else { return false }
         snapshots[id] = image
         blurred[id] = nil
+        pictures.forget(id)
         guard !tab.isIncognito else { return true }
         captures[id]?.cancel()
         let file = files.snapshot(id)
         let capture = Capture(image)
         captures[id] = capture
-        Self.encoding.async { capture.save(to: file) }
+        Self.encoding.async { [weak self] in
+            guard capture.save(to: file) else { return }
+            DispatchQueue.main.async {
+                // On disk now, so it may go from memory, unless a newer one took its place.
+                guard let self, self.captures[id] === capture, let image = self.snapshots[id] else { return }
+                self.keepSaved(image, for: id)
+            }
+        }
         return true
     }
 
@@ -293,21 +345,20 @@ final class TabStore {
             lock.withLock { image = nil }
         }
 
-        func save(to file: URL) {
+        /// Whether the picture is in `file` now.
+        func save(to file: URL) -> Bool {
             defer { cancel() }
             guard let frame = lock.withLock({ image }), let data = frame.jpegData(compressionQuality: 0.7),
-                  lock.withLock({ image != nil }) else { return }
+                  lock.withLock({ image != nil }) else { return false }
             // The serial encoder stages one capture at a time, so even after a crash the tab owns this file.
             let temp = file.appendingPathExtension("tmp")
-            guard FileManager.default.createFile(atPath: temp.path, contents: nil) else { return }
+            guard FileManager.default.createFile(atPath: temp.path, contents: nil) else { return false }
             defer { unlink(temp.path) }
-            guard let handle = try? FileHandle(forWritingTo: temp) else { return }
+            guard let handle = try? FileHandle(forWritingTo: temp) else { return false }
             defer { try? handle.close() }
-            guard lock.withLock({ image != nil }) else { return }
-            do { try handle.write(contentsOf: data) } catch { return }
-            lock.withLock {
-                if image != nil { rename(temp.path, file.path) }
-            }
+            guard lock.withLock({ image != nil }) else { return false }
+            do { try handle.write(contentsOf: data) } catch { return false }
+            return lock.withLock { image != nil && rename(temp.path, file.path) == 0 }
         }
     }
 

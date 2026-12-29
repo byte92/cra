@@ -415,14 +415,17 @@ above don't go with it.
 `match` narrows `console`, `response` and `dialog` to a case-insensitive part of the text, the
 redacted URL or the message.
 
-A tab runs one action at a time, so act first and wait second: `console`, `response` and `download`
-count from the start of the agent's last action on the tab (or from opening it), not from the start
-of the wait, and each is reported once. Waiting again gives the next one, so a loop of waits misses
-nothing the buffers still hold. The console may be turned on by the wait itself, since Chromium
-replays what it kept. Responses can't be replayed: start capture before the action with
-`captureNetwork=true` or `page_network`. If the wait had to start it, a timeout says that an earlier
-response wasn't seen. While a dialog is open, waiting for anything else fails at once and names it.
-A timeout has `event` as `structuredContent.wait.unmet`.
+A tab runs one action at a time. Read-only tools sent meanwhile (`page_read`, `page_snapshot`,
+`page_screenshot`, `page_wait` and the others marked `readOnlyHint`) wait for their turn, in the
+order they came, for up to 12 seconds; everything else, and any call during a `page_batch`, fails at
+once with `tab_busy`. So act first and wait second: `console`, `response` and `download` count from
+the start of the agent's last action on the tab (or from opening it), not from the start of the
+wait, and each is reported once. Waiting again gives the next one, so a loop of waits misses nothing
+the buffers still hold. The console may be turned on by the wait itself, since Chromium replays what
+it kept. Responses can't be replayed: start capture before the action with `captureNetwork=true` or
+`page_network`. If the wait had to start it, a timeout says that an earlier response wasn't seen.
+While a dialog is open, waiting for anything else fails at once and names it. A timeout has `event`
+as `structuredContent.wait.unmet`.
 
     cra page_click tabId=<id> ref=e12
     cra page_wait tabId=<id> event=response match=/api/orders

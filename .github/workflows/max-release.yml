@@ -120,12 +120,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MAX_SHA: ${{ needs.plan.outputs.sha }}
           RESULT: ${{ needs.publish.result == 'success' && 'success' || 'failure' }}
-          CANCELLED_JOB: ${{ needs.build.result == 'cancelled' || needs.publish.result == 'cancelled' }}
           PREVIOUS: ${{ github.event.inputs.runner_retry || '0' }}
         run: |
           # Retry only a GitHub capacity failure. Never retry failed tests or a
           # user cancellation. A new run rechecks the branch and release number.
-          if [[ "$CANCELLED_JOB" == true ]]; then
+          # A runner timeout can report failure in needs but cancelled in the jobs API.
+          if [[ "$RESULT" != success ]]; then
             jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
               --jq '.jobs[] | select(.conclusion == "cancelled" and (.steps | length) == 0) | .id')
             for job in $jobs; do

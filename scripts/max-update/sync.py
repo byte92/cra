@@ -49,7 +49,7 @@ def next_build(head):
         tag = versions[max(published)]["tag_name"]
         if api(f"git/ref/tags/{tag}")["object"]["sha"] == head:
             return None
-    if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+    if os.environ.get("MAX_AUTOMATIC") == "true":
         # A broken commit should not consume another macOS runner every five minutes.
         statuses = api(f"commits/{head}/status")["statuses"]
         if any(s["context"] == CONTEXT and s["state"] == "failure" for s in statuses):

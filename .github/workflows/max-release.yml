@@ -1,6 +1,10 @@
 name: Build and publish Max
 on:
   workflow_call:
+    inputs:
+      automatic:
+        type: boolean
+        default: false
     secrets:
       MAX_SPARKLE_PRIVATE_KEY:
         required: true
@@ -27,6 +31,7 @@ jobs:
         name: Recheck pending commits and version after acquiring the release lock
         env:
           GH_TOKEN: ${{ github.token }}
+          MAX_AUTOMATIC: ${{ inputs.automatic }}
         run: python3 -I scripts/max-update/sync.py --plan
 
   build:
@@ -34,7 +39,7 @@ jobs:
     if: >-
       needs.plan.outputs.sha != '' && github.repository == 'byte92/cra'
       && github.ref == 'refs/heads/feat/max-openai-compatible'
-      && contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name)
+      && contains(fromJSON('["push","workflow_dispatch"]'), github.event_name)
     runs-on: cra-max-mini
     timeout-minutes: 90
     outputs:

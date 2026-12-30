@@ -51,12 +51,12 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(sync.next_build("new"), 2)
         api.assert_called_once()
 
-    @patch.dict(os.environ, GITHUB_EVENT_NAME="schedule")
+    @patch.dict(os.environ, GITHUB_EVENT_NAME="workflow_dispatch", MAX_AUTOMATIC="true")
     @patch("sync.api")
     def test_only_manual_retry_on_failed_head(self, api):
         api.side_effect = [[], {"statuses": [dict(context=sync.CONTEXT, state="failure")]}]
         self.assertIsNone(sync.next_build("f"))
-        os.environ["GITHUB_EVENT_NAME"] = "workflow_dispatch"
+        os.environ["MAX_AUTOMATIC"] = "false"
         api.side_effect = [[], [dict(tag_name="max-v1.0.5")], dict(object=dict(sha="old"))]
         self.assertEqual(sync.next_build("f"), 1)
         self.assertEqual(sync.next_build("new"), 6)

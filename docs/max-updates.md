@@ -8,15 +8,25 @@ Max 版在「设置 → 关于」显示更新频道 `byte92/cra`。默认每小�
 
 ## 工作流
 
-1. `main` 专门跟踪 `crabrowser/cra:main`。默认分支 `feat/max-openai-compatible` 包含个人改动和工作流。GitHub 只从默认分支运行定时任务，修改默认分支时要同步调整工作流和部署环境。
-2. [Max updates](../.github/workflows/max-updates.yml) 在每小时第 2、7、12 分钟等时刻检查更新，也接受 Max 分支推送和手动运行。GitHub 可能延迟定时任务。每次同步独立运行。[打包任务](../.github/workflows/max-release.yml) 排队时仍能同步，轮到它时会重新核对最新提交和版本。公开仓库长时间没有活动时 GitHub 可能暂停定时任务，届时在 Actions 页面重新启用。
+1. `main` 专门跟踪 `crabrowser/cra:main`。默认分支 `feat/max-openai-compatible` 包含个人改动和工作流。修改默认分支时要同步调整工作流、部署环境和 Mac mini 上的检查脚本。
+2. Mac mini 在用户登录后立即检查，此后每 300 秒比对上游、镜像、Max 和已发布版本。有待同步或待发布的提交时，通过 `workflow_dispatch` 调用 [Max updates](../.github/workflows/max-updates.yml)，并传入 `automatic=true`。没有变化时不会产生 Actions 运行记录。Max 分支推送和手动运行仍然有效。[打包任务](../.github/workflows/max-release.yml) 排队时仍能同步，轮到它时会重新核对最新提交和版本。
 3. 同步器拒绝覆盖已分叉的主分支。镜像更新后，GitHub 合并 API 把它合入 Max。冲突、令牌无法修改上游工作流或测试失败时，Actions 标红，已发布版本继续可用。通知方式取决于 GitHub 个人 Actions 通知设置。若 GitHub 要求额外工作流权限，先在本地审查差异，再使用有权限的账号同步，不要强推或在仓库中存放个人令牌。
 4. 只读构建任务在 Mac mini 上检出合并后的确切提交，运行 Max 和更新相关测试，编译、验证并压缩应用。已经发布过的提交不会重打包。若 Mac mini 工具链检查失败，下次调度会自动再试。相同提交的编译、测试或签名错误在定时运行中跳过，可修复后推送，或在 Actions 选择 Run workflow 重试。
 5. 两个任务使用同一台专用 Mac mini，通过工作区旁的临时目录交接安装包。发布任务核对构建任务传递的 SHA-256，只从触发版本读取签名脚本，单独下载并校验 Sparkle 工具。发布成功后删除交接副本。它先检查压缩包内的标识、版本、更新源和公钥，再签名及复核 zip 和 appcast.xml，发布到 `max-v1.0.N`。保留签名密钥和已发布的版本号。不要手工发布另一个 Latest 版本覆盖更新入口。
 
 ## Mac mini 运行器
 
-[专用 runner](https://github.com/byte92/cra/settings/actions/runners) 名为 `mac-mini-cra-max`，只注册在这个仓库，只有 `cra-max-mini` 标签。GitHub 托管的 Linux 任务做同步、版本规划和状态回报，Mac mini 负责测试、编译、签名与上传。关机或用户退出登录时，构建可能排队或超时，同步仍由 GitHub 调度。更新后 macOS 要保持用户登录，锁屏不影响运行器。运行器工作目录为 `~/actions-runner/cra-max`，通过用户 LaunchAgent 启动，专用 Xcode 位于 `~/actions-runner/cra-max-tools/Xcode.app`。
+[专用 runner](https://github.com/byte92/cra/settings/actions/runners) 名为 `mac-mini-cra-max`，只注册在这个仓库，只有 `cra-max-mini` 标签。GitHub 托管的 Linux 任务做同步、版本规划和状态回报，Mac mini 负责定时检查、测试、编译、签名与上传。Mac mini 需要保持开机、联网且用户已登录。休眠或退出登录会暂停检查，锁屏不影响运行。运行器工作目录为 `~/actions-runner/cra-max`，通过用户 LaunchAgent 启动，专用 Xcode 位于 `~/actions-runner/cra-max-tools/Xcode.app`。
+
+定时检查使用独立的用户服务 `com.byte92.cra.max-sync` 和当前用户的 GitHub CLI 登录。检查脚本安装在 `~/Library/Application Support/CraMaxSync/`，不会从 runner 的工作目录加载代码。更新时，在 Mac mini 上审阅并运行 [install-timer.sh](../scripts/max-update/install-timer.sh) 和同目录的 [poll.py](../scripts/max-update/poll.py)。安装器先做只读检查，再更新服务。仅查看状态可运行以下命令。
+
+```bash
+launchctl print "gui/$(id -u)/com.byte92.cra.max-sync"
+tail -20 "$HOME/Library/Application Support/CraMaxSync/poll.log"
+/usr/bin/python3 -I "$HOME/Library/Application Support/CraMaxSync/poll.py"
+```
+
+发起同步后，若同一组上游与 Max 提交仍待合并，最多每小时重试一次，任一方有新提交立即恢复正常检查。网络请求失败且未确认触发时，下一个周期再检查。手动重试时保留 `automatic` 未勾选。GitHub 上的 CI 仅保留 main 推送和 PR 触发。此 fork 在 Actions 中停用了 Nightly、Engine updates、Discord iPhone release post、Draft housekeeping 和 Ideas housekeeping。上游的镜像分支保留原始文件。
 
 这是公开仓库。保留所有外部贡献者的工作流审批要求。不要批准未经审查、能访问这台机器的工作流，不要让 PR 事件指定这个标签。专用 HOME 和 GitHub CLI 配置能隔开普通设置，无法隔离同一个系统用户拥有的文件。合并上游代码代表信任它的构建脚本。签名密钥由 GitHub 在发布步骤注入，不写入工作区。
 
@@ -31,7 +41,7 @@ git fetch origin
 git switch feat/max-openai-compatible
 git pull --ff-only origin feat/max-openai-compatible
 git merge origin/main
-python3 scripts/max-update/test_sync.py
+python3 -m unittest discover -s scripts/max-update
 swift test --package-path Packages/CraCore
 scripts/test-max-remote.sh
 scripts/test-max-remote-actions.sh

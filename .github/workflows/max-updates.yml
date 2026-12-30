@@ -1,8 +1,11 @@
 name: Max updates
 on:
-  schedule:
-    - cron: '2-59/5 * * * *'
   workflow_dispatch:
+    inputs:
+      automatic:
+        description: "Mac mini 定时检查，跳过曾经构建失败的同一提交"
+        type: boolean
+        default: false
   push:
     branches: [feat/max-openai-compatible]
 
@@ -24,11 +27,12 @@ jobs:
         with:
           sparse-checkout: scripts/max-update
           persist-credentials: false
-      - run: python3 scripts/max-update/test_sync.py
+      - run: python3 -m unittest discover -s scripts/max-update
       - id: sync
         name: Fast-forward main and merge into Max
         env:
           GH_TOKEN: ${{ github.token }}
+          MAX_AUTOMATIC: ${{ inputs.automatic == true }}
         run: python3 -I scripts/max-update/sync.py
 
   release:
@@ -42,6 +46,8 @@ jobs:
       contents: write
       statuses: write
     uses: ./.github/workflows/max-release.yml
+    with:
+      automatic: ${{ inputs.automatic == true }}
     # Explicitly pass only this name so the publish job can resolve its environment secret.
     secrets:
       MAX_SPARKLE_PRIVATE_KEY: ${{ secrets.MAX_SPARKLE_PRIVATE_KEY }}

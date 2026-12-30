@@ -491,6 +491,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             let spaces = Array(self.store.spaces.values)
             DispatchQueue.global(qos: .utility).async {
                 HomeBackgroundFiles.removeUnused(spaces: spaces)
+                SafariImporter.removeLeftovers()
             }
         }
         // Extension welcome pages and chrome.tabs.create land in Cra, not in a Chrome window.
@@ -1862,10 +1863,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return
         }
         if let u = URL(string: url), u.scheme?.lowercased() == "cra" {
-            if Self.isUserFacing(u) || UserDefaults.standard.bool(forKey: "scriptingURLs") {
+            if Self.isUserFacing(u) || (LaunchControl.current.hooks && UserDefaults.standard.bool(forKey: "scriptingURLs")) {
                 handleInternalURL(u)
             } else {
-                NSLog("Cra: ignored %@ from another app (defaults write dk.kildahl.cra scriptingURLs -bool YES allows it)", url)
+                NSLog("Cra: ignored %@ from another app (scriptingURLs allows it in a Cra with a data folder of its own)", url)
             }
             return
         }
@@ -2306,11 +2307,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 }
                 return
             }
-            browser.executeJavaScript("chrome.developerPrivate.updateProfileConfiguration({inDeveloperMode:true})")
+            browser.executeJavaScript(CrxPackage.developerModeOn)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak browser] in
                 guard let browser else { return }
                 PageFileDrop.drop(file.path, on: browser.containerView)
                 CraLog.note("crx install: \(file.lastPathComponent): dropped on chrome://extensions")
+                // Chrome has the package: its own question and checks don't need the mode any more.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak browser] in
+                    guard let browser, browser.currentURL.hasPrefix("chrome://extensions") else { return }
+                    browser.executeJavaScript(CrxPackage.developerModeBack)
+                }
             }
         }
     }
@@ -3120,6 +3126,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var commandFileWatcher: CommandFileWatcher?
     private func installCommandFileWatcher() {
         guard let path = ProcessInfo.processInfo.environment["CRA_COMMAND_FILE"], !path.isEmpty else { return }
+        guard LaunchControl.current.hooks else {
+            CraLog.note("CRA_COMMAND_FILE ignored: it needs a data folder of its own (CRA_DATA_DIR)")
+            return
+        }
         // Emptied now, not when first read: that came after a Copy that writes to the board itself (SelectionTranslator).
         if ProcessInfo.processInfo.environment["CRA_TEST_PASTEBOARD"] != nil { _ = Self.pasteboard }
         let watcher = CommandFileWatcher(path: path) { [weak self] line in

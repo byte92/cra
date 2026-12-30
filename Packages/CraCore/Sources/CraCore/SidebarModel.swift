@@ -124,7 +124,7 @@ public struct TabData: Codable, Equatable {
     /// A plugin's live tab (a Jira issue's status, a feed item's author) shows its line while the
     /// tab is on its item, whatever the host; a GitHub author also shows on the rest of github.com.
     public func sidebarSubtitle(developerMode: Bool) -> String? {
-        if developerMode, let u = URL(string: url), let host = u.host?.replacingOccurrences(of: "www.", with: "") {
+        if developerMode, let u = URL(string: url), let host = u.host.map(WebHost.withoutWWW) {
             return u.port.map { "\(host):\($0)" } ?? host
         }
         let onLiveItem = liveItemURL.map { LiveItemPage.shows(url, item: $0) } ?? false
@@ -1381,7 +1381,7 @@ public struct AppSettings: Codable, Equatable {
     public init() {}
 
     public static func siteKey(for url: String) -> String? {
-        URL(string: url)?.host?.lowercased().replacingOccurrences(of: "www.", with: "")
+        (URL(string: url)?.host?.lowercased()).map(WebHost.withoutWWW)
     }
     /// Arc's "Links from other apps open in Little Arc" (URLs handed over by other apps
     /// open in a small disposable window instead of a sidebar tab).

@@ -174,6 +174,7 @@ enum TidyDownloadsServiceTests {
         try await sourceRetirement(root)
         try await sourceTabCloses(root)
         try await rejectedAnswers(root)
+        try await incognitoStaysOut(root)
         try await storeLifetime(root)
         stalledDownloadTimeLeft()
         quietRowKeepsAddress()
@@ -1185,6 +1186,19 @@ enum TidyDownloadsServiceTests {
         f.model.complete(with: "Missing.pdf")
         await task?.value
         precondition(f.moved.isEmpty && f.service.card == nil && !FileManager.default.fileExists(atPath: f.folder.appendingPathComponent("Missing.pdf").path))
+    }
+
+    /// An incognito download's page and address never reach the model, and its file keeps its name.
+    private static func incognitoStaysOut(_ root: URL) async throws {
+        let service = TidyDownloadsService(modelAvailable: { true }, generate: { _ in preconditionFailure("an incognito download was read") })
+        let store = SidebarStore(clock: ManualScheduler())
+        store.settings.tidyDownloads = true
+        let path = root.appendingPathComponent("private_123.pdf").path
+        try Data("unchanged".utf8).write(to: URL(fileURLWithPath: path))
+        let task = service.finished(1, path: path, downloadURL: "https://example.test", window: store.activeWindowID, store: store,
+                                    incognito: true, ownerEligible: { true }) { _ in preconditionFailure("an incognito download was renamed") }
+        await task?.value
+        precondition(task == nil && service.card == nil && FileManager.default.fileExists(atPath: path))
     }
 
     private static func storeLifetime(_ root: URL) async throws {

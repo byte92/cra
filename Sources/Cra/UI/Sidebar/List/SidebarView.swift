@@ -1312,8 +1312,7 @@ final class SidebarTopBarView: NSView {
         if showsAddress, let peek {
             // The Peek's page, with the tab's accessories acting on it, as in Arc (PeekAddress, #1891): its pins (the tab's
             // profile's, which the Peek's page is in), Copy Link and the Site Control Center.
-            let host = IDNDisplay.host(URL(string: peek.url)?.host ?? "")
-            let text = host.isEmpty ? SuggestionEngine.humanURL(peek.url) : host.replacingOccurrences(of: "www.", with: "")
+            let text = WebHost.shown(for: peek.url) ?? SuggestionEngine.humanURL(peek.url)
             let ext = ExtensionStore.shared
             let profile = tab.map { store.profileDirectoryName(item: $0.id) }
                 ?? store.profileDirectoryName(space: store.focusedSpaceID(window: ui.windowID))
@@ -1332,9 +1331,8 @@ final class SidebarTopBarView: NSView {
         } else if showsAddress {
             let url = tab?.tab?.url ?? ""
             // The host as people read it: Cyrillic, not Punycode (IDNDisplay, #1148).
-            let host = IDNDisplay.host(URL(string: url)?.host ?? "")
             // With no tab the field reads its placeholder instead (SidebarAddressField).
-            let text = host.isEmpty ? SuggestionEngine.humanURL(url) : host.replacingOccurrences(of: "www.", with: "")
+            let text = WebHost.shown(for: url) ?? SuggestionEngine.humanURL(url)
             let ext = ExtensionStore.shared
             let profile = tab.map { store.profileDirectoryName(item: $0.id) }
                 ?? store.profileDirectoryName(space: store.focusedSpaceID(window: ui.windowID))

@@ -250,6 +250,20 @@ extension DownloadHistory {
         file.save(DownloadList.saved(entries))
     }
 
+    /// Chrome's Delete browsing data took the download history of the profile in folder `profile`: Cra's own list
+    /// follows. The files stay.
+    func clear(_ range: BrowsingDataClear.Range, profile: String) {
+        let left = DownloadList.kept(entries.filter { !$0.incognito }, clearing: range, profile: profile)
+        let gone = entries.filter { e in !e.incognito && !left.contains { $0.id == e.id } }
+        guard !gone.isEmpty else { return }
+        entries.removeAll { e in gone.contains { $0.id == e.id } }
+        for e in gone { (whereFroms[e.path], thumbnails[e.path]) = (nil, nil) }
+        thumbnailOrder.removeAll { thumbnails[$0] == nil }
+        file.saveNow(DownloadList.saved(entries))
+        for e in gone { NotificationCenter.default.post(name: Self.hidRow, object: Listed.finished(e)) }
+        CraLog.note("download history cleared (\(gone.count) downloads)")
+    }
+
     /// A row the screenshot feed put there, not a download.
     func isScreenshot(_ e: Entry) -> Bool { screenshots.contains { $0.id == e.id } }
 

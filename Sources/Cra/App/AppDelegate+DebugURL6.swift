@@ -1161,9 +1161,11 @@ extension AppDelegate {
         }
         // permissionCard[=<button>]: the permission card up, where it sits on its page and
         // whether it took the window's key, then presses that button (#371), with click=1 by a click on it through the event
-        // queue (a card, #2494). label=<label>: then how many cards are on screen.
+        // queue (#2494), made `after` seconds from when the prompt came up when that is given.
+        // label=<label>: then how many cards are on screen.
         if let button = dict["permissionCard"] {
-            CraLog.note(PermissionPopover.debug(press: button.isEmpty || button == "1" ? nil : button, click: dict["click"] == "1"))
+            CraLog.note(PermissionPopover.debug(press: button.isEmpty || button == "1" ? nil : button, click: dict["click"] == "1",
+                                                after: dict["after"].flatMap(TimeInterval.init)))
             if let label = dict["label"] { CraLog.note("permission card panels \(label): \(PermissionPopover.panelsShown)") }
             return true
         }
@@ -1185,6 +1187,13 @@ extension AppDelegate {
         if let label = dict["dialogField"] {
             guard let dialog = AppDialog.presented, dialog.isShowing else { CraLog.note("dialog field \(label): no dialog"); return true }
             CraLog.note("dialog field \(label): \(dialog.debugField)")
+            return true
+        }
+        // dialogMessage=<label>: the open dialog's message and its checkbox's words: who asks to open an app, and for whom
+        // "Always allow" is offered.
+        if let label = dict["dialogMessage"] {
+            guard let dialog = AppDialog.presented, dialog.isShowing else { CraLog.note("dialog message \(label): no dialog"); return true }
+            CraLog.note("dialog message \(label): \(dialog.message) box=\(dialog.suppressionTitle ?? "none")")
             return true
         }
         // dialogMark=<text>: an input method's text not yet confirmed (marked, underlined) in the open dialog's field, as

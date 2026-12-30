@@ -175,7 +175,9 @@
 #                               a helper that is starting (crash-helper-app-replaced); fails unless it exits in 10 s
 #                               without a signal. The scenario runs its own copy of the app, as replace-app does. With
 #                               `folder` at the end the whole folder goes, right after the helper loaded the framework
-#                               (scripts/helper-folder-gone); not for the Aperitif helpers, which load it before main
+#                               (scripts/helper-folder-gone); not for the Aperitif helpers, which load it before main.
+#                               `plist` takes the helper's own Info.plist instead, and `bare`, last, runs it with
+#                               --version and no --type, as the update warm-up does (UpdatePrewarm)
 #   second-launch <address>     starts Cra's binary again on the scenario's own data folder with <address>, as `open -n --args`
 #                               and a launcher do; fails unless that one ends by itself within 15 s, without an error
 #   app-framework-gone          starts a second Cra from the scenario's copy (a data folder of its own) while the
@@ -457,8 +459,12 @@ touch "$STARTED"
 # Downloads land in the data folder's home/Downloads in every run, not only with `home`: a test copy never saves into
 # the real ~/Downloads of whoever runs it (DownloadsFolder in CraCore; away.bin and here.bin, 9 Dec 2026). A scenario's
 # own `env CRA_TEST_DOWNLOADS_DIR=` comes later and wins.
-mkdir -p "$DATA/home/Downloads"
-app_env=(env CRA_TEST_DOWNLOADS_DIR="$DATA/home/Downloads")
+# The throwaway home, beside the data folder: with it inside, the data folder would hold the home's everyday Cra folder, and
+# Cra takes no commands on such a one (TestHooks.areAllowed). A link in the data folder leads there.
+TEST_HOME="$DATA-home"
+mkdir -p "$TEST_HOME/Downloads"
+[ -e "$DATA/home" ] || ln -s "$TEST_HOME" "$DATA/home"   # for seed and expect-file, whose paths start at the data folder
+app_env=(env CRA_TEST_DOWNLOADS_DIR="$TEST_HOME/Downloads")
 # Standard fetches EasyList for its $popup rules (StandardPopupRules). A run doesn't, unless it says which list to use
 # (popup-filter-standard): the download landing mid-run rebuilt the filter set under popup-filter-rules' own rule.
 app_env+=(CRA_STANDARD_POPUP_LISTS=)
@@ -470,7 +476,7 @@ while read -r _ kv; do app_env+=("$kv"); done < <(grep '^env ' "$FILE")
 # previous) and keeps it: ignoring it dropped split-divider-cursor's mouse events (hover=arrow, #1417).
 grep -qE '^(click|drag|requires screen)( |$)' "$FILE" || app_env+=(CRA_TEST_IGNORE_POINTER=1)
 if grep -q '^home$' "$FILE"; then
-  app_env+=(CFFIXED_USER_HOME="$DATA/home")
+  app_env+=(CFFIXED_USER_HOME="$TEST_HOME")
 fi
 # data-symlink: Cra is given a symbolic link to its data folder, as when the folder was moved to another disk and a
 # link left in its place (#906).
@@ -646,6 +652,8 @@ IDN_UNICODE="http://мысдобройодежды.рф:${PORT}"
 # this Mac by the scenario:
 #   arg --host-resolver-rules=MAP watch.example 127.0.0.1
 WATCHED="http://watch.example:${PORT}"
+# A host that reads "apple.example" with its "www." taken out of the middle; a scenario maps it as WATCHED's.
+LOOKALIKE="http://awww.pple.example:${PORT}"
 # A port that accepts connections (the kernel's backlog does) and never answers one.
 python3 -I -u -c '
 import socket, time
@@ -718,15 +726,15 @@ WS_SERVER=$!
 disown "$WS_SERVER"
 for _ in $(seq 1 250); do WS_PORT=$(head -1 "$OUT/ws.log"); [ -n "$WS_PORT" ] && break; sleep 0.02; done
 WS="ws://127.0.0.1:${WS_PORT:?WebSocket server did not start}"
-expand() { local s="$1"; s="${s//\$\{DATA\}/$DATA}"; s="${s//\$\{FIXTURES\}/$FIXTURES}"; s="${s//\$\{ORIGIN\}/$ORIGIN}"; s="${s//\$\{PAGE\}/$PAGE}"; s="${s//\$\{WEBKIT\}/$WEBKIT}"; s="${s//\$\{MUSIC\}/$MUSIC}"; s="${s//\$\{WATCHED\}/$WATCHED}"; s="${s//\$\{LOCALNET\}/$LOCALNET}"; s="${s//\$\{IDN\}/$IDN}"; s="${s//\$\{IDN_UNICODE\}/$IDN_UNICODE}"; s="${s//\$\{STALL\}/$STALL}"; s="${s//\$\{TRICKLE\}/$TRICKLE}"; s="${s//\$\{WS\}/$WS}"; s="${s//\$\{COVER\}/${COVER:-}}"; s="${s//\$\{EXTENSION_ID\}/$EXTENSION_ID}"; s="${s//\$\{SIDE_PANEL_EXTENSION_ID\}/$SIDE_PANEL_EXTENSION_ID}"; s="${s//\$\{SIDE_PANEL_TABS_EXTENSION_ID\}/$SIDE_PANEL_TABS_EXTENSION_ID}"; s="${s//\$\{SIDE_PANEL_RULES_EXTENSION_ID\}/$SIDE_PANEL_RULES_EXTENSION_ID}"; s="${s//\$\{DOWNLOAD_EXTENSION_ID\}/$DOWNLOAD_EXTENSION_ID}"; s="${s//\$\{HISTORY_EXTENSION_ID\}/$HISTORY_EXTENSION_ID}"; s="${s//\$\{WEB_STORE_COPY_ID\}/$WEB_STORE_COPY_ID}"; s="${s//\$\{STORE_COPY_EXTENSION_ID\}/$STORE_COPY_EXTENSION_ID}"; s="${s//\$\{START_DATA_EXTENSION_ID\}/$START_DATA_EXTENSION_ID}"; s="${s//\$\{TABS_CREATE_EXTENSION_ID\}/$TABS_CREATE_EXTENSION_ID}"; s="${s//\$\{TABS_QUERY_EXTENSION_ID\}/$TABS_QUERY_EXTENSION_ID}"; s="${s//\$\{CAPTURE_EXTENSION_ID\}/$CAPTURE_EXTENSION_ID}"; s="${s//\$\{POPUP_CONTEXT_EXTENSION_ID\}/$POPUP_CONTEXT_EXTENSION_ID}"; s="${s//\$\{COMMANDS_EXTENSION_ID\}/$COMMANDS_EXTENSION_ID}"; s="${s//\$\{POPUP_ALERT_EXTENSION_ID\}/$POPUP_ALERT_EXTENSION_ID}"; s="${s//\$\{UNLOCK_POPUP_EXTENSION_ID\}/$UNLOCK_POPUP_EXTENSION_ID}"; s="${s//\$\{SLOW_POPUP_EXTENSION_ID\}/$SLOW_POPUP_EXTENSION_ID}"; s="${s//\$\{POPUP_LAYOUT_EXTENSION_ID\}/$POPUP_LAYOUT_EXTENSION_ID}"; printf '%s' "$s"; }
+expand() { local s="$1"; s="${s//\$\{DATA\}/$DATA}"; s="${s//\$\{FIXTURES\}/$FIXTURES}"; s="${s//\$\{ORIGIN\}/$ORIGIN}"; s="${s//\$\{PAGE\}/$PAGE}"; s="${s//\$\{WEBKIT\}/$WEBKIT}"; s="${s//\$\{MUSIC\}/$MUSIC}"; s="${s//\$\{WATCHED\}/$WATCHED}"; s="${s//\$\{LOOKALIKE\}/$LOOKALIKE}"; s="${s//\$\{LOCALNET\}/$LOCALNET}"; s="${s//\$\{IDN\}/$IDN}"; s="${s//\$\{IDN_UNICODE\}/$IDN_UNICODE}"; s="${s//\$\{STALL\}/$STALL}"; s="${s//\$\{TRICKLE\}/$TRICKLE}"; s="${s//\$\{WS\}/$WS}"; s="${s//\$\{COVER\}/${COVER:-}}"; s="${s//\$\{EXTENSION_ID\}/$EXTENSION_ID}"; s="${s//\$\{SIDE_PANEL_EXTENSION_ID\}/$SIDE_PANEL_EXTENSION_ID}"; s="${s//\$\{SIDE_PANEL_TABS_EXTENSION_ID\}/$SIDE_PANEL_TABS_EXTENSION_ID}"; s="${s//\$\{SIDE_PANEL_RULES_EXTENSION_ID\}/$SIDE_PANEL_RULES_EXTENSION_ID}"; s="${s//\$\{DOWNLOAD_EXTENSION_ID\}/$DOWNLOAD_EXTENSION_ID}"; s="${s//\$\{HISTORY_EXTENSION_ID\}/$HISTORY_EXTENSION_ID}"; s="${s//\$\{WEB_STORE_COPY_ID\}/$WEB_STORE_COPY_ID}"; s="${s//\$\{STORE_COPY_EXTENSION_ID\}/$STORE_COPY_EXTENSION_ID}"; s="${s//\$\{START_DATA_EXTENSION_ID\}/$START_DATA_EXTENSION_ID}"; s="${s//\$\{TABS_CREATE_EXTENSION_ID\}/$TABS_CREATE_EXTENSION_ID}"; s="${s//\$\{TABS_QUERY_EXTENSION_ID\}/$TABS_QUERY_EXTENSION_ID}"; s="${s//\$\{CAPTURE_EXTENSION_ID\}/$CAPTURE_EXTENSION_ID}"; s="${s//\$\{POPUP_CONTEXT_EXTENSION_ID\}/$POPUP_CONTEXT_EXTENSION_ID}"; s="${s//\$\{COMMANDS_EXTENSION_ID\}/$COMMANDS_EXTENSION_ID}"; s="${s//\$\{POPUP_ALERT_EXTENSION_ID\}/$POPUP_ALERT_EXTENSION_ID}"; s="${s//\$\{UNLOCK_POPUP_EXTENSION_ID\}/$UNLOCK_POPUP_EXTENSION_ID}"; s="${s//\$\{SLOW_POPUP_EXTENSION_ID\}/$SLOW_POPUP_EXTENSION_ID}"; s="${s//\$\{POPUP_LAYOUT_EXTENSION_ID\}/$POPUP_LAYOUT_EXTENSION_ID}"; printf '%s' "$s"; }
 # AppKit asks "reopen windows?" after a test copy was killed, and that modal blocks every command;
 # Cra restores its own windows from windows.json, so AppKit's restoration is off.
 app_args=(-ApplePersistenceIgnoreState YES)
 while read -r _ a; do app_args+=("$(expand "$a")"); done < <(grep '^arg ' "$FILE")
 while read -r _ f; do mkdir -p "$DATA/Extensions" && cp -R "$(expand "$f")" "$DATA/Extensions/"; done < <(grep '^extension ' "$FILE")
 while read -r _ f; do cp -R "$(expand "$f")/." "$DATA/"; done < <(grep '^profile ' "$FILE")
-while read -r _ f; do mkdir -p "$DATA/home/Library/Logs/DiagnosticReports" && cp "$(expand "$f")" "$DATA/home/Library/Logs/DiagnosticReports/"; done < <(grep '^crash-report ' "$FILE")
-while read -r _ f to; do mkdir -p "$(dirname "$DATA/home/$to")" && cp -p "$(expand "$f")" "$DATA/home/$to"; done < <(grep '^home-file ' "$FILE")
+while read -r _ f; do mkdir -p "$TEST_HOME/Library/Logs/DiagnosticReports" && cp "$(expand "$f")" "$TEST_HOME/Library/Logs/DiagnosticReports/"; done < <(grep '^crash-report ' "$FILE")
+while read -r _ f to; do mkdir -p "$(dirname "$TEST_HOME/$to")" && cp -p "$(expand "$f")" "$TEST_HOME/$to"; done < <(grep '^home-file ' "$FILE")
 for i in "${!app_env[@]}"; do app_env[i]="$(expand "${app_env[i]}")"; done
 
 # web-features runs several scenarios at once, and a Cra starting beside too many others stalls its main thread past the
@@ -784,7 +792,7 @@ cleanup() {
   kill "$SERVER" "$STALLER" "$TRICKLER" "$WS_SERVER" 2>/dev/null
   cp "$DATA"/cra*.log "$OUT/" 2>/dev/null
   [ -f "$OUT/app/Cra.app/Contents/Info.plist" ] && chmod 644 "$OUT/app/Cra.app/Contents/Info.plist"
-  [ -n "${CRA_SCENARIO_DATA:-}" ] || rm -rf "$DATA"
+  [ -n "${CRA_SCENARIO_DATA:-}" ] || rm -rf "$DATA" "$TEST_HOME"
 }
 trap cleanup EXIT
 
@@ -988,7 +996,7 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         elif [ "${2:-}" = "stage" ]; then CRA_COVER_DOCK=1 "$OUT/cover" "$PID" >"$OUT/cover.log" 2>&1 & COVER=$!
         elif [ "${2:-}" = "full" ]; then CRA_COVER_FULL=1 "$OUT/cover" "$PID" 40,40,480,320 >"$OUT/cover.log" 2>&1 & COVER=$!
         elif [ "${2:-}" = "front" ]; then "$OUT/cover" "$PID" front >"$OUT/cover.log" 2>&1 & COVER=$!
-        elif [ "${2:-}" = "app" ]; then "$OUT/cover" "$(pgrep -f "$(basename "$DATA")/home/Applications/.*app_mode_loader" | head -1)" >"$OUT/cover.log" 2>&1 & COVER=$!
+        elif [ "${2:-}" = "app" ]; then "$OUT/cover" "$(pgrep -f "$(basename "$TEST_HOME")/Applications/.*app_mode_loader" | head -1)" >"$OUT/cover.log" 2>&1 & COVER=$!
         elif [ "${2:-}" = "restarted" ]; then CRA_COVER_RESTART=1 "$OUT/cover" "$PID" >"$OUT/cover.log" 2>&1 & COVER=$!
         else "$OUT/cover" "$PID" >"$OUT/cover.log" 2>&1 & COVER=$!; fi
         for _ in $(seq 1 50); do grep -q '^covering' "$OUT/cover.log" && break; sleep 0.2; done
@@ -1277,7 +1285,10 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         [ "$hs" -eq 0 ] || problem "the second launch exited $hs"
       fi ;;
     helper-framework-gone)
-      suffix="${line#helper-framework-gone }"; whole=
+      suffix="${line#helper-framework-gone }"; whole=; run=--type=renderer
+      case "$suffix" in *" bare") suffix="${suffix% bare}"; run=--version ;; esac
+      # `plist`: only the helper's own Info.plist is gone, the first file it reads.
+      plist=; case "$suffix" in *" plist") suffix="${suffix% plist}"; plist=1 ;; esac
       case "$suffix" in *" folder") suffix="${suffix% folder}"; whole=1 ;; esac
       helper="Cra Helper ($suffix)"
       version="$APP/Contents/Frameworks/Cra Framework.framework/Versions/Current"
@@ -1293,10 +1304,11 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       else
         if [ -n "$whole" ]; then
           CRA_TEST_GONE_FROM="$version" CRA_TEST_GONE_TO="$version.gone" DYLD_INSERT_LIBRARIES="$OUT/gone.dylib" \
-            "$exe" --type=renderer >"$OUT/helper-framework-gone.log" 2>&1 & hp=$!
+            "$exe" "$run" >"$OUT/helper-framework-gone.log" 2>&1 & hp=$!
         else
+          [ -n "$plist" ] && icu="$version/Helpers/$helper.app/Contents/Info.plist"
           mv "$icu" "$icu.gone"
-          "$exe" --type=renderer >"$OUT/helper-framework-gone.log" 2>&1 & hp=$!
+          "$exe" "$run" >"$OUT/helper-framework-gone.log" 2>&1 & hp=$!
         fi
         for _ in $(seq 1 50); do kill -0 "$hp" 2>/dev/null || break; sleep 0.2; done
         if kill -0 "$hp" 2>/dev/null; then kill -9 "$hp" 2>/dev/null; wait "$hp" 2>/dev/null; hs=-1; else wait "$hp"; hs=$?; fi

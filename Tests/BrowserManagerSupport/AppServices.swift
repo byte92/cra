@@ -330,8 +330,14 @@ typealias AppSettings = SidebarStore.Settings
 enum BrowsingDataClear {
     enum Range { case allTime }
     static func historyRange(messageJSON: String, now: Date) -> Range? { nil }
+    static func downloadsRange(messageJSON: String, now: Date) -> Range? { nil }
     struct WebKitClear {}
     static func webKitClear(messageJSON: String, now: Date) -> WebKitClear? { nil }
+}
+@MainActor
+final class DownloadHistory {
+    static let shared = DownloadHistory()
+    func clear(_ range: BrowsingDataClear.Range, profile: String) {}
 }
 enum TabSwitcherMetrics { static let thumbnail = NSSize(width: 320, height: 200) }
 enum HitchMonitor { static func mark(_ event: String) {} }

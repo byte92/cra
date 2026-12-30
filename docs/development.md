@@ -326,6 +326,8 @@ what one look costs (one claim on the file coordinator, about a millisecond) is 
 - `scripts/test-emoji-label.sh`: a space's emoji label in the dock and the space header, drawn
   clipped to its frame and with the cell's text cut at the baseline, as macOS 27 draws it: `EmojiLabel`
   shows the emoji's whole picture, in the same place (#399).
+- `scripts/test-permission-prompt.sh`: the permission prompt's real buttons, popover and card, under mouse events that carry
+  their own times: Allow ignores a press begun in the first half second (`PromptAcceptDelay`), Not Now answers at once.
 - `scripts/test-shiny-toast.sh`: the toast's own layers in a window that is never ordered in: cut by a
   narrow window, its text (and the words after a key cap) ends in "…" before Stop Loading and the ✕;
   whole again in a wide one, its text has its full width and is drawn as before.
@@ -442,8 +444,14 @@ build next to your daily Cra with its own data folder and a command file:
     CRA_DATA_DIR=/tmp/cra-test CRA_COMMAND_FILE=/tmp/cra-test.cmd build/Cra.app/Contents/MacOS/Cra &
     echo "cra://action/newTab" >> /tmp/cra-test.cmd
 
+The everyday data folder takes neither this nor the other variables that are there for tests (`TestHooks.variablesLeftOut`).
+
 Every line appended to `CRA_COMMAND_FILE` is handled like a `cra://` URL, including the
-scripting hosts below.
+scripting hosts below. It works only with a data folder of its own: on the everyday folder (or a
+dev build's), or on a profile that opens with Cra's Keychain key (a copy of the everyday one), Cra
+ignores it and says so in the log. The same goes for `-mcpApprovesAgents`, `-mcpAllowsScripts`,
+`-mcpAllowsHistory` and `-mcpAllowsRepl`. A Cra started with one of these, with `scriptingURLs` or with a debugging
+switch uses Chromium's mock keychain (`OutsideControl`), so sign-ins in its folder stay with such launches.
 
 To measure smoothness, add `CRA_HITCH_LOG=/tmp/cra-hitch.log`: every main-thread stall of
 8 ms or more is logged (`<seconds> stall <ms>`), with each command-file line as a
@@ -542,7 +550,7 @@ Esc doesn't). The first menu after a launch can close before AX sees it, so open
 `cra://debug?spaceMenu=<label>` logs the rows of the open space's header menu without showing
 it (`&window=incognito` for the newest incognito window's), and `cra://debug?listMenu=<label>` those of
 the menu a right-click under its rows opens (`&run=<row>` picks one). `cra://debug?dialogField=<label>`
-logs the open dialog's title, field text and selection; `answerDialog=<button>&input=<text>` types into
+logs the open dialog's title, field text and selection; `dialogMessage=<label>` its message and checkbox; `answerDialog=<button>&input=<text>` types into
 its field before pressing the button. `dialogMark=<text>` marks an input method's unconfirmed text in that field,
 and `dialogMark=commit&text=<text>` confirms it, as Japanese typing does.
 
@@ -598,9 +606,9 @@ Cra registers the `cra://` scheme so it can be driven from a shell:
 
 Links from other apps and browsers only reach `commandbar`, `dismiss` and `open` with an
 http(s) URL; pages inside Cra reach none of them. The rest (`action`, `navigate`, `key`,
-`import`, `debug`) run scripts and DevTools Protocol commands, so they need either
-`defaults write dk.kildahl.cra scriptingURLs -bool YES` or a test instance's
-`CRA_COMMAND_FILE`. See `AppDelegate.isUserFacing` before adding a host.
+`import`, `debug`) run scripts and DevTools Protocol commands, so they need a Cra with a data
+folder of its own (`CRA_DATA_DIR`) and either its `CRA_COMMAND_FILE` or
+`defaults write dk.kildahl.cra scriptingURLs -bool YES`. See `AppDelegate.isUserFacing` before adding a host.
 
 ## Rendering calibration
 

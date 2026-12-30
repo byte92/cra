@@ -162,11 +162,12 @@ extension TidyDownloadsService {
     /// The service also rejects duplicate finishes while inference is pending, without retaining
     /// a process-lifetime set of completed Chromium identifiers.
     @discardableResult
-    func finished(_ id: UInt32, path: String, downloadURL: String, window: UUID, store: SidebarStore,
+    func finished(_ id: UInt32, path: String, downloadURL: String, window: UUID, store: SidebarStore, incognito: Bool = false,
                   ownerEligible: @escaping () -> Bool, moved: @escaping (String) -> Void) -> Task<Void, Never>? {
         let key = Key(download: id, window: window)
         let source = sources.removeValue(forKey: key)
-        guard requests[key] == nil, eligibleModel(in: store, window: window, source: source),
+        // Keep private downloads out of both the on-device and remote models.
+        guard !incognito, requests[key] == nil, eligibleModel(in: store, window: window, source: source),
               ownerEligible(), !path.isEmpty else { return nil }
         let revision = MaxRemote.shared.revision
         let original = (path as NSString).lastPathComponent

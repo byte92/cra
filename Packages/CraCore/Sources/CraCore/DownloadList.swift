@@ -187,6 +187,12 @@ public enum DownloadList {
         return entries.filter { newest[$0.path]?.id == $0.id }
     }
 
+    /// The finished downloads left once `range` of the download history in `profile`'s folder is deleted (Chrome's
+    /// Delete browsing data). One saved before Cra kept profiles goes with any of them.
+    public static func kept(_ entries: [Entry], clearing range: BrowsingDataClear.Range, profile: String) -> [Entry] {
+        entries.filter { !range.contains($0.date) || ($0.profile ?? profile) != profile }
+    }
+
     /// What downloads.json keeps: never an incognito download (#899).
     public static func saved(_ entries: [Entry]) -> [Entry] { entries.filter { !$0.incognito } }
 

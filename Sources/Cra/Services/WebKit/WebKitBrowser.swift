@@ -31,6 +31,8 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
     private var closed = false
     private var pageClosedItself = false
     private var committed = false
+    /// The address the delegate was told last.
+    private var reportedAddress: String?
     /// Main-frame navigations started, as the engine's bridge counts them (BrowserManager reads a page again on a new one).
     private var starts = 0
     /// The page's own navigation to another app's address asks once per load (decidePolicyFor).
@@ -349,8 +351,9 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
             },
             web.observe(\.url, options: [.new]) { [weak self] web, _ in
                 MainActor.assumeIsolated {
-                    guard let self, !self.closed, let url = web.url?.absoluteString else { return }
-                    self.delegate?.browser(self, didChangeURL: url)
+                    guard let self, !self.closed, let url = web.url?.absoluteString,
+                          ShownPageAddress.showsNow(url, committed: Self.committedAddress(of: web)) else { return }
+                    self.reportAddress(url)
                 }
             },
             web.observe(\.isLoading, options: [.new]) { [weak self] _, _ in
@@ -396,6 +399,18 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
             return super.observeValue(forKeyPath: keyPath, of: object, change: change, context: context)
         }
         MainActor.assumeIsolated { setPlaying((web.value(forKey: "_isPlayingAudio") as? Bool) ?? false) }
+    }
+
+    /// The address of the page that is in the view. `url` is the next page's from the moment it is asked for.
+    @MainActor
+    private static func committedAddress(of web: WKWebView) -> String? {
+        guard web.responds(to: NSSelectorFromString("_committedURL")) else { return nil }
+        return (web.value(forKey: "_committedURL") as? URL)?.absoluteString
+    }
+
+    private func reportAddress(_ url: String) {
+        reportedAddress = url
+        delegate?.browser(self, didChangeURL: url)
     }
 
     // MARK: State
@@ -592,6 +607,8 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         appRedirects.pageLoaded()
+        // Not told while it was on its way (ShownPageAddress), and before anything says whose page this is.
+        if !closed, let url = webView.url?.absoluteString, url != reportedAddress { reportAddress(url) }
         setCommitted(true)
         // The page left is in neither list: its script put this one in its place (location.replace, a refresh at once).
         let list = webView.backForwardList

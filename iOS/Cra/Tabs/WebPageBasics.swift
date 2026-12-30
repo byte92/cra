@@ -33,8 +33,9 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
         openDialog = nil
     }
 
-    private var pageName: String {
-        webView.url?.host.map(MobileSettings.siteKey) ?? L10n.tr("This page")
+    /// The frame's own site: the web view's address is the page around it, or already the next page's (`MobilePageDialog`).
+    private func name(of frame: WKFrameInfo) -> String {
+        MobilePageDialog.title(frameHost: frame.securityOrigin.host, isMainFrame: frame.isMainFrame)
     }
 
     // MARK: JavaScript dialogs
@@ -43,7 +44,7 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
                  completionHandler: @escaping () -> Void) {
         guard let presenter else { return completionHandler() }
         let answer = MobilePageAnswer<Void>(cancelled: ()) { completionHandler() }
-        let alert = UIAlertController(title: pageName, message: message, preferredStyle: .alert)
+        let alert = UIAlertController(title: name(of: frame), message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: L10n.tr("OK"), style: .default) { _ in answer.give(()) })
         present(alert, from: presenter, answer: answer)
     }
@@ -52,7 +53,7 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
                  completionHandler: @escaping (Bool) -> Void) {
         guard let presenter else { return completionHandler(false) }
         let answer = MobilePageAnswer(cancelled: false) { completionHandler($0) }
-        let alert = UIAlertController(title: pageName, message: message, preferredStyle: .alert)
+        let alert = UIAlertController(title: name(of: frame), message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: L10n.tr("Cancel"), style: .cancel) { _ in answer.cancel() })
         alert.addAction(UIAlertAction(title: L10n.tr("OK"), style: .default) { _ in answer.give(true) })
         present(alert, from: presenter, answer: answer)
@@ -62,7 +63,7 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
         guard let presenter else { return completionHandler(nil) }
         let answer = MobilePageAnswer<String?>(cancelled: nil) { completionHandler($0) }
-        let alert = UIAlertController(title: pageName, message: prompt, preferredStyle: .alert)
+        let alert = UIAlertController(title: name(of: frame), message: prompt, preferredStyle: .alert)
         alert.addTextField { $0.text = defaultText }
         alert.addAction(UIAlertAction(title: L10n.tr("Cancel"), style: .cancel) { _ in answer.cancel() })
         alert.addAction(UIAlertAction(title: L10n.tr("OK"), style: .default) { [weak alert] _ in answer.give(alert?.textFields?.first?.text ?? "") })
@@ -76,8 +77,11 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
         let space = challenge.protectionSpace
         switch space.authenticationMethod {
         case NSURLAuthenticationMethodServerTrust:
-            // A host the user chose to go on to keeps working until the app quits, or in a private tab until it closes.
-            if certificateExceptions.allows(space.host), let trust = space.serverTrust {
+            // A host the user chose to go on to keeps working until the app quits, or in a private tab until it closes,
+            // with the certificate the warning was about.
+            let certificate = space.serverTrust.flatMap(Self.certificate)
+            certificateExceptions.note(certificate: certificate, host: space.host)
+            if certificateExceptions.allows(space.host, certificate: certificate), let trust = space.serverTrust {
                 return completionHandler(.useCredential, URLCredential(trust: trust))
             }
             completionHandler(.performDefaultHandling, nil)
@@ -153,15 +157,21 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
         present(alert, from: presenter) {}
     }
 
+    /// The site's own certificate, as it was sent.
+    private static func certificate(_ trust: SecTrust) -> Data? {
+        (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first.map { SecCertificateCopyData($0) as Data }
+    }
+
     /// A page whose certificate can't be verified: say so, and let the user go on if they insist
     /// (Arc Search 1.12's bypass). Returns whether the warning showed.
     private func offerCertificateBypass(for failure: NSError) -> Bool {
         guard let url = failure.userInfo[NSURLErrorFailingURLErrorKey] as? URL, let host = url.host, let presenter else { return false }
+        let certificate = certificateExceptions.lastSeen(host)
         let alert = UIAlertController(title: MobileCertificateExceptions.warningTitle(host: host),
                                       message: MobileCertificateExceptions.warningMessage(host: host), preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: L10n.tr("Go Back"), style: .cancel))
         alert.addAction(UIAlertAction(title: L10n.tr("Continue Anyway"), style: .destructive) { [weak self] _ in
-            self?.certificateExceptions.allow(host)
+            self?.certificateExceptions.allow(host, certificate: certificate)
             self?.webView.load(URLRequest(url: url))
         })
         present(alert, from: presenter) {}

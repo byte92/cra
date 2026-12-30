@@ -794,7 +794,8 @@ CRA_EXPORT @interface CraEngineRuntime : NSObject
 + (void)setAppLinkHandler:(BOOL (^)(CraBrowser *browser, NSString *url, BOOL userGesture))handler;
 /// While the app-link handler runs (GitHub #785): the origin that started the address it is asked about, serialized
 /// ("https://zoom.us", "chrome-extension://<id>"; an extension's chrome.tabs.update is the extension's own), nil when
-/// there is none. Chrome's dialog names it and remembers "Always allow" for it.
+/// there is none. A sandboxed frame's is the site it came from, never rememberable. Chrome's dialog names it and
+/// remembers "Always allow" for it.
 + (nullable NSString *)appLinkInitiatingOrigin;
 /// Whether Chrome may remember "Always allow" for that origin (a potentially trustworthy one).
 + (BOOL)appLinkOriginIsRememberable;

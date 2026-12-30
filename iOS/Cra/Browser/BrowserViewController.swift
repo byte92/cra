@@ -2699,11 +2699,14 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     }
 
     func menuState(for page: WebPage) -> PageMenuState {
-        let host = page.webView.url?.host.map(MobileSettings.siteKey) ?? ""
+        // Not the next page's while it is still on its way.
+        let address = ShownPageAddress.whileLoading(page.webView.url, page: page.webView.backForwardList.currentItem?.url,
+                                                    isLoading: page.webView.isLoading)
+        let host = address?.host.map(MobileSettings.siteKey) ?? ""
         return PageMenuState(host: host, canGoBack: page.webView.canGoBack, canGoForward: page.webView.canGoForward,
                              zoom: page.zoom, isDesktopSite: page.wantsDesktopSite,
                              canSummarize: BrowseForMe.isOffered, blockedCount: page.blockedCount,
-                             isFavorite: page.webView.url.map { favorites.value.contains($0.absoluteString) } ?? false,
+                             isFavorite: address.map { favorites.value.contains($0.absoluteString) } ?? false,
                              pinMenu: pinMenuModel(for: page),
                              isTranslated: page.isTranslated, isReader: readerView != nil)
     }

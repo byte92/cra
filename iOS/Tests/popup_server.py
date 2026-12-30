@@ -121,6 +121,14 @@ function waitForOpenerToClose() {
 }
 waitForOpenerToClose();
 </script>''')
+        elif url.path == '/dialog-names':
+            # An embedded frame of another site asks, then the page itself while it is on its way to that site.
+            other = f"http://localhost:{self.server.server_address[1]}"
+            self.page('<title>Dialog Names</title><h1>Dialog Names</h1>'
+                      '<button style="font-size:30px" onclick="location=\'' + other + '/never-answers\'; setTimeout(() => prompt(2222), 1500)">Leave</button>'
+                      '<iframe style="width:300px;height:120px" src="' + other + '/dialog-frame"></iframe>')
+        elif url.path == '/dialog-frame':
+            self.page('<button style="font-size:30px" onclick="prompt(1111)">Ask</button>')
         elif url.path == '/never-answers':
             # A site that takes the request and says nothing (StuckPageTests, #2864).
             time.sleep(60)

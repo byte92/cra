@@ -112,6 +112,18 @@ public enum UpdatePrewarm {
             .map { "\(helpersFolder)/\($0)/Contents/MacOS/\(String($0.dropLast(4)))" }
     }
 
+    /// Whether a staged copy may run before Sparkle installs it: signed, unchanged since, and by the team that signed
+    /// this Cra. A build without a team (a developer's own) has none to compare.
+    public static func mayRun(signatureValid: Bool, team: String?, ownTeam: String?) -> Bool {
+        signatureValid && (ownTeam == nil || team == ownTeam)
+    }
+
+    /// Whether `copy` really is in `folder`, with every link followed.
+    public static func isWithin(_ copy: URL, _ folder: URL) -> Bool {
+        let root = DataFolderPath.resolved(folder).pathComponents, parts = DataFolderPath.resolved(copy).pathComponents
+        return parts.count > root.count && parts.starts(with: root)
+    }
+
     /// Whether a waiting update should run again now.
     public static func isDue(lastRun: Date?, now: Date) -> Bool {
         guard let lastRun else { return true }

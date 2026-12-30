@@ -890,8 +890,8 @@ final class SuggestionEngine {
 
     /// Asks the search engine about `rawQuery`; `done` runs when its answer is in, to list again.
     func fetchSearchSuggestions(for rawQuery: String, done: @escaping @MainActor () -> Void) {
-        let query = rawQuery.trimmingCharacters(in: .whitespaces)
-        guard store.settings.searchSuggestions, !query.isEmpty, !query.contains("://"), store.quickActions.url(for: rawQuery) == nil,
+        guard let query = SearchSuggestionRequest.query(rawQuery, enabled: store.settings.searchSuggestions, incognito: incognito),
+              store.quickActions.url(for: rawQuery) == nil,
               store.quickActions.invocation(for: rawQuery, currentURL: nil) == nil else { return }
         remote.fetch(query, engine: searchEngine, done: done)
     }

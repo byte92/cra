@@ -300,6 +300,7 @@ extension ExtensionStore {
     }
 
     private nonisolated static func importExtension(_ ext: ImportableExtension) throws {
+        guard ExtensionFiles.isFolderName(ext.id) else { throw CocoaError(.fileWriteInvalidFileName) }
         let fm = FileManager.default
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         let dest = directory.appendingPathComponent(ext.id, isDirectory: true)

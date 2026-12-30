@@ -418,9 +418,12 @@ extension MCPServer {
         set { settings.sidebarMark = newValue }
     }
 
-    /// A YES/NO launch argument (-key YES), never a saved preference.
+    /// A YES/NO launch argument (-key YES), never a saved preference. Only where a test may drive Cra from outside
+    /// (`TestHooks.agentArguments`): on the everyday folder the user's own answers count.
     private static func launchArgument(_ key: String) -> Bool {
-        UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)[key] != nil && UserDefaults.standard.bool(forKey: key)
+        guard UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)[key] != nil, UserDefaults.standard.bool(forKey: key) else { return false }
+        if !LaunchControl.current.hooks { CraLog.note("-\(key) ignored: it needs a data folder of its own (CRA_DATA_DIR)") }
+        return LaunchControl.current.hooks
     }
 
     private nonisolated static var settingsFile: URL { AppPaths.file("mcp.json") }
@@ -1188,7 +1191,8 @@ extension MCPServer {
         guard asking[id] == nil else { return }
         let dialog = AppDialog(title: L10n.tr("Let \u{201C}\(name)\u{201D} use Cra?"),
                                message: MCPAgents.approvalMessage(via: via, path: path, signingID: signingID),
-                               actions: [DialogAction(L10n.tr("Allow")), DialogAction(L10n.tr("Don\u{2019}t Allow"), role: .cancel)])
+                               actions: [DialogAction(L10n.tr("Allow")), DialogAction(L10n.tr("Don\u{2019}t Allow"), role: .cancel)],
+                               needsClick: true)  // it can come up while the user types: Return isn't an answer to it
         asking[id] = dialog
         let answer: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard let self else { return }

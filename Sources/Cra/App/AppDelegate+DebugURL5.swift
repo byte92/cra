@@ -336,6 +336,7 @@ extension AppDelegate {
             }
             let rows = DownloadHistory.shared.live.map { DownloadRow.subtitle($0.row, now: Date(), host: $0.host) }
             // &hosts=1 (#1747): where each listed download came from, as the bridge reported its address.
+            // &listed=1: how many finished downloads Cra's own list has.
             let hosts = DownloadHistory.shared.live.map { $0.host ?? "none" }
             // &partials=1 (#3051): how many unfinished files Chromium has in the Downloads folder.
             let partials = (try? FileManager.default.contentsOfDirectory(atPath: DownloadsFolder.current.path))?.filter { $0.hasSuffix(".crdownload") }
@@ -345,7 +346,7 @@ extension AppDelegate {
             let finished = mainWindows.reduce(0) { $0 + $1.finishedDownloadCount }
             // bin: the file over the Library button, and what its edge takes (#491).
             let bin = (main.sidebarUI.libraryAnchor as? LibraryButtonView)?.binReadout ?? "none"
-            CraLog.note("download state \(label): running=\(DownloadHistory.shared.hasRunningDownloads) progress=\(progress) rows=\(rows) bin=\(bin) finished=\(finished)\(dict["hosts"] == "1" ? " hosts=\(hosts)" : "")\(dict["partials"] == "1" ? " partials=\(partials.map { "\($0.count)" } ?? "unread")" : "")")
+            CraLog.note("download state \(label): running=\(DownloadHistory.shared.hasRunningDownloads) progress=\(progress) rows=\(rows) bin=\(bin) finished=\(finished)\(dict["hosts"] == "1" ? " hosts=\(hosts)" : "")\(dict["partials"] == "1" ? " partials=\(partials.map { "\($0.count)" } ?? "unread")" : "")\(dict["listed"] == "1" ? " listed=\(DownloadHistory.shared.entries.count)" : "")")
             return true
         }
         // What the guards a running download holds would do now: ⌘Q's question, the automatic update
@@ -1851,12 +1852,21 @@ extension AppDelegate {
         }
         let real = URL(fileURLWithPath: framework).resolvingSymlinksInPath().path
         let before = StagedUpdateFiles.fileNumber(real)
-        let prewarmer = slowHelper ? SoftwareUpdater.shared.prewarmer : UpdatePrewarmer(clock: LiveScheduler.shared)
-        prewarmer.prewarm(copy) { outcome, renewed in
-            let fresh = StagedUpdateFiles.fileNumber(real).map { $0 != before } ?? false
-            CraLog.note("prewarm \(label) copy: outcome=\(outcome.rawValue) renewed=\(renewed) fresh files=\(fresh)")
-            withExtendedLifetime(prewarmer) {}
-            try? FileManager.default.removeItem(at: dir)
+        // As a staged update is checked before it runs, off the main thread; here it runs either way, to see how macOS takes it.
+        let id = Bundle.main.bundleIdentifier ?? ""
+        Task.detached(priority: .utility) {
+            let started = Date()
+            let signed = UpdatePrewarmer.isSignedAsThisCra(URL(fileURLWithPath: copy)), ms = Int(Date().timeIntervalSince(started) * 1000)
+            CraLog.note("prewarm \(label) copy: signed as this Cra=\(signed) may run from here=\(UpdatePrewarmer.mayRun(copy, bundleID: id)) (\(ms) ms)")
+            await MainActor.run {
+                let prewarmer = slowHelper ? SoftwareUpdater.shared.prewarmer : UpdatePrewarmer(clock: LiveScheduler.shared)
+                prewarmer.prewarm(copy) { outcome, renewed in
+                    let fresh = StagedUpdateFiles.fileNumber(real).map { $0 != before } ?? false
+                    CraLog.note("prewarm \(label) copy: outcome=\(outcome.rawValue) renewed=\(renewed) fresh files=\(fresh)")
+                    withExtendedLifetime(prewarmer) {}
+                    try? FileManager.default.removeItem(at: dir)
+                }
+            }
         }
     }
 

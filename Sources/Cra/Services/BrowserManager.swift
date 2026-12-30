@@ -1875,6 +1875,11 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
                TabContainerRule.clearsCommandBarHistory(inContainer: self.store.container(ofItem: id)) {
                 self.store.clearHistory(range, profilePath: browser.profilePath)
             }
+            // Cra's list keeps a download by its profile, not its container: a container's page leaves it alone.
+            if !browser.isIncognito, let range = BrowsingDataClear.downloadsRange(messageJSON: message, now: self.clock.now),
+               TabContainerRule.clearsCommandBarHistory(inContainer: self.store.container(ofItem: id)) {
+                DownloadHistory.shared.clear(range, profile: self.store.profileDirectoryName(item: id))
+            }
             // And from the same folder's WebKit store, where the sites that open in Safari's engine keep theirs (#1753).
             if !browser.isIncognito, let clear = BrowsingDataClear.webKitClear(messageJSON: message, now: self.clock.now) {
                 WebKitStores.clear(clear, profilePath: browser.profilePath)

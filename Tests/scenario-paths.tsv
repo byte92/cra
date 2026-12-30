@@ -25,7 +25,7 @@
 ^(Sources/Cra/UI/PictureInPicture/|Packages/CraCore/Sources/CraCore/(WindowCoverage|PictureInPicture[A-Za-z]*)\.swift)	pip-press-parked-window-stays,pip-press-stage-manager,pip-press-app-fullscreen,pip-press-app-fullscreen-stay,pip-minimize,pip-press-settings-stays-behind,pip-subtitles,pip-no-fade,pip-corner-drag
 ^Sources/Cra/UI/Sidebar/NowPlaying(Fill|Tray|Island|Ride)\.swift	player-card-overlay-ground,player-floating-card-ground,player-island,player-island-opens-as-arc,player-volume-drawer-rides
 ^(Sources/Cra/UI/CommandBar/CommandBarView|Packages/CraCore/Sources/CraCore/CommandBarSpaceRow)\.swift	command-bar-space-first,space-name-icons,command-bar-row-details
-^Sources/Cra/UI/Windows/(PermissionPopover|LittleWindowController\+Permissions)\.swift	peek-permission-not-now,peek-permission-card,permission-card
+^Sources/Cra/UI/Windows/(PermissionPopover|PermissionPromptView|LittleWindowController\+Permissions)\.swift	peek-permission-not-now,peek-permission-card,permission-card,permission-accept-delay
 ^(Sources/Cra/Services/(SelectionTranslator|OnDeviceTranslator)|Packages/CraCore/Sources/CraCore/SelectionTranslation)\.swift	translate-selection,translate-selection-long,translate-selection-download
 ^Sources/Cra/UI/NotifyMe(Popover|Debug)\.swift	page-watch,notify-me-error-line
 ^(Sources/Cra/Services/(UBlockOriginInstall|ExtensionStore)|Packages/CraCore/Sources/CraCore/(ExtensionSource|SharedExtensions))\.swift	ublock-origin-shared,ublock-origin-shared-refused,extension-shared-managed

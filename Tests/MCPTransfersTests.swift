@@ -81,6 +81,7 @@ enum MCPTransfersTests {
         testDirectWindowlessTimeout()
         testOwnedHelperTimeoutAsyncCloseAndReattach()
         testUploadBeforeDownloadInitOrder()
+        testUploadLeavesCrasOwnDataAlone()
         testReattachCancelsOldTimeoutAndTracksLiveHelper()
         testOwnedHelperEightDownloadLimit()
         testSettlingCancellationAndPostClose()
@@ -412,6 +413,26 @@ enum MCPTransfersTests {
               status2["status"] as? String == "completed" && status2["canStartNext"] as? Bool == true,
               "\(status2)")
         transfers.close()
+    }
+
+    /// Cra's own files never go to a page; what the agent saved there itself does.
+    static func testUploadLeavesCrasOwnDataAlone() {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transfers = MCPTransfers(CraBrowser(isAgent: true))
+        defer { transfers.close() }
+        func staged(_ name: String) -> Bool {
+            let file = root.appendingPathComponent(name)
+            try! FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try! Data("x".utf8).write(to: file)
+            var done: Bool?
+            Task { @MainActor in done = (try? await transfers.stage([file.path], canContinue: { true })) != nil }
+            let end = Date().addingTimeInterval(10)
+            while done == nil, Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+            return done == true
+        }
+        check("page_upload refuses a file of Cra's own data", !staged("mcp.json") && !staged("Chromium/Default/Cookies"), "it was staged")
+        check("page_upload takes a PDF the agent saved", staged("mcp-exports/page.pdf"), "it was refused")
     }
 
     static func testUploadBeforeDownloadInitOrder() {

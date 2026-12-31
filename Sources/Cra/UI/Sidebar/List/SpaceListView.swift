@@ -1001,8 +1001,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                                                         selected: row.selected, awake: children.map { awake.contains($0.id) })
                 let cells = zip(children, fade.panes).map { c, fade -> SplitRowModel.Cell in
                     let (img, flip) = icon(c.tab?.iconKey)
-                    let title = c.title == nil ? c.tab.map { TidyTitleRules.arc.tidy(c.displayTitle, url: $0.url) } ?? c.displayTitle : c.displayTitle
-                    return .init(id: c.id, title: title, icon: img, flipIcon: flip, fade: fade)
+                    return .init(id: c.id, title: TidyTitleRules.arc.shown(c), icon: img, flipIcon: flip, fade: fade)
                 }
                 let selected = row.selected
                 return .split(SplitRowModel(

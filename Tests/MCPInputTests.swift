@@ -44,6 +44,7 @@ enum MCPInputTests {
         await checkChooserPreservesFilesWhenSetFileInputFilesThrows()
         await checkChooserPreservesFilesWhenCancelledAfterSetFileInputFiles()
         await checkChooserFrameRefusalDoesNotStage()
+        await checkASwappedTargetIsLookedForAgain()
         await checkFrameRefIsRefusedWhenDisabled()
         await checkFrameRefClickLandsInMainViewportPixels()
         await checkFrameRefUnderAParentOverlayIsCovered()
@@ -1000,6 +1001,39 @@ enum MCPInputTests {
 
     private static func inputEvents(in browser: CraBrowser, type: String? = nil) -> [CraBrowser.Call] {
         browser.calls.filter { ($0.method == "Input.dispatchMouseEvent" || $0.method == "Input.dispatchKeyEvent") && (type == nil || $0.params["type"] as? String == type) }
+    }
+
+    // promise: #3223
+    @MainActor
+    private static func checkASwappedTargetIsLookedForAgain() async {
+        // The page swaps the button for a new one while the click gets ready: between finding its node and looking at
+        // it, then while Cra scrolls to it. Nothing was pressed, so a locator looks the button up again.
+        for (moment, script, scroll) in [("being looked at", "Error: Stale or unsupported target; take a new snapshot.\n    at <anonymous>:37:11", nil),
+                                         ("being scrolled to", nil, "Node is detached from document")] as [(String, String?, String?)] {
+            let browser = CraBrowser()
+            browser.handler = { method, params in
+                switch method {
+                case "Page.getFrameTree": return (json(["frameTree": ["frame": ["id": "frame-1", "loaderId": "loader-1"]]]), nil)
+                case "Page.createIsolatedWorld": return (json(["executionContextId": 7]), nil)
+                case "DOM.resolveNode": return (json(["object": ["objectId": "obj-node"]]), nil)
+                case "DOM.scrollIntoViewIfNeeded": return scroll.map { (nil, $0) } ?? ("{}", nil)
+                case "Runtime.callFunctionOn":
+                    let fn = params["functionDeclaration"] as? String ?? ""
+                    if fn.contains("take a new snapshot"), let script { return (nil, script) }
+                    if (params["arguments"] as? [[String: Any]])?.count == 3 {
+                        return (json(["result": ["value": frameInspection().merging(["inViewport": false]) { $1 }]]), nil)
+                    }
+                    return (json(["result": ["objectId": "obj-state"]]), nil)
+                default: return ("{}", nil)
+                }
+            }
+            let input = frameInput(browser)
+            let result = await input.run(name: "page_click", arguments: ["ref": "e1"])
+            let said = resultText(from: result)
+            expect(result["isError"] as? Bool == true && inputEvents(in: browser).isEmpty, "a button swapped while \(moment) is never pressed, got: \(said)")
+            expect(input.looksAgain, "a button swapped while \(moment) is looked for again, got: \(said)")
+            expect(said.contains("Stale") && !said.contains("<anonymous>"), "a button swapped while \(moment) reads as a stale one, got: \(said)")
+        }
     }
 
     // promise: #3177

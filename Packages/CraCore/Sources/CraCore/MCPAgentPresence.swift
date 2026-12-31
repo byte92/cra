@@ -264,8 +264,9 @@ public enum MCPAgentPresence {
     public static let targetLimit = 32
 
     /// The toast's text for a call. `target` is the accessible name of the element it acts on,
-    /// when the agent named one by ref; `site` is the tab's host. Each sentence is one text for translators.
-    public static func activity(agent: String, tool: String, arguments: [String: Any], target: String?, site: String?) -> String {
+    /// when the agent named one by ref; `site` is the tab's host;
+    /// `replaying`, whether a replay runs there now (page_recording's stop ends that). Each sentence is one text for translators.
+    public static func activity(agent: String, tool: String, arguments: [String: Any], target: String?, site: String?, replaying: Bool = false) -> String {
         let quoted = target.flatMap(quote)
         switch tool {
         case "page_click":
@@ -322,6 +323,7 @@ public enum MCPAgentPresence {
         case "page_recording":
             switch arguments["action"] as? String {
             case "start": return site.map { L10n.tr("\(agent) is recording requests on \($0)") } ?? L10n.tr("\(agent) is recording requests")
+            case "stop" where replaying: return site.map { L10n.tr("\(agent) is ending a replay on \($0)") } ?? L10n.tr("\(agent) is ending a replay")
             case "stop": return site.map { L10n.tr("\(agent) is ending a recording on \($0)") } ?? L10n.tr("\(agent) is ending a recording")
             case "replay": return site.map { L10n.tr("\(agent) is replaying a recording on \($0)") } ?? L10n.tr("\(agent) is replaying a recording")
             default: return site.map { L10n.tr("\(agent) is checking a recording on \($0)") } ?? L10n.tr("\(agent) is checking a recording")

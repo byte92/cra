@@ -244,6 +244,9 @@ try:
     def said(result):
         return result["content"][0]["text"]
 
+    def pills():
+        return [line for line in (profile / "cra.log").read_text(errors="replace").splitlines() if "mcp pill: " in line]
+
     def start_scripts(name):
         tab = agent.value("tab_open", url=url + "/start")["tabId"]
         agent.value("page_wait", tabId=tab, text="Start ready")
@@ -333,6 +336,7 @@ try:
         check(name + ": a server that is back isn't asked", board(tab, "one") == ["one"] and len(backend.asked) == asked, backend.asked[asked:])
         stopped = agent.value("page_recording", tabId=tab, action="stop")
         check(name + ": stop tells how it went", stopped["status"] == "stopped" and stopped["answered"] >= 4 and len(stopped["mismatches"]) == 1, stopped)
+        check(name + ": the toast says a replay ends, not a recording", eventually(lambda: pills()[-1:] and "is ending a replay" in pills()[-1]), pills()[-3:])
         check(name + ": and the page is back on its server", board(tab, "two") == ["two"] and js(tab, "live.constructor === WebSocket && String(WebSocket)") ==
               "function WebSocket() { [native code] }", js(tab, "[shown(), String(WebSocket)]"))
         return tab, backend, saved["recording"]

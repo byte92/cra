@@ -207,7 +207,7 @@ extension TidyTabsService {
         let remote = MaxRemote.shared.isRemote
         let loose = store.tidyCandidates(sid).prefix(TidyTabs.maximumTabs)
         let tabs = loose.map { item in
-            TidyTabs.Tab(id: item.id, title: item.displayTitle, host: item.tab.flatMap { URL(string: $0.url)?.host() } ?? "")
+            TidyTabs.Tab(id: item.id, title: TidyTabs.title(of: item), host: item.tab.flatMap { URL(string: $0.url)?.host() } ?? "")
         }
         // Apply the remote privacy filter after choosing the model's titles, before fitting the prompt.
         let requestTabs = remote ? zip(tabs, loose).map { tab, item in

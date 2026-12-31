@@ -36,6 +36,17 @@ struct MCPAgentPresenceTests {
         #expect(say("something_new") == "Claude Code is using Cra")
     }
 
+    /// page_recording's stop ends a recording or a replay, and the toast says which (shiroemons, #3241).
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3222")) func stoppingAReplayIsNotEndingARecording() {
+        func stop(replaying: Bool, site: String?) -> String {
+            MCPAgentPresence.activity(agent: "Codex", tool: "page_recording", arguments: ["action": "stop"], target: nil, site: site, replaying: replaying)
+        }
+        #expect(stop(replaying: true, site: "localhost") == "Codex is ending a replay on localhost")
+        #expect(stop(replaying: true, site: nil) == "Codex is ending a replay")
+        #expect(stop(replaying: false, site: "localhost") == "Codex is ending a recording on localhost")
+        #expect(stop(replaying: false, site: nil) == "Codex is ending a recording")
+    }
+
     /// Every sentence of the toast is one text for translators, who can put the agent and the site where their language
     /// has them. It was put together from English pieces no translation reached (burya4ok, Discussion #240).
     @Test(arguments: [nil, "example.com"]) func theToastIsTranslatedAsWholeSentences(site: String?) {

@@ -218,6 +218,8 @@ final class MCPPage {
     private var mockLifecycle = MCPMockLifecycle()
     private var initScripts = MCPInitScriptStore()
     private lazy var recording = MCPPageRecording(self)
+    /// A replay answers this page's requests: page_recording's stop ends it, and the toast says so.
+    var isReplaying: Bool { recording.isReplaying }
     var allowsScriptsProvider: () -> Bool = { false }
     var headerOwnersProvider: () -> Set<UUID> = { [] }
     /// Image pixels per CSS pixel of the last inline viewport page_screenshot; x/y arguments use the same pixels.

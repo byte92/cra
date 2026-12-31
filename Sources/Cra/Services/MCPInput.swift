@@ -657,6 +657,9 @@ final class MCPInput {
             }
         } catch let failure as MCPCDP.Failure where failure.message.contains("OUTSIDE_DOCUMENT") {
             throw OutsideDocument()
+        } catch let failure as MCPCDP.Failure where failure.message.contains("Stale or unsupported target") {
+            // The page took the node out after it was found (#3223).
+            throw Gone(message: "Stale or unsupported target; take a new snapshot.")
         }
         let result = made["result"] as? [String: Any]
         if let text = result?["value"] as? String,
@@ -681,6 +684,8 @@ final class MCPInput {
                 do { _ = try await call("DOM.scrollIntoViewIfNeeded", ["objectId": nodeID]) }
                 catch let failure as MCPCDP.Failure where failure.message.contains("layout object") {
                     throw Gone(message: "That element isn't shown on the page (it has no box): something may reveal it, like a menu or a search icon. Take a screenshot or snapshot.")
+                } catch let failure as MCPCDP.Failure where failure.message.contains("detached from document") {
+                    throw Gone(message: "Stale or unsupported target; take a new snapshot.")
                 }
                 // The compositor applies a scroll a frame later; input sent sooner hits what was there.
                 _ = try? await call("Runtime.evaluate", ["expression": "new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))",

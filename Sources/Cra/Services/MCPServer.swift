@@ -2372,7 +2372,8 @@ extension MCPServer {
         let url = id.flatMap { agentTabs[$0]?.browser.currentURL ?? app.runtime(for: $0)?.browser.currentURL ?? app.store.mcpTab($0)?.tab?.url }
         let target = id.flatMap { tab in (arguments["ref"] as? String).flatMap { pages[tab]?.name(of: $0) } } ?? MCPLocator(arguments["locator"])?.name
         let noteSite = tool == "site_notes" ? (arguments["site"] as? String).flatMap(MCPSiteNotes.site) : nil
-        let text = MCPAgentPresence.activity(agent: agent, tool: tool, arguments: arguments, target: target, site: noteSite ?? url.flatMap(MCPAgentPresence.site))
+        let text = MCPAgentPresence.activity(agent: agent, tool: tool, arguments: arguments, target: target, site: noteSite ?? url.flatMap(MCPAgentPresence.site),
+                                             replaying: id.flatMap { pages[$0]?.isReplaying } ?? false)
         // The tab's card in the sidebar says what the agent last did there (Settings ▸ AI ▸ Agents ▸ Agent card in the sidebar).
         if let id, workingState.contains(tab: id) {
             workingState.setCard(MCPAgentPresence.AgentCard(tab: id, agent: agent, text: text, at: Date()), session: session)

@@ -1166,15 +1166,15 @@ enum FloatingSidebarTests {
         expect(shell.sidebarHost.superview!.frame.minX == 5, "the floating sidebar rests 5 pt inside the window, as in Arc")
         expect(panel.frame.width >= resting + FloatingSidebarGeometry.revealOvershoot(sidebarWidth: shell.sidebarWidth),
                "while the spring runs the panel reaches past the sidebar's resting edge, so the swing isn't cut off")
-        drainAnimations()
+        drainAnimations { panel.frame.width == resting }
         expect(sidebar.isShown && panel.frame.width == resting, "once it has settled the panel ends at the sidebar's edge again")
         // A hide that interrupts the spring leaves nothing behind for the next reveal.
         sidebar.hide(animated: false)
         sidebar.show()
         sidebar.hide(animated: true)
-        drainAnimations()
+        drainAnimations { !shell.sidebarDetached }
         sidebar.show()
-        drainAnimations()
+        drainAnimations { panel.frame.width == resting }
         expect(sidebar.isShown && panel.frame.width == resting, "a reveal after an interrupted one settles the same way")
         sidebar.hide(animated: false)
     }
@@ -1593,7 +1593,7 @@ enum FloatingSidebarTests {
         expect(window.floatingLightsShift?.width == rest && slides(like: slider.layer), "out again from halfway, they turn round with it")
         drainAnimations()
         sidebar.hide(animated: true)
-        drainAnimations()
+        drainAnimations { window.floatingLightsShift == nil }
         expect(window.floatingLightsShift == nil && lights.allSatisfy { $0.animation(forKey: "slide") == nil },
                "once it is in they are the window's again, and still")
         window.close()

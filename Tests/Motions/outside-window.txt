@@ -6,7 +6,6 @@ CALayer transform 200 ms curve 0.25,0.10,0.25,1.00
 CALayer transform 250 ms curve 0.25,0.10,0.25,1.00
 CAShapeLayer transform 200 ms curve 0.25,0.10,0.25,1.00
 CAShapeLayer transform 250 ms curve 0.25,0.10,0.25,1.00
-CommandBarView strokeColor 250 ms curve 0.25,0.10,0.25,1.00
 FolderRowView position 220 ms curve 0.25,0.10,0.25,1.00
 GroupHeaderRowView position 220 ms curve 0.25,0.10,0.25,1.00
 NSView opacity 250 ms curve 0.25,0.10,0.25,1.00

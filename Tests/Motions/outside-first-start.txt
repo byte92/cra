@@ -1,7 +1,6 @@
 CAGradientLayer colors 130 ms curve 0.42,0.00,0.58,1.00
 CAGradientLayer locations 130 ms curve 0.42,0.00,0.58,1.00
 CALayer contentsRect 800 ms keyframes 24 discrete for ever
-CommandBarView strokeColor 250 ms curve 0.25,0.10,0.25,1.00
 ImportFlow.go SwiftUI 280 ms curve 0.42,0.00,0.58,1.00
 ImportFlowArt.body SwiftUI 200 ms curve 0.00,0.00,0.58,1.00
 ImportFlowArt.body SwiftUI 250 ms curve 0.42,0.00,0.58,1.00

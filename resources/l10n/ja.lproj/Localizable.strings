@@ -3647,6 +3647,8 @@
 "New tab" = "新規タブ";
 "Show Bottom Bar" = "下部のバーを表示";
 "Downloaded %@" = "“%@”をダウンロードしました";
+"Allow %@ to download files?" = "“%@”にファイルのダウンロードを許可しますか?";
+"Allow this page to download files?" = "このページにファイルのダウンロードを許可しますか?";
 "Shared page" = "共有されたページ";
 "You're browsing Incognito" = "シークレットモードで閲覧中";
 "Row type" = "行の文字";

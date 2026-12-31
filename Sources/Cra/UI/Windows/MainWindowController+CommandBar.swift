@@ -60,7 +60,7 @@ extension MainWindowController {
         commandBarEmptyPane = fillingEmptyPane ? selectedTabID : nil
         // A Chromium page's address is shown as cra:// (#944); Return opens it again as chrome://.
         let prefill = mode == .editURL && !fillingEmptyPane ? selectedTab?.tab.map { ChromePageAddress.display($0.url) } : nil
-        let effectiveMode: CommandBarMode = (mode == .editURL && (selectedTab == nil || fillingEmptyPane)) ? .newTab : mode
+        let effectiveMode = mode == .editURL ? editURLMode : mode
         commandBarAnchor = fromSidebarAddress ? (shell.sidebarHost as? SidebarView)?.addressFrameOnScreen : nil
         commandBar.compact = commandBarAnchor != nil
         // Arc's ⌘L on a page that shows the developer bar edits it in place, the suggestions across the card; with "Show
@@ -311,6 +311,15 @@ extension MainWindowController {
     /// Whether ⌘T, or a click on New Tab, closes the bar that's open instead of opening it (#2010, #3240).
     var newTabClosesCommandBar: Bool {
         CommandBarShortcut.newTabClosesBar(openMode: commandBar.isOpen ? commandBar.mode : nil, overPage: !commandBarOnHome && !commandBar.compact)
+    }
+
+    /// The bar ⌘L opens: the open tab's address, or a new tab's with no tab or an empty split pane in front.
+    private var editURLMode: CommandBarMode { selectedTab == nil || selectedTabWaitsForPage ? .newTab : .editURL }
+
+    /// Whether ⌘L closes the bar that's open instead of opening it (#3242).
+    var editURLClosesCommandBar: Bool {
+        CommandBarShortcut.editURLClosesBar(openMode: commandBar.isOpen ? commandBar.mode : nil, opens: editURLMode,
+                                            overPage: !commandBarOnHome && !commandBar.compact)
     }
 
     /// The bar's panel lost the keys, or a click went past it: a click in Cra closes the bar, another

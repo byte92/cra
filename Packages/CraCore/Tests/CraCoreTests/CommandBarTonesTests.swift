@@ -202,15 +202,23 @@ struct CommandBarGlassTests {
         let rim = try #require(CommandBarTones.rim(dark: true, centred: true, glass: false))
         func over(_ page: Double, _ line: ArcThemeData.Color) -> Double { page * (1 - line.alpha) + line.rgb.g * 255 * line.alpha }
         #expect(abs(over(213, rim.outer) - 4) < 2)
-        #expect(abs(over(19, rim.inner) - 60) < 8)
-        #expect(abs(over(39, rim.inner) - 89) < 8)
+        let inner = try #require(rim.inner)
+        #expect(abs(over(19, inner) - 60) < 8)
+        #expect(abs(over(39, inner) - 89) < 8)
         #expect(rim.outerWidth == 0.5 && rim.innerWidth == 1 && rim.innerInset == 1, "side by side, neither over the other")
     }
 
+    /// Arc's light bar: one line of 147 on every side. Cra's bar is 254 and its line was 229, which hardly showed (#3240).
     @Test(.bug("https://github.com/crabrowser/cra/issues/3240"))
-    func theOtherBarsKeepTheirHairline() {
-        #expect(CommandBarTones.rim(dark: false, centred: true, glass: false) == nil, "light: not measured")
-        #expect(CommandBarTones.rim(dark: true, centred: false, glass: false) == nil, "the address's panel, a card's bar")
-        #expect(CommandBarTones.rim(dark: true, centred: true, glass: true) == nil, "glass has an edge of its own")
+    func theLightBarHasArcsOneGreyLine() throws {
+        let rim = try #require(CommandBarTones.rim(dark: false, centred: true, glass: false))
+        #expect(abs(254 * (1 - rim.outer.alpha) + rim.outer.rgb.g * 255 * rim.outer.alpha - 147) < 2)
+        #expect(rim.outerWidth == 0.5 && rim.inner == nil)
+    }
+
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3240"), arguments: [true, false])
+    func theOtherBarsKeepTheirHairline(dark: Bool) {
+        #expect(CommandBarTones.rim(dark: dark, centred: false, glass: false) == nil, "the address's panel, a card's bar")
+        #expect(CommandBarTones.rim(dark: dark, centred: true, glass: true) == nil, "glass has an edge of its own")
     }
 }

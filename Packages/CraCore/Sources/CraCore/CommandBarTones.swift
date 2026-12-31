@@ -24,22 +24,25 @@ public struct CommandBarTones: Equatable, Sendable {
         dark ? ArcThemeData.Color(RGB(26 / 255, 26 / 255, 26 / 255), 0.85) : ArcThemeData.Color(.white, 0.94)
     }
 
-    /// The dark bar's two lines (GitHub #3240, read off Arc at 2x over a dark, a purple and a light page): half a point
-    /// of near black at the very edge, whatever is behind it, and one point of light inside that, 17 to 23 % white. They
-    /// keep the bar's outline over a page as dark as the bar. Cra drew half a point of 9 % white and no dark line.
+    /// The lines round Arc's bar (GitHub #3240, read off Arc at 2x). Dark, over a dark, a purple and a light page: half a
+    /// point of near black at the very edge, whatever is behind it, and one point of light inside that, 17 to 23 % white.
+    /// They keep the bar's outline over a page as dark as the bar. Cra drew half a point of 9 % white and no dark line.
+    /// Light: half a point of 147 grey on all sides, over a page of 138 to 196, and nothing inside it. Cra's was 229.
     public struct Rim: Equatable, Sendable {
         public let outer: ArcThemeData.Color
         public let outerWidth: Double
-        public let inner: ArcThemeData.Color
+        /// nil on the light bar, which has the one line.
+        public let inner: ArcThemeData.Color?
         public let innerWidth: Double
         /// How far inside the bar's edge the middle of the inner line runs.
         public var innerInset: Double { outerWidth + innerWidth / 2 }
     }
 
-    /// The rim of the bar in the middle of the window, nil where it keeps one hairline: the light bar, the panel at the
-    /// sidebar's address and a card's bar weren't measured, and Liquid Glass draws an edge of its own.
+    /// The rim of the bar in the middle of the window, nil where it keeps its faint hairline: the panel at the sidebar's
+    /// address and a card's bar weren't measured, and Liquid Glass draws an edge of its own.
     public static func rim(dark: Bool, centred: Bool, glass: Bool) -> Rim? {
-        guard dark, centred, !glass else { return nil }
+        guard centred, !glass else { return nil }
+        guard dark else { return Rim(outer: ArcThemeData.Color(.black, 0.42), outerWidth: 0.5, inner: nil, innerWidth: 0) }
         return Rim(outer: ArcThemeData.Color(.black, 0.98), outerWidth: 0.5, inner: ArcThemeData.Color(.white, 0.2), innerWidth: 1)
     }
 

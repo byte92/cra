@@ -1,6 +1,7 @@
-#3240  Packages/CraCore/Tests/CraCoreTests/CommandBarTonesTests.swift::theDarkBarHasArcsTwoLines  e0cff2331c52
-#3240  Packages/CraCore/Tests/CraCoreTests/CommandBarTonesTests.swift::theOtherBarsKeepTheirHairline  d58a2be3fddd
+#3240  Packages/CraCore/Tests/CraCoreTests/CommandBarTonesTests.swift::theDarkBarHasArcsTwoLines  27ac41ece88f
+#3240  Packages/CraCore/Tests/CraCoreTests/CommandBarTonesTests.swift::theLightBarHasArcsOneGreyLine  29bdc7bd81ee
+#3240  Packages/CraCore/Tests/CraCoreTests/CommandBarTonesTests.swift::theOtherBarsKeepTheirHairline  4d0338cd9713
 #3240  Packages/CraCore/Tests/CraCoreTests/DismissingClickTests.swift::aSecondClickOnNewTabLeavesTheBarClosed  0c1c11ff2a64
 #3240  Packages/CraCore/Tests/CraCoreTests/DismissingClickTests.swift::newTabOverTheAddressBarOpensItsOwn  6cb1af9baba0
-#3240  Tests/Scenarios/command-bar-dark-rim.scenario  b65d37ab810e
+#3240  Tests/Scenarios/command-bar-rim.scenario  740434ac4385
 #3240  Tests/Scenarios/new-tab-row-second-click-closes.scenario  c50b330048f7

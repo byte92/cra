@@ -18,9 +18,11 @@ final class CommandBarView: NSView {
     private let glass = SidebarControlGlass()
     private let tint = NSView()
     private let border = CAShapeLayer()
-    /// Arc's light line inside the dark bar's edge (CommandBarTones.rim, #3240); hidden where the bar has one hairline.
+    /// Arc's light line inside the dark bar's edge (CommandBarTones.rim, #3240); hidden where the bar has one line.
     private let innerBorder = CAShapeLayer()
     private var innerInset: CGFloat = 0
+    /// For outlineReadout: Arc's "two" lines (dark) or "one" (light), or the faint "hairline" of the bars it wasn't read off.
+    private var edge = "hairline"
     private let shape = CAShapeLayer()
     private let leadingIcon = NSImageView()
     private let text: CommandTextField
@@ -116,7 +118,7 @@ final class CommandBarView: NSView {
         let moving = [shape, border, innerBorder].reduce(0) { $0 + ($1.animationKeys()?.count ?? 0) }
         let fits = shape.frame == bounds && border.frame == bounds
         return "drawn=\(compact ? "compact" : "centred") opened=\(controller.compact && card == nil ? "compact" : "centred") "
-            + "moving=\(moving) fits=\(fits ? "yes" : "no") rim=\(innerBorder.isHidden ? "hairline" : "two")"
+            + "moving=\(moving) fits=\(fits ? "yes" : "no") rim=\(edge)"
     }
     /// ⌥⌘⌫ in the bar's panel (#779): the selected row, when it is a visited page's.
     func deleteSelectedSuggestion() { controller.delete() }
@@ -575,13 +577,14 @@ final class CommandBarView: NSView {
         needsLayout = true
     }
 
-    /// The bar's edge: Arc's two lines, or one hairline where `rim` is nil. Set at once: these layers are their own, and
+    /// The bar's edge: Arc's lines, or a faint hairline where `rim` is nil. Set at once: these layers are their own, and
     /// Core Animation would fade and thicken them as the bar appears, as it moved the outline (#1442).
     private func showEdge(rim: CommandBarTones.Rim?, dark: Bool) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        innerBorder.isHidden = rim == nil
+        innerBorder.isHidden = rim?.inner == nil
+        edge = rim.map { $0.inner == nil ? "one" : "two" } ?? "hairline"
         guard let rim else {
             border.strokeColor = NSColor.labelColor.withAlphaComponent(dark ? 0.12 : 0.08).cgColor
             border.lineWidth = 1
@@ -590,7 +593,8 @@ final class CommandBarView: NSView {
         // Stroked on the edge and masked to the bar, so half its width shows.
         border.strokeColor = Self.ink(rim.outer.rgb, rim.outer.alpha).cgColor
         border.lineWidth = CGFloat(rim.outerWidth * 2)
-        innerBorder.strokeColor = Self.ink(rim.inner.rgb, rim.inner.alpha).cgColor
+        guard let inner = rim.inner else { return }
+        innerBorder.strokeColor = Self.ink(inner.rgb, inner.alpha).cgColor
         innerBorder.lineWidth = CGFloat(rim.innerWidth)
         innerInset = CGFloat(rim.innerInset)
     }

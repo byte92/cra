@@ -25,7 +25,7 @@
   {"name": "edge 1", "in": {"centred":false,"dark":false,"glass":false}, "out": null},
   {"name": "edge 2", "in": {"centred":true,"dark":true,"glass":false}, "out": {"inner":{"alpha":0.2,"rgb":{"b":1,"g":1,"r":1}},"innerWidth":1,"outer":{"alpha":0.98,"rgb":{"b":0,"g":0,"r":0}},"outerWidth":0.5}},
   {"name": "edge 3", "in": {"centred":false,"dark":false,"glass":true}, "out": null},
-  {"name": "edge 4", "in": {"centred":true,"dark":false,"glass":false}, "out": null},
+  {"name": "edge 4", "in": {"centred":true,"dark":false,"glass":false}, "out": {"inner":null,"innerWidth":0,"outer":{"alpha":0.42,"rgb":{"b":0,"g":0,"r":0}},"outerWidth":0.5}},
   {"name": "edge 5", "in": {"centred":true,"dark":false,"glass":true}, "out": null},
   {"name": "edge 6", "in": {"centred":false,"dark":true,"glass":false}, "out": null},
   {"name": "edge 7", "in": {"centred":false,"dark":true,"glass":true}, "out": null},

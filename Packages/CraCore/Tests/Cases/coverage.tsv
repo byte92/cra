@@ -619,6 +619,7 @@ TidyTabs.swift	TidyTabs.Request.reduced()	TidyTabs.Request has no public initial
 TidyTabs.swift	TidyTabs.Request.responseTokens	TidyTabs.Request has no public initializer
 TidyTabs.swift	TidyTabs.Request.tabIDs	TidyTabs.Request has no public initializer
 TidyTabs.swift	TidyTabs.offers(todayTabs:looseTabs:tidied:) () -> Void	generic over Sequence
+TidyTitleRules.swift	TidyTitleRules.shown(_:)	TidyTitleRules.Site has no public initializer
 TidyTitleRules.swift	TidyTitleRules.site(forHost:)	TidyTitleRules.Site has no public initializer
 TidyTitleRules.swift	TidyTitleRules.tidy(_:url:)	TidyTitleRules.Site has no public initializer
 ToastDismissal.swift	ToastSwipe.begin()	ToastSwipe shows none of what it holds

@@ -3895,7 +3895,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "newWindow": openNewWindow()
         case "newIncognitoWindow": openNewWindow(incognito: true)
         case "newBlankWindow": openNewWindow(blank: true)
-        case "editURL": main.openCommandBar(.editURL)
+        case "editURL":
+            // And a second ⌘L closes ⌘L's (#3242; CommandBarShortcut.editURLClosesBar).
+            if main.editURLClosesCommandBar {
+                CraLog.note("command bar: ⌘L again, the bar closes")
+                main.commandBar.close()
+            } else {
+                main.openCommandBar(.editURL)
+            }
         case "newFolder":
             guard !main.isBlank else { break }
             // Picked tabs go in the new folder, as in Arc 1.152.0 (real clicks, #2516).

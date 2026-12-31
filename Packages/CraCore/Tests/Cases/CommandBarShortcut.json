@@ -34,6 +34,20 @@
   {"name": "edge 2", "in": {"action":"recentTabBackward","openBefore":true}, "out": true},
   {"name": "from the tests 1", "in": {"action":"recentTab","openBefore":false}, "out": false}
 ]},
+{"id": "CommandBarShortcut.editURLClosesBar(openMode:opens:overPage:)", "takes": [["openMode", "CommandBarMode?"], ["opens", "CommandBarMode"], ["overPage", "Bool"]], "gives": "Bool", "cases": [
+  {"name": "edge 1", "in": {"openMode":null,"opens":"newTab","overPage":false}, "out": false},
+  {"name": "edge 2", "in": {"openMode":"newTab","opens":"newTab","overPage":false}, "out": false},
+  {"name": "edge 3", "in": {"openMode":null,"opens":"editURL","overPage":false}, "out": false},
+  {"name": "edge 4", "in": {"openMode":"editURL","opens":"editURL","overPage":false}, "out": false},
+  {"name": "edge 5", "in": {"openMode":null,"opens":"newTab","overPage":true}, "out": false},
+  {"name": "edge 6", "in": {"openMode":null,"opens":"editURL","overPage":true}, "out": false},
+  {"name": "edge 7", "in": {"openMode":"newTab","opens":"newTab","overPage":true}, "out": true},
+  {"name": "edge 8", "in": {"openMode":"newTab","opens":"editURL","overPage":false}, "out": false},
+  {"name": "edge 9", "in": {"openMode":"newTab","opens":"editURL","overPage":true}, "out": false},
+  {"name": "edge 10", "in": {"openMode":"editURL","opens":"newTab","overPage":false}, "out": false},
+  {"name": "edge 11", "in": {"openMode":"editURL","opens":"newTab","overPage":true}, "out": false},
+  {"name": "edge 12", "in": {"openMode":"editURL","opens":"editURL","overPage":true}, "out": true}
+]},
 {"id": "CommandBarShortcut.newTabClosesBar(openMode:overPage:)", "takes": [["openMode", "CommandBarMode?"], ["overPage", "Bool"]], "gives": "Bool", "cases": [
   {"name": "edge 1", "in": {"openMode":null,"overPage":false}, "out": false},
   {"name": "edge 2", "in": {"openMode":"newTab","overPage":false}, "out": false},

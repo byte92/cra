@@ -2819,7 +2819,8 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
             clock.after(SidebarPlayerCards.pictureInPictureWait) { [weak self] in self?.awaitPictureInPicture(id, false) }
         }
         func evaluate(_ request: Bool, then: @escaping (String?) -> Void) {
-            let script = PictureInPictureRequest.script(engine: webKit ? .webKit : .chromium, automatic: automatic, request: request)
+            let script = PictureInPictureRequest.script(engine: webKit ? .webKit : .chromium, automatic: automatic, request: request,
+                                                        host: URL(string: browser.currentURL)?.host)
             let params: [String: Any] = ["expression": script, "returnByValue": true, "awaitPromise": true, "userGesture": request]
             let json = String(data: try! JSONSerialization.data(withJSONObject: params), encoding: .utf8)!
             browser.sendDevToolsMethod("Runtime.evaluate", params: json) { result, _ in

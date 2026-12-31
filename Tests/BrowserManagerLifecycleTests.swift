@@ -675,6 +675,7 @@ enum BrowserManagerLifecycleTests {
         await observerBagRemovesFromOwnCenterCase()
         await playerArtworkCacheCase()
         await leaveVideoTabPictureInPictureCase()
+        await douyinPictureInPictureCase()
         await returnTakesBackUnheardPictureInPictureCase()
         lostPictureInPictureWindowCase()
         await webKitPictureInPictureCase()
@@ -5894,6 +5895,34 @@ enum BrowserManagerLifecycleTests {
         store.settings.autoPictureInPicture = false
         manager.show(b, focus: false)
         expect(!ra.browser.replies.contains { $0.method.hasSuffix("Runtime.evaluate") }, "with the setting off, leaving the tab asks nothing")
+        manager.closeAll()
+    }
+
+    /// The page's address says whether its player may hear of the window Cra asks for (PictureInPictureRequest.isUnheard):
+    /// Douyin closes its video when Picture in Picture ends, so the tab came back to the home page. The page that is open as
+    /// its tab is left decides.
+    // promise: #3245
+    @MainActor
+    private static func douyinPictureInPictureCase() async {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let video = store.createTab(url: "https://www.douyin.com/jingxuan?modal_id=1").id
+        let other = store.createTab(url: "https://example.test/video").id
+        let douyin = manager.ensureRuntime(for: video)!.browser, plain = manager.ensureRuntime(for: other)!.browser
+        store.settings.autoPictureInPicture = true
+        func asked(_ browser: CraBrowser) async -> String {
+            browser.reply(to: "Runtime.evaluate", with: #"{"result":{"type":"string","value":"video"}}"#)
+            await drainMainQueue()
+            expect(browser.lastParams.contains(#""userGesture":true"#), "a page with a video is asked for it")
+            return browser.lastParams
+        }
+        manager.show(video, focus: false)
+        manager.show(other, focus: false)
+        let toDouyin = await asked(douyin)
+        expect(toDouyin.contains("stopImmediatePropagation"), "Douyin's player doesn't hear of Cra's window")
+        manager.show(video, focus: false)
+        let toOther = await asked(plain)
+        expect(!toOther.contains("stopImmediatePropagation"), "any other page's does")
         manager.closeAll()
     }
 

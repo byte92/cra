@@ -1392,9 +1392,10 @@ extension AppDelegate {
         }
         // dropLink=<url>[&name=<link text>][&before=<text>|&onto=<text>]: a link let go on the focused
         // space's list, below the last row, or on the top or the middle of the row whose tab's URL
-        // holds the text (#419).
+        // holds the text (#419). With reference=1 a file:// address goes as the Finder's file reference (#3247).
         if let url = dict["dropLink"] {
-            main.testDropLink(url, name: dict["name"], row: dict["before"] ?? dict["onto"], onto: dict["onto"] != nil)
+            main.testDropLink(url, name: dict["name"], row: dict["before"] ?? dict["onto"], onto: dict["onto"] != nil,
+                              reference: dict["reference"] == "1")
             return true
         }
         // dropText=<text>: that text let go on the tab list as a page's selection drags it, plain text only (#926).

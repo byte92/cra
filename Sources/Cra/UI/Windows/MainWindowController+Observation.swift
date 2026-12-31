@@ -534,7 +534,7 @@ extension MainWindowController {
     /// `cra://debug?dropLink`: a link from a page or another app let go on the focused space's list
     /// (#419), from a pasteboard holding what Mail or a page's link drag holds: its address and,
     /// with `name`, its text; a file:// address as the downloads tray writes a file. It goes through the drop's own pasteboard read, placement and tab.
-    func testDropLink(_ url: String, name: String?, row text: String?, onto: Bool, asText: Bool = false) {
+    func testDropLink(_ address: String, name: String?, row text: String?, onto: Bool, asText: Bool = false, reference: Bool = false) {
         func list(in v: NSView) -> SpaceListView? {
             if let l = v as? SpaceListView, l.spaceID == focusedSpaceID { return l }
             return v.subviews.lazy.compactMap { list(in: $0) }.first
@@ -544,6 +544,9 @@ extension MainWindowController {
         defer { pb.releaseGlobally() }
         pb.clearContents()
         let item = NSPasteboardItem()
+        // `reference`: the file named by its reference (`file:///.file/id=…`), as the Finder can write it (#3247).
+        let named = reference ? URL(string: address).flatMap { CFURLCreateFileReferenceURL(nil, $0 as CFURL, nil)?.takeRetainedValue() } : nil
+        let url = named.map { CFURLGetString($0) as String } ?? address
         // A file:// address goes as the downloads tray's drag writes it: `public.file-url`; text dragged out of a
         // page's selection as plain text only (#926).
         item.setString(url, forType: asText ? .string : url.hasPrefix("file:") ? .fileURL : .URL)

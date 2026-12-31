@@ -10,7 +10,7 @@ Max 版在「设置 → 关于」显示更新频道 `byte92/cra`。默认每小�
 
 1. `main` 专门跟踪 `crabrowser/cra:main`。默认分支 `feat/max-openai-compatible` 包含个人改动和工作流。修改默认分支时要同步调整工作流、部署环境和 Mac mini 上的检查脚本。
 2. Mac mini 在用户登录后立即检查，此后每 300 秒比对上游、镜像、Max 和已发布版本。有待同步或待发布的提交时，通过 `workflow_dispatch` 调用 [Max updates](../.github/workflows/max-updates.yml)，并传入 `automatic=true`。没有变化时不会产生 Actions 运行记录。Max 分支推送和手动运行仍然有效。[打包任务](../.github/workflows/max-release.yml) 排队时仍能同步，轮到它时会重新核对最新提交和版本。
-3. 同步器拒绝覆盖已分叉的主分支。镜像更新后，GitHub 合并 API 把它合入 Max。冲突、令牌无法修改上游工作流或测试失败时，Actions 标红，已发布版本继续可用。通知方式取决于 GitHub 个人 Actions 通知设置。若 GitHub 要求额外工作流权限，先在本地审查差异，再使用有权限的账号同步，不要强推或在仓库中存放个人令牌。
+3. 同步器拒绝覆盖已分叉的主分支。镜像更新后，GitHub 合并 API 把它合入 Max。自动合并的提交以 `[max-sync]` 开头，推送时跳过重复触发，由原任务继续发布。冲突、令牌失效或测试失败时，Actions 标红，已发布版本继续可用。通知方式取决于 GitHub 个人 Actions 通知设置。
 4. 只读构建任务在 Mac mini 上检出合并后的确切提交，运行 Max 和更新相关测试，编译、验证并压缩应用。已经发布过的提交不会重打包。若 Mac mini 工具链检查失败，下次调度会自动再试。相同提交的编译、测试或签名错误在定时运行中跳过，可修复后推送，或在 Actions 选择 Run workflow 重试。
 5. 两个任务使用同一台专用 Mac mini，通过工作区旁的临时目录交接安装包。发布任务核对构建任务传递的 SHA-256，只从触发版本读取签名脚本，单独下载并校验 Sparkle 工具。发布成功后删除交接副本。它先检查压缩包内的标识、版本、更新源和公钥，再签名及复核 zip 和 appcast.xml，发布到 `max-v1.0.N`。保留签名密钥和已发布的版本号。不要手工发布另一个 Latest 版本覆盖更新入口。
 
@@ -31,6 +31,8 @@ tail -20 "$HOME/Library/Application Support/CraMaxSync/poll.log"
 这是公开仓库。保留所有外部贡献者的工作流审批要求。不要批准未经审查、能访问这台机器的工作流，不要让 PR 事件指定这个标签。专用 HOME 和 GitHub CLI 配置能隔开普通设置，无法隔离同一个系统用户拥有的文件。合并上游代码代表信任它的构建脚本。签名密钥由 GitHub 在发布步骤注入，不写入工作区。
 
 ## 维护
+
+同步步骤通过 `max-updates` 环境的 `CRA_SYNC_TOKEN` 更新镜像和合并分支。该细粒度令牌只需授权 `byte92/cra` 的 Contents 和 Workflows 写权限。读取提交状态等查询使用 GitHub 内置令牌。个人令牌到期时，在同一环境更新密钥后手动运行 Max updates。不要把令牌写进代码、日志或 Mac mini 的定时脚本。
 
 签名密钥保存在本机钥匙串的 `byte92-cra-max` 账户，GitHub 使用限 Max 分支的 `max-updates` 环境下的 `MAX_SPARKLE_PRIVATE_KEY`。只在发布步骤注入私钥。不要把浏览器的 OpenAI API 密钥放到 CI。更换签名密钥前需要规划旧版本信任链。
 

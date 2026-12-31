@@ -15,7 +15,15 @@ def api(path, **fields):
     args = ["gh", "api", f"repos/{REPO}/{path}"]
     for key, value in fields.items():
         args.extend(["-f", f"{key}={value}"])
-    data = subprocess.check_output(args, text=True)
+    # Only the two branch writes may need permission to update workflow files.
+    env = os.environ.copy()
+    token = env.pop("CRA_SYNC_TOKEN", None)
+    if path in ("merge-upstream", "merges"):
+        if token:
+            env["GH_TOKEN"] = token
+        elif env.get("GITHUB_ACTIONS") == "true":
+            sys.exit("Missing CRA_SYNC_TOKEN in the max-updates environment.")
+    data = subprocess.check_output(args, text=True, env=env)
     return json.loads(data) if data else None
 
 
@@ -33,7 +41,7 @@ def sync():
         # GitHub returns 409 on a conflict. No partial merge or force push.
         print(f"Merging {mirror} into {BRANCH}.", flush=True)
         result = api("merges", base=BRANCH, head=mirror,
-                     commit_message=f"Merge crabrowser/cra through {mirror[:10]} into Max")
+                     commit_message=f"[max-sync] Merge crabrowser/cra through {mirror[:10]} into Max")
         head = result["sha"] if result else api(f"git/ref/heads/{BRANCH}")["object"]["sha"]
     return head
 

@@ -13,12 +13,16 @@ permissions: {}
 
 jobs:
   sync:
-    if: github.repository == 'byte92/cra' && github.ref == 'refs/heads/feat/max-openai-compatible'
+    # A merge made with the sync token also emits a push. The initiating run owns its release.
+    if: >-
+      github.repository == 'byte92/cra' && github.ref == 'refs/heads/feat/max-openai-compatible'
+      && !(github.event_name == 'push' && startsWith(github.event.head_commit.message, '[max-sync] '))
+    environment: max-updates
     concurrency: max-sync
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: write
+      contents: read
       statuses: read
     outputs:
       sha: ${{ steps.sync.outputs.sha }}
@@ -32,6 +36,7 @@ jobs:
         name: Fast-forward main and merge into Max
         env:
           GH_TOKEN: ${{ github.token }}
+          CRA_SYNC_TOKEN: ${{ secrets.CRA_SYNC_TOKEN }}
           MAX_AUTOMATIC: ${{ inputs.automatic == true }}
         run: python3 -I scripts/max-update/sync.py
 

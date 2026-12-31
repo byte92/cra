@@ -7,6 +7,30 @@ import sync
 
 
 class SyncTests(unittest.TestCase):
+    @patch.dict(os.environ, GH_TOKEN="reader", CRA_SYNC_TOKEN="writer", GITHUB_ACTIONS="true")
+    @patch("sync.subprocess.check_output", return_value="{}")
+    def test_sync_token_only_used_for_branch_writes(self, command):
+        for path, fields, token in [
+            ("merge-upstream", {"branch": "main"}, "writer"),
+            ("merges", {"base": sync.BRANCH, "head": "main"}, "writer"),
+            ("git/ref/heads/main", {}, "reader"),
+            ("commits/head/status", {}, "reader"),
+        ]:
+            with self.subTest(path=path):
+                sync.api(path, **fields)
+                env = command.call_args.kwargs["env"]
+                self.assertEqual(env["GH_TOKEN"], token)
+                self.assertNotIn("CRA_SYNC_TOKEN", env)
+                self.assertNotIn("writer", " ".join(command.call_args.args[0]))
+        self.assertEqual(os.environ["GH_TOKEN"], "reader")
+
+    @patch.dict(os.environ, CRA_SYNC_TOKEN="", GITHUB_ACTIONS="true")
+    @patch("sync.subprocess.check_output")
+    def test_missing_sync_token_stops_before_write(self, command):
+        with self.assertRaisesRegex(SystemExit, "CRA_SYNC_TOKEN"):
+            sync.api("merge-upstream", branch="main")
+        command.assert_not_called()
+
     @patch("sync.api")
     def test_new_commits(self, api):
         api.side_effect = [
@@ -17,6 +41,7 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(api.call_args_list[1].kwargs, {"branch": "main"})
         self.assertEqual(api.call_args.kwargs["head"], "u")
         self.assertEqual(api.call_args.kwargs["base"], sync.BRANCH)
+        self.assertTrue(api.call_args.kwargs["commit_message"].startswith("[max-sync] "))
 
     @patch("sync.api")
     def test_diverged_mirror_is_never_overwritten(self, api):

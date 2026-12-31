@@ -95,8 +95,16 @@ class LatestReleaseTests(unittest.TestCase):
     def test_only_the_mac_release_can_be_the_latest_one(self):
         commands = release_commands()
         self.assertIn(".github/workflows/release.yml", [f for f, _ in commands], "the Mac release is no longer found")
+        self.assertEqual(sum(f == ".github/workflows/max-release.yml" for f, _ in commands), 1)
         for file, command in commands:
             if file == ".github/workflows/release.yml":
+                continue
+            if file == ".github/workflows/max-release.yml":
+                # The fork publishes its own Mac app and signed feed to the same latest URL.
+                self.assertIn('gh release create "max-v$version" dist/CraDev.zip dist/appcast.xml dist/SHA256SUMS.txt', command)
+                self.assertIn('--repo byte92/cra --target "$MAX_SHA"', command)
+                self.assertIn("--latest", command.split())
+                self.assertNotIn("--prerelease", command)
                 continue
             with self.subTest(file=file):
                 self.assertIn("--prerelease", command)
@@ -105,7 +113,12 @@ class LatestReleaseTests(unittest.TestCase):
     def test_nothing_else_makes_a_release_the_latest(self):
         for path in [*ROOT.glob("scripts/**/*.sh"), *ROOT.glob("scripts/**/*.py"), *ROOT.glob(".github/**/*.yml")]:
             with self.subTest(file=str(path.relative_to(ROOT))):
-                self.assertNotRegex(path.read_text(errors="replace"), r"--latest(?!=false)\b|make_latest|action-gh-release")
+                text = path.read_text(errors="replace")
+                if path == ROOT / ".github/workflows/max-release.yml":
+                    # Permit only the explicit flag on the checked Mac package command above.
+                    self.assertEqual(text.count("--latest"), 1)
+                    text = text.replace("--latest", "", 1)
+                self.assertNotRegex(text, r"--latest(?!=false)\b|make_latest|action-gh-release")
 
     def test_the_mac_release_workflow_starts_on_v_tags_alone(self):
         release = (ROOT / ".github/workflows/release.yml").read_text()
@@ -161,11 +174,13 @@ class CIChangesTests(unittest.TestCase):
         self.assertIn("needs.changes.outputs.ios", jobs["iphone"])
         self.assertIn("needs.changes.outputs.app", jobs["build"])
         self.assertIn("needs.changes.outputs.arch", jobs["build-intel"])
-        # Intel on main too only when the change can differ by CPU; once a day main builds everything.
+        # The fork keeps push and PR checks. The Mac mini owns the timer.
         self.assertNotIn("github.event_name == 'push'", jobs["build-intel"])
-        self.assertIn("schedule:", ci[:ci.index("\njobs:\n")])
-        # ... in a concurrency group of its own, so a push to main never cancels it while it waits for a runner.
-        self.assertIn("github.event_name == 'schedule' && '-daily'", ci[:ci.index("\njobs:\n")])
+        triggers = ci[:ci.index("\njobs:\n")]
+        self.assertIn("push:\n    branches: [main]", triggers)
+        self.assertIn("pull_request:", triggers)
+        self.assertNotIn("schedule:", triggers)
+        self.assertNotIn("'-daily'", triggers)
         self.assertIn("arch\\((x86_64|arm64)\\)", jobs["changes"])
         # A draft takes no macOS runner: Tests skips itself, the builds with the job they need. Marked ready, it runs.
         self.assertRegex(jobs["changes"], r"\n    if: github.event.pull_request.draft != true\n")

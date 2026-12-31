@@ -1822,6 +1822,12 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         refreshTabStack()
     }
 
+    /// Opens a link another app sent, in an ordinary tab: the last search may have been a private one.
+    func openFromOutside(_ address: String) {
+        incognitoSearch = false
+        open(address)
+    }
+
     /// The tab's page, following the app's site settings.
     func page(for tab: MobileTab) -> WebPage {
         let page = store.page(for: tab)

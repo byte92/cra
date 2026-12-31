@@ -595,7 +595,7 @@ extension MainWindowController {
                 CraLog.note("restored tab toast clicked: nothing to open")
                 return
             }
-            CraLog.note("restored tab toast clicked: \(tab.tab?.url ?? "")")
+            CraLog.note("restored tab toast clicked: \(self.logSite(tab.tab?.url ?? "", of: id))")
             self.toast.dismiss()
             self.closeLibrary()
             // A Blank Window shows only its own tabs (SidebarStore.selectTab refuses a space's there): the tab shows in a

@@ -232,7 +232,7 @@ extension MainWindowController {
     func openWebPageTab() {
         let address = NewTabPage.address(typed: store.settings.newTabPageAddress)
         store.createTab(url: address, window: windowID)
-        CraLog.note("new tab opens web page: \(address)")
+        CraLog.note("new tab opens web page: \(CraLog.host(address))")
         refresh()
     }
 

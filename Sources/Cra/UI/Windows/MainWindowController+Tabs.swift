@@ -55,16 +55,19 @@ extension MainWindowController {
         }
     }
 
+    /// What cra.log calls the page at `url` in tab `id`: its host, or "(incognito)". Never the address (CraLog.host).
+    func logSite(_ url: String, of id: UUID) -> String { store.isIncognito(item: id) ? "(incognito)" : CraLog.host(url) }
+
     /// A ⌘-click or a middle click on Reload (the sidebar's ↻ or a toolbar's) duplicates tab `id` right after it, in the
     /// background, or in front with ⇧ too, as Chrome does (#1149); false when it was a plain click, which reloads. Logs
-    /// "reload: duplicated <address> in the background|in front".
+    /// "reload: duplicated <site> in the background|in front".
     func duplicateIfReloadClickAsks(_ id: UUID?) -> Bool {
         guard let id, let e = NSApp.currentEvent else { return false }
         let action = ReloadClick.action(commandHeld: e.modifierFlags.contains(.command), shiftHeld: e.modifierFlags.contains(.shift),
                                         byMouse: e.type == .leftMouseUp || e.type == .leftMouseDown,
                                         middleButton: e.isMiddleClick)
         guard case .duplicate(let select) = action, let copy = store.duplicateTab(id, window: windowID, select: select) else { return false }
-        CraLog.note("reload: duplicated \(copy.tab?.url ?? "-") \(select ? "in front" : "in the background")")
+        CraLog.note("reload: duplicated \(logSite(copy.tab?.url ?? "", of: copy.id)) \(select ? "in front" : "in the background")")
         return true
     }
 
@@ -77,7 +80,7 @@ extension MainWindowController {
 
     /// ⌘-click on Back or Forward (#797): the nearest page that way in tab `tab`'s history (the tab in
     /// front by default) opens in a new tab that comes to the front, where new tabs go, opened from
-    /// `tab`; `tab` stays on its page, as in Arc. Logs "history new tab: <direction> <address>".
+    /// `tab`; `tab` stays on its page, as in Arc. Logs "history new tab: <direction> <site>".
     func openHistoryInNewTab(_ direction: BackForwardMenu.Direction, from tab: UUID? = nil) {
         guard let id = tab ?? browsers.visibleTabID, let b = browsers.runtime(for: id)?.browser else { return }
         b.sendDevToolsMethod("Page.getNavigationHistory", params: "{}") { [weak self] result, _ in
@@ -92,7 +95,7 @@ extension MainWindowController {
     /// `id`, which stays on its page: ⌘-click on Back or Forward (#797) or on a row of their menu.
     private func openHistoryPage(_ page: BackForwardMenu.Row, _ direction: BackForwardMenu.Direction, from id: UUID) {
         store.createTab(url: page.url, title: page.title, in: store.spaceID(ofItem: id), select: true, window: windowID, referrer: id)
-        CraLog.note("history new tab: \(direction == .back ? "back" : "forward") \(page.url)")
+        CraLog.note("history new tab: \(direction == .back ? "back" : "forward") \(logSite(page.url, of: id))")
     }
 
     /// Right-click or hold Back or Forward (#416): the pages that way in tab `tab`'s history (a

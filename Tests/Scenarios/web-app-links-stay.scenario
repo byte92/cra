@@ -13,5 +13,5 @@ cra://debug?openApp=Fixture%20App
 expect-log installed apps: opened Fixture App
 wait 4
 cra://debug?clickInApp=%23away
-expect-log app link: http://127\.0\.0\.1:[0-9]+/features\.html from an app scoped http://127\.0\.0\.1:[0-9]+/webapp/ → the app
+expect-log app link: 127\.0\.0\.1 from an app of 127\.0\.0\.1 → the app
 expect-log GET /features\.html HTTP

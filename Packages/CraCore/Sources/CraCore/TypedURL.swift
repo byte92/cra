@@ -102,6 +102,9 @@ public enum TypedURL {
     /// as "and/or" is, until "go" was entered as an address once; a slash at the end always makes it one ("go/").
     public static func looksLikeURL(_ s: String, filePaths: Bool = true, typedHosts: @autoclosure () -> Set<String> = []) -> Bool {
         let t = s.trimmingCharacters(in: .whitespaces)
+        // A script is searched for, "javascript://…" too: it would run in the page in front, and another app's link can
+        // put it in the command bar.
+        if AppleScriptAddress.runsScript(t) { return false }
         if filePaths && isFilePath(t) { return true }
         if isFullAddressWithSpaces(t, filePaths: filePaths) { return true }
         if t.isEmpty || t.contains(" ") { return false }
@@ -159,7 +162,7 @@ public enum TypedURL {
     /// after "example.com") opens only if it is an address itself; nil means search it (#512).
     public static func navigation(typed: String, rowURL: String?, rowIsForTyped: Bool, typedHosts: @autoclosure () -> Set<String> = []) -> String? {
         // A history row from Arc keeps its arc:// address: it opens the Chromium page too (#1768).
-        if rowIsForTyped { return rowURL.map(ChromePageAddress.typed) ?? fromInput(typed) }
+        if rowIsForTyped { return rowURL.map(ChromePageAddress.typed) ?? (AppleScriptAddress.runsScript(typed) ? nil : fromInput(typed)) }
         return looksLikeURL(typed, typedHosts: typedHosts()) ? fromInput(typed) : nil
     }
 

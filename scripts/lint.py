@@ -15,6 +15,9 @@ gains a finding fails, one that loses one is reported so the baseline can come d
       injectable clock (Scheduler), or no test can reach them. UI animation timers are exempt.
   wall-clock-in-decision
       Date() in a file whose decisions run on the clock (store, tab sleep, live folders).
+  log-full-address
+      A CraLog.note that writes a page's or a link's address whole. cra.log is made to be sent, so it names a site by its
+      host (CraLog.host), or "(incognito)". The cra://debug readouts (AppDelegate+DebugURL*) only run in a test.
   wait-until-exit
       Process.waitUntilExit() in the app or CraCore: it looks for the child's end on a run-loop timer and returned about
       70 ms after it, every call, which a live folder's plugin paid on each refresh (7 Dec 2026). Use CraCore's
@@ -317,6 +320,14 @@ def waits_until_exit(line):
     return ".waitUntilExit()" in code(line)
 
 
+LOGGED_ADDRESS = re.compile(r"""\\\((?:[\w?!]+\.)*(?:url|currentURL|savedURL|address|link|scope|href)(?:\s*\?\?\s*"[^"]*")?\)|\["(?:url|scope|startURL)"\] as\? String \?\?""")
+
+
+def logs_full_address(raw):
+    """A CraLog.note on this line that puts an address in the log as it is (log-full-address)."""
+    return "CraLog.note(" in raw and not raw.lstrip().startswith("//") and bool(LOGGED_ADDRESS.search(raw))
+
+
 NOESCAPE_BLOCK = re.compile(r"@convention\(c\).*?(?<!@escaping )@convention\(block\)")
 
 
@@ -556,6 +567,8 @@ def findings():
         text = "".join(lines)
         for i, raw in enumerate(lines, 1):
             line = code(raw)
+            if "DebugURL" not in rel and logs_full_address(raw):
+                hit("log-full-address", rel, i)
             for rule in design_findings(rel, line, text):
                 hit(rule, rel, i)
             m = FUNC_START.match(line)

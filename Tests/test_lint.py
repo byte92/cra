@@ -32,6 +32,18 @@ def function(body_lines, local=None, name="handle"):
     return lines + ["    }"]
 
 
+class LoggedAddressTests(unittest.TestCase):
+    def test_a_whole_address_in_the_log_is_found(self):
+        for line in (r'CraLog.note("reload: duplicated \(copy.tab?.url ?? "-") in front")', r'CraLog.note("history: \(page.url)")',
+                     r'CraLog.note("app link: \(url) from \(name)")', r'CraLog.note("scope \(info["scope"] as? String ?? "?")")'):
+            self.assertTrue(lint.logs_full_address(line), line)
+
+    def test_a_host_and_other_words_are_fine(self):
+        for line in (r'CraLog.note("reload: \(CraLog.host(page.url)) in front")', r'CraLog.note("page \(logSite(tab.url, of: id))")',
+                     r'CraLog.note("saved \(url.lastPathComponent)")', r'let text = "\(page.url)"', r'// CraLog.note("\(url)")'):
+            self.assertFalse(lint.logs_full_address(line), line)
+
+
 class LocalTypeTests(unittest.TestCase):
     def test_a_local_typealias_in_a_long_function_is_found(self):
         found = lint.long_functions_with_local_types(["final class A {"] + function(300, "typealias Key = B.Key") + ["}"])

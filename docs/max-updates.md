@@ -32,7 +32,7 @@ tail -20 "$HOME/Library/Application Support/CraMaxSync/poll.log"
 
 ## 维护
 
-同步步骤通过 `max-updates` 环境的 `CRA_SYNC_TOKEN` 更新镜像和合并分支。该细粒度令牌只需授权 `byte92/cra` 的 Contents 和 Workflows 写权限。读取提交状态等查询使用 GitHub 内置令牌。个人令牌到期时，在同一环境更新密钥后手动运行 Max updates。不要把令牌写进代码、日志或 Mac mini 的定时脚本。
+同步默认使用 GitHub 内置令牌。只有更新镜像或合并分支因缺少 Workflows 权限被明确拒绝时，才改用 `max-updates` 环境的 `CRA_SYNC_TOKEN` 重试一次。该细粒度令牌只需授权 `byte92/cra` 的 Contents 和 Workflows 写权限。到期时，在同一环境更新密钥后手动运行 Max updates，保留 `automatic` 未勾选。手动检查会验证令牌能否登录 GitHub，实际写权限在遇到工作流变更时验证。不要把令牌写进代码、日志或 Mac mini 的定时脚本。
 
 签名密钥保存在本机钥匙串的 `byte92-cra-max` 账户，GitHub 使用限 Max 分支的 `max-updates` 环境下的 `MAX_SPARKLE_PRIVATE_KEY`。只在发布步骤注入私钥。不要把浏览器的 OpenAI API 密钥放到 CI。更换签名密钥前需要规划旧版本信任链。
 

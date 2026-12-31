@@ -1,5 +1,6 @@
 """Exercise sync and release decisions without touching a remote repository."""
 import os
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -7,29 +8,56 @@ import sync
 
 
 class SyncTests(unittest.TestCase):
+    denied = subprocess.CalledProcessError(1, ["gh"], stderr="without `workflows` permission (HTTP 422)")
+
     @patch.dict(os.environ, GH_TOKEN="reader", CRA_SYNC_TOKEN="writer", GITHUB_ACTIONS="true")
     @patch("sync.subprocess.check_output", return_value="{}")
-    def test_sync_token_only_used_for_branch_writes(self, command):
-        for path, fields, token in [
-            ("merge-upstream", {"branch": "main"}, "writer"),
-            ("merges", {"base": sync.BRANCH, "head": "main"}, "writer"),
-            ("git/ref/heads/main", {}, "reader"),
-            ("commits/head/status", {}, "reader"),
+    def test_normal_requests_use_builtin_token(self, command):
+        for path, fields in [
+            ("merge-upstream", {"branch": "main"}),
+            ("merges", {"base": sync.BRANCH, "head": "main"}),
+            ("git/ref/heads/main", {}),
+            ("commits/head/status", {}),
         ]:
             with self.subTest(path=path):
                 sync.api(path, **fields)
                 env = command.call_args.kwargs["env"]
-                self.assertEqual(env["GH_TOKEN"], token)
+                self.assertEqual(env["GH_TOKEN"], "reader")
                 self.assertNotIn("CRA_SYNC_TOKEN", env)
                 self.assertNotIn("writer", " ".join(command.call_args.args[0]))
         self.assertEqual(os.environ["GH_TOKEN"], "reader")
 
-    @patch.dict(os.environ, CRA_SYNC_TOKEN="", GITHUB_ACTIONS="true")
+    @patch.dict(os.environ, GH_TOKEN="builtin", CRA_SYNC_TOKEN="writer")
     @patch("sync.subprocess.check_output")
-    def test_missing_sync_token_stops_before_write(self, command):
+    def test_retry_only_rejected_workflow_writes(self, command):
+        for path in ("merge-upstream", "merges"):
+            command.reset_mock()
+            command.side_effect = [self.denied, '{"ok":true}']
+            self.assertEqual(sync.api(path, branch="main"), {"ok": True})
+            first, second = command.call_args_list
+            self.assertEqual(first.args, second.args)
+            self.assertEqual(first.kwargs["env"]["GH_TOKEN"], "builtin")
+            self.assertEqual(second.kwargs["env"]["GH_TOKEN"], "writer")
+            self.assertNotIn("CRA_SYNC_TOKEN", second.kwargs["env"])
+            self.assertNotIn("writer", " ".join(second.args[0]))
+
+    @patch.dict(os.environ, CRA_SYNC_TOKEN="writer")
+    @patch("sync.subprocess.check_output")
+    def test_no_escalation_on_conflict_or_read(self, command):
+        for path, error in [("git/ref/heads/main", self.denied),
+                            ("merges", subprocess.CalledProcessError(1, ["gh"], stderr="HTTP 409"))]:
+            command.reset_mock()
+            command.side_effect = error
+            with self.assertRaises(SystemExit):
+                sync.api(path)
+            command.assert_called_once()
+
+    @patch.dict(os.environ, CRA_SYNC_TOKEN="")
+    @patch("sync.subprocess.check_output", side_effect=denied)
+    def test_missing_sync_token_stops_before_retry(self, command):
         with self.assertRaisesRegex(SystemExit, "CRA_SYNC_TOKEN"):
             sync.api("merge-upstream", branch="main")
-        command.assert_not_called()
+        command.assert_called_once()
 
     @patch("sync.api")
     def test_new_commits(self, api):

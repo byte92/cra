@@ -15,15 +15,21 @@ def api(path, **fields):
     args = ["gh", "api", f"repos/{REPO}/{path}"]
     for key, value in fields.items():
         args.extend(["-f", f"{key}={value}"])
-    # Only the two branch writes may need permission to update workflow files.
+    # Ordinary syncs must keep working even if the optional workflow token expires.
     env = os.environ.copy()
-    token = env.pop("CRA_SYNC_TOKEN", None)
-    if path in ("merge-upstream", "merges"):
-        if token:
-            env["GH_TOKEN"] = token
-        elif env.get("GITHUB_ACTIONS") == "true":
-            sys.exit("Missing CRA_SYNC_TOKEN in the max-updates environment.")
-    data = subprocess.check_output(args, text=True, env=env)
+    token = env.pop("CRA_SYNC_TOKEN", "").strip()
+    try:
+        data = subprocess.check_output(args, text=True, env=env, stderr=subprocess.PIPE)
+    except subprocess.CalledProcessError as error:
+        message = error.stderr or ""
+        # Only retry an explicit workflow-permission refusal. Never retry an
+        # ambiguous network error, a merge conflict, or a read with a stronger token.
+        if path not in ("merge-upstream", "merges") or "without `workflows` permission" not in message:
+            sys.exit(message.strip() or f"GitHub request failed: {path}")
+        if not token:
+            sys.exit("Workflow changes require CRA_SYNC_TOKEN in the max-updates environment.")
+        print("GitHub requires workflow write permission. Retrying with CRA_SYNC_TOKEN.", flush=True)
+        data = subprocess.check_output(args, text=True, env={**env, "GH_TOKEN": token})
     return json.loads(data) if data else None
 
 

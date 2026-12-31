@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: read
+      contents: write
       statuses: read
     outputs:
       sha: ${{ steps.sync.outputs.sha }}
@@ -32,6 +32,16 @@ jobs:
           sparse-checkout: scripts/max-update
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts/max-update
+      - name: Check workflow credential on manual runs
+        if: github.event_name == 'workflow_dispatch' && !inputs.automatic
+        env:
+          GH_TOKEN: ${{ secrets.CRA_SYNC_TOKEN }}
+        run: |
+          if gh api --silent user; then
+            echo 'GitHub accepted CRA_SYNC_TOKEN.'
+          else
+            echo '::warning::Check CRA_SYNC_TOKEN in max-updates. Workflow changes may be blocked.'
+          fi
       - id: sync
         name: Fast-forward main and merge into Max
         env:

@@ -190,7 +190,35 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
         let disposition = (navigationResponse.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         let attachment = disposition.lowercased().hasPrefix("attachment")
-        decisionHandler(!navigationResponse.canShowMIMEType || attachment ? .download : .allow)
+        guard !navigationResponse.canShowMIMEType || attachment else { return decisionHandler(.allow) }
+        decideDownload(fromFrame: !navigationResponse.isForMainFrame) { decisionHandler($0 ? .download : .cancel) }
+    }
+
+    /// Whether a file the page sends is saved: at once, not at all, or as the user answers (`MobileDownloadConsent`). One
+    /// question for all that come while it's up. A page that isn't on screen can't ask, so its file isn't saved.
+    func decideDownload(fromFrame: Bool, _ save: @escaping (Bool) -> Void) {
+        // The page on screen's: `url` is already the next page's while that loads.
+        let site = webView.backForwardList.currentItem?.url.host
+        switch downloadConsent.decide(site: site, fromFrame: fromFrame, lastTouch: lastTouch, now: ProcessInfo.processInfo.systemUptime) {
+        case .save: return save(true)
+        case .refuse: return save(false)
+        case .ask: break
+        }
+        guard let presenter else { return save(false) }
+        waitingDownloads.append(MobilePageAnswer(cancelled: false, save))
+        guard waitingDownloads.count == 1 else { return }
+        // Put away without an answer, the files waiting aren't saved, and the next one asks again.
+        let answer = MobilePageAnswer<Bool?>(cancelled: nil) { [weak self] allow in
+            guard let self else { return }
+            if let allow { self.downloadConsent.answered(allow: allow, site: site) }
+            let waiting = self.waitingDownloads
+            self.waitingDownloads = []
+            waiting.forEach { $0.give(allow ?? false) }
+        }
+        let alert = UIAlertController(title: MobileDownloadConsent.question(site: site), message: nil, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: L10n.tr("Don’t Allow"), style: .cancel) { _ in answer.give(false) })
+        alert.addAction(UIAlertAction(title: L10n.tr("Allow"), style: .default) { _ in answer.give(true) })
+        present(alert, from: presenter, answer: answer)
     }
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
@@ -211,6 +239,7 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         linkPressPoint = touch.location(in: webView)
+        lastTouch = ProcessInfo.processInfo.systemUptime
         // Observe the initial touch without competing with WebKit's own recognizers.
         return false
     }

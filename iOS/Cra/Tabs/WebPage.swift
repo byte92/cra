@@ -170,6 +170,12 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
     var errorPageAddress: URL?
     /// Captured before WebKit opens the link menu; its interaction location is no longer reliable afterwards.
     var linkPressPoint: CGPoint?
+    /// When a finger last came down on the page, on `ProcessInfo.systemUptime`'s clock.
+    var lastTouch: TimeInterval?
+    /// Which files the page may save without a question, and those waiting for the answer to one (`decideDownload`). A
+    /// page let go with some waiting answers WebKit no for each.
+    var downloadConsent = MobileDownloadConsent()
+    var waitingDownloads: [MobilePageAnswer<Bool>] = []
     /// Page Zoom from the page menu, 1 at the page's own size. The page is laid out again at the screen's width divided
     /// by it, through WebKit's view scale (Safari's page zoom, reached by key as Firefox for iOS does), not `pageZoom`,
     /// which shrinks the page without laying it out again (`MobilePageZoom.laysPageOutAgain`, #1002).
@@ -576,7 +582,9 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
             return
         }
         if navigationAction.shouldPerformDownload {
-            return decisionHandler(.download, preferences)
+            return decideDownload(fromFrame: navigationAction.targetFrame?.isMainFrame == false) {
+                decisionHandler($0 ? .download : .cancel, preferences)
+            }
         }
         // A Browse for Me page's follow-up chip: a new Browse for Me in a tab of its own.
         if let url = navigationAction.request.url, url.scheme == "cra-edit" {

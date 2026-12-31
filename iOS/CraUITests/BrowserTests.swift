@@ -3277,6 +3277,53 @@ final class PageBasicsTests: BrowserTestCase {
         keep("downloads")
     }
 
+    /// App Settings ▸ Downloads, and its rows of the file `/hidden-downloads` sends.
+    private func openDownloads() -> XCUIElementQuery {
+        app.buttons["bar-tabs"].tap()
+        app.buttons["bar-settings"].tap()
+        let downloads = app.buttons["settings-downloads"]
+        XCTAssertTrue(downloads.waitForExistence(timeout: 5))
+        downloads.tap()
+        return app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'download-row-private-file'"))
+    }
+
+    // promise: #3233
+    /// A page whose hidden frames send files saves none before one question is answered, and Don't Allow keeps them all
+    /// out. A tap on its link still gets that file, with no question.
+    func testHiddenFramesSaveNothingUnasked() {
+        launch(["-CraOpenURL", fixtureBase + "/hidden-downloads", "-CraSearch", "NO"])
+        let question = app.alerts["Allow 127.0.0.1 to download files?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 20), "the page has to ask")
+        keep("download-question")
+        XCTAssertFalse(app.buttons["download-toast"].exists, "nothing is saved while the question is up")
+        question.buttons["Don’t Allow"].tap()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+        waitForPage("Hidden Downloads")
+        let toast = app.buttons["download-toast"]
+        XCTAssertFalse(toast.waitForExistence(timeout: 3), "no file is saved")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "one question for all three")
+        app.webViews.links["Get file"].tap()
+        XCTAssertTrue(toast.waitForExistence(timeout: 10), "a tap still gets its file")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "and isn't asked about")
+        let rows = openDownloads()
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(rows.count, 1, "only the tapped file is listed")
+    }
+
+    // promise: #3233
+    /// Allow lets every file through that waited for the answer.
+    func testAllowingAPagesDownloadsSavesThemAll() {
+        launch(["-CraOpenURL", fixtureBase + "/hidden-downloads", "-CraSearch", "NO"])
+        let question = app.alerts["Allow 127.0.0.1 to download files?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 20))
+        question.buttons["Allow"].tap()
+        XCTAssertTrue(app.buttons["download-toast"].waitForExistence(timeout: 10))
+        let rows = openDownloads()
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        let all = expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: rows)
+        wait(for: [all], timeout: 10)
+    }
+
     /// A page's alert shows with its message and goes away on OK; the tap that raised it went
     /// through the browser's own swipe and pinch recognizers to the page.
     func testAPagesAlertShows() {

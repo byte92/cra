@@ -114,8 +114,43 @@ final class PopupOwner: WebPageDelegate {
         letGo()
         try! archivedFiles()
         try! picturesInMemory()
+        try! savedAnswers()
         print("Mobile popup ownership: \(checks) checks passed")
     }
+    /// Browse for Me's saved pages hold the question asked, so each goes with its tab (#3232). They stayed in the caches folder
+    /// for good, Clear Browsing Data and all.
+    static func savedAnswers() throws {
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent("cra-answers-\(UUID())")
+        defer { try? fm.removeItem(at: folder) }
+        let answers = folder.appendingPathComponent("Browse")
+        func names() -> Set<String> { Set((try? fm.contentsOfDirectory(atPath: answers.path)) ?? []) }
+        func file(_ tab: MobileTab) -> String { "\(tab.id).html" }
+        let store = TabStore(directory: folder, now: { Date(timeIntervalSinceReferenceDate: 42) })
+        func asked(_ question: String, incognito: Bool = false) -> MobileTab {
+            let tab = store.open(url: MobileBrowseForMe.tabAddress(query: question), incognito: incognito)
+            store.saveAnswer(question, for: tab.id)
+            return tab
+        }
+        let open = asked("open"), thrown = asked("thrown away"), closed = asked("closed"), secret = asked("secret", incognito: true)
+        check(names() == [file(open), file(thrown), file(closed)] && store.answer(for: secret.id) == nil,
+              "an answer is saved for its tab, an incognito tab's never")
+        store.close(closed.id)
+        check(names() == [file(open), file(thrown)], "closing a tab takes its answer")
+        store.saveAnswer("closed", for: closed.id)
+        check(names() == [file(open), file(thrown)], "an answer that comes after its tab is closed isn't saved")
+        store.archive(thrown.id)
+        check(store.answer(for: thrown.id) == "thrown away", "a tab in the archive keeps its answer, to come back with it")
+        store.clearArchive()
+        check(names() == [file(open)], "clearing the history takes the archived tabs' answers, and leaves the open one's")
+        store.saveNow()
+        // What earlier versions left: answers of tabs long gone.
+        try Data("left".utf8).write(to: answers.appendingPathComponent("\(UUID()).html"))
+        let next = TabStore(directory: folder)
+        TabStore.waitForFiles()
+        check(names() == [file(open)] && next.answer(for: open.id) == "open", "starting takes the answers no tab is left for")
+    }
+
     static func archivedFiles() throws {
         let fm = FileManager.default
         let folder = fm.temporaryDirectory.appendingPathComponent("cra-archive-\(UUID())")

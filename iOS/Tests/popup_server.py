@@ -246,6 +246,11 @@ function createPasskey() {
             self.send_header('Content-Length', str(len(encoded)))
             self.end_headers()
             self.wfile.write(encoded)
+        elif url.path == '/hidden-downloads':
+            # Three files nobody asked for, as the page loads (#3233), and one a tap asks for.
+            self.page('<meta name="viewport" content="width=device-width"><title>Hidden Downloads</title><h1>Hidden Downloads</h1>'
+                      + '<iframe src="/private-traces/file" style="display:none"></iframe>' * 3
+                      + '<a href="/private-traces/file" style="font-size:40px">Get file</a>')
         elif url.path == '/linked-pdf':
             self.page('<meta name="viewport" content="width=device-width"><title>Linked PDF</title><h1>Linked PDF</h1>'
                       '<a href="/linked-pdf/file" style="font-size:40px">The report</a>',

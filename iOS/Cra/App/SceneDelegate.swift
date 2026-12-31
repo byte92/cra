@@ -28,7 +28,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     @discardableResult private func openWindow(in scene: UIWindowScene) -> BrowserViewController {
         let directory = LaunchOptions.dataDirectory
-        let browser = BrowserViewController(store: TabStore(directory: directory), settings: MobileSettingsStore(directory: directory))
+        // A test's data folder holds its answers too: it neither reads nor clears the app's own.
+        let answers = directory == TabStore.defaultDirectory ? TabStore.defaultAnswers : nil
+        let browser = BrowserViewController(store: TabStore(directory: directory, answers: answers), settings: MobileSettingsStore(directory: directory))
         let window = UIWindow(windowScene: scene)
         window.rootViewController = browser
         // Tests and screenshots can ask for one appearance whatever the device's is.

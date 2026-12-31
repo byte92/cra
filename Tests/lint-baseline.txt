@@ -382,7 +382,6 @@ importer-without-fixture	Services/Import/FirefoxImporter.swift:Firefox	1
 lazy-view-is-hidden	UI/Sidebar/List/SidebarRowViews.swift	3
 lazy-view-is-hidden	UI/Sidebar/List/SpaceColumnView.swift	1
 log-full-address	App/AppDelegate.swift	1
-log-full-address	Services/SearchEngines.swift	1
 log-full-address	Services/SoftwareUpdater.swift	1
 log-full-address	UI/NotifyMeDebug.swift	1
 log-full-address	UI/SplitView/PageSplitDrop.swift	2

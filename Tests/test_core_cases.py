@@ -141,7 +141,8 @@ with open(sys.argv[2], "w") as out:
         self.assertIn("GB of memory", self.asked("grows", 60))
 
     def test_one_that_loops_is_stopped_after_its_time(self):
-        self.assertEqual(self.asked("loops", 2), "takes more than 2 s")
+        # On a busy Mac the program's own start can take over 2 s, which then counted as the question before or after the loop.
+        self.assertEqual(self.asked("loops", 8), "takes more than 8 s")
 
     def test_it_goes_with_the_script_that_asked(self):
         pid = os.path.join(self.folder, "pid")

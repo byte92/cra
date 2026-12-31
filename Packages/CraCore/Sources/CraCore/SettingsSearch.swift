@@ -42,8 +42,8 @@ public struct SettingsEntry: Hashable, Sendable {
     public var place: SettingsPlace { SettingsPlace(tab, page: page) }
 
     /// "Design ▸ Sidebar ▸ Folders": the tab, its page and the section, each when there is one.
-    public func trail(fullName: String = "") -> String {
-        [tab.title(fullName: fullName), page?.title ?? "", L10n.lookup(section)].filter { !$0.isEmpty }.joined(separator: " ▸ ")
+    public func trail(fullName: String? = nil) -> String {
+        [fullName.map { tab.title(fullName: $0) } ?? tab.sidebarTitle, page?.title ?? "", L10n.lookup(section)].filter { !$0.isEmpty }.joined(separator: " ▸ ")
     }
 
     /// The title of the row its pane scrolls to and lights when it is picked: its own, or its section's. Nil when
@@ -64,6 +64,8 @@ public enum SettingsIndex {}
 /// tabs, which rank above details and keywords; a title the whole query starts ranks first. In another language
 /// (#240) an entry is found by its English words and by its translation's.
 public enum SettingsSearch {
+    public static let toggleShortcut = KeyChord(key: "f", modifiers: KeyChord.Modifiers.command.rawValue)
+
     /// Whether a key no field or control in Settings took opens the search: "/", as on many websites.
     public static func opens(typing characters: String?, modifiers: KeyChord.Modifiers) -> Bool {
         characters == "/" && modifiers.isDisjoint(with: [.command, .control, .option])
@@ -77,7 +79,8 @@ public enum SettingsSearch {
         var scored: [(entry: SettingsEntry, score: Int, order: Int)] = []
         for (order, e) in entries.enumerated() {
             let title = bothWords(e.title), detail = bothWords(e.detail) + words(e.keywords)
-            let place = bothWords(e.section) + words((e.page?.title ?? "") + " " + e.tab.title)
+            var place = bothWords(e.section) + words((e.page?.title ?? "") + " " + e.tab.title)
+            if e.tab == .sync { place += bothWords("Account & Sync") }
             var score = 0
             var all = true
             for t in terms {

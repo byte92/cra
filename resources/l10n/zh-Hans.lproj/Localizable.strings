@@ -1133,6 +1133,8 @@
 "Set (%@)" = "已设置（%@）";
 "That isn't a Kagi session link" = "这不是 Kagi 会话链接";
 "Copy the private session link from kagi.com ▸ Settings ▸ Account and paste it whole." = "请从 kagi.com ▸ Settings ▸ Account 复制私人会话链接，并完整粘贴到这里。";
+"Account & Sync" = "账户与同步";
+"Search Results" = "搜索结果";
 "Search Settings (⌘F)" = "搜索设置 (⌘F)";
 "Search Settings" = "搜索设置";
 "Search every setting" = "搜索所有设置";

@@ -129,11 +129,11 @@ Before that walk, ⌘W on a Today tab follows Arc 1.177 and Dia 1.60 (10 Dec 202
 
 ## 4. Settings
 
-The window is Arc's since GitHub #372 (684 × 650 pt, eight tabs in a toolbar, measured on Arc 1.172.2: see "Arc Settings window" in
-arc-reverse-engineering.md). Arc's seven tabs after Account are Cra's in Arc's order; Cra's first tab has the member card, sync and Share Cra in Account's place (no account) and carries the user's first name, and
-Privacy and Extensions follow Advanced. Tabs, Plugins and Performance have no tab: their rows sit in General, Extensions and Advanced.
-Cra's own, not in Arc (Discussion #1089): a magnifier at the title bar's right end, ⌘F, and "/" outside a text field put a search field in the
-tabs' place; every word typed has to start a word of a row's name, details, section or tab (`SettingsSearch`), and a
+Cra keeps the 684 pt page width of Arc's Settings window (#372). A sidebar on the left holds all ten categories.
+Design, Tabs & Links, AI and System expand to show their pages. Each remembers its last page while the window is open.
+Search stays at the top of the sidebar (Discussion #1089). ⌘F toggles search focus and "/" focuses it outside a text field.
+Typing shows results on the right. Esc returns to the current page. Use ↑ and ↓ to choose a result and Return to open it.
+Every word typed has to start a word of a row's name, details, section or tab (`SettingsSearch`), and a
 picked result opens its tab scrolled to the row, lit for a moment. The index is generated from the panes
 (`scripts/settings-index.py`; scripts/test.sh fails when it is stale).
 Also Cra's own, where Arc's window is fixed (Discussion #2138): its edge can be dragged to make it taller, never shorter

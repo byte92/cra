@@ -1204,6 +1204,8 @@
 "Quick Action JavaScript" = "Hızlı Eylem JavaScript’i";
 "args: words after the alias · currentURL: page URL or null\nReturn an HTTP(S) URL, or null to search normally." = "args: kısa addan sonraki sözcükler · currentURL: sayfanın URL’si veya null\nBir HTTP(S) URL’si döndürün, normal arama için null döndürün.";
 "Add an alias above. Quick Actions stay on this Mac." = "Yukarıdan bir kısa ad ekleyin. Hızlı Eylemler bu Mac’te kalır.";
+"Account & Sync" = "Hesap ve Eşzamanlama";
+"Search Results" = "Arama Sonuçları";
 "Search Settings (⌘F)" = "Ayarlarda Ara (⌘F)";
 "Search Settings" = "Ayarlarda Ara";
 "Search every setting" = "Tüm ayarlarda ara";

@@ -6,4 +6,4 @@
 #1089  Packages/CraCore/Tests/CraCoreTests/SettingsSearchTests.swift::theIndexKnowsEveryTabAndCommonRows  eb92bc1e1b75
 #1089  Packages/CraCore/Tests/CraCoreTests/SettingsSearchTests.swift::theTabsNameFindsItsRows  233e1c59f269
 #1089  Packages/CraCore/Tests/CraCoreTests/SettingsSearchTests.swift::titlesRankAboveSectionsAboveDetails  3b384012a44c
-#1089  Tests/Scenarios/settings-search.scenario  e15fce22e543
+#1089  Tests/Scenarios/settings-search.scenario  6c7393c5371c

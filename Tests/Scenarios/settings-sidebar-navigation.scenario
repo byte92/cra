@@ -1,0 +1,35 @@
+# Follow the sidebar with the pointer. A route opened by settingsPane alone would bypass the rows.
+requires screen
+env CRA_TEST_BACKGROUND=0
+env CRA_TEST_INPUT_WINDOW=front
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+cra://debug?activate=1
+cra://action/settings
+until-log cra://debug?windowState=start window state start: settings visible=1 front=1 tab=sync size=864x650
+until-log cra://debug?settingsFocus=start settings focus start: responder=window searching=0 expanded=none
+
+# Design opens on Address bar. Its second child changes the page on the right.
+cra://debug?clickAt=90,216
+until-log cra://debug?settingsFocus=open settings focus open: responder=.* searching=0 expanded=design
+until-log cra://debug?windowState=design window state design: settings visible=1 front=1 tab=design/addressBar
+cra://debug?clickAt=90,277
+until-log cra://debug?windowState=child window state child: settings visible=1 front=1 tab=design/sidebar
+until-log cra://debug?settingsRows=child&find=Space%20header settings rows child: Space header=shown$
+
+# Collapsing the category leaves its page in place. Returning from General restores that page.
+cra://debug?clickAt=90,216
+until-log cra://debug?settingsFocus=closed settings focus closed: responder=.* searching=0 expanded=none
+until-log cra://debug?windowState=kept window state kept: settings visible=1 front=1 tab=design/sidebar
+cra://debug?clickAt=90,148
+until-log cra://debug?windowState=general window state general: settings visible=1 front=1 tab=general
+cra://debug?clickAt=90,216
+until-log cra://debug?settingsFocus=back settings focus back: responder=.* searching=0 expanded=design
+until-log cra://debug?windowState=back window state back: settings visible=1 front=1 tab=design/sidebar
+
+# Clicking the current category during a search returns to its page with the children still visible.
+cra://debug?key=f,3,1048576
+until-log cra://debug?settingsFocus=find settings focus find: responder=.*FieldEditor searching=1
+cra://debug?key=p,35,0
+cra://debug?clickAt=90,216
+until-log cra://debug?settingsFocus=exit settings focus exit: responder=.* searching=0 expanded=design
+until-log cra://debug?settingsRows=returned&find=Space%20header settings rows returned: Space header=shown$

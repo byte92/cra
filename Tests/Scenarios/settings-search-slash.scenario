@@ -3,12 +3,14 @@
 requires screen
 env CRA_TEST_BACKGROUND=0
 env CRA_TEST_INPUT_WINDOW=front
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 cra://debug?activate=1
 # In Shortcuts' own search field "/" is typed: Return there then picks no setting.
 cra://debug?settingsPane=shortcuts
 wait 1
-cra://debug?clickAt=440,242
+cra://debug?clickAt=530,242
 until-log cra://debug?keys=shortcuts keys shortcuts: other, to .*FieldEditor
+until-log cra://debug?settingsFocus=shortcuts settings focus shortcuts: responder=.*FieldEditor searching=0
 cra://debug?key=/,44,0
 cra://debug?key=p,35,0
 cra://debug?key=e,14,0

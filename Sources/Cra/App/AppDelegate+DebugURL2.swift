@@ -641,18 +641,14 @@ extension AppDelegate {
             return true
         }
         if let label = dict["settingsTitle"] { CraLog.note("settings title \(label): \(settingsWindow?.title ?? "none")"); return true }
-        // settingsFocus=<label> (#2522): which responder holds keyboard focus in Settings ("window" when nothing is
-        // focused) and the title-bar search button's frame and focus-ring fit.
+        // settingsFocus=<label> (#2522): which responder has focus and whether Settings search is open.
         if let label = dict["settingsFocus"] {
             guard let w = settingsWindow, let c = settingsController else {
                 CraLog.note("settings focus \(label): none")
                 return true
             }
             let responder = w.firstResponder === w ? "window" : w.firstResponder.map { NSStringFromClass(type(of: $0)) } ?? "none"
-            let f = c.debugSearchButtonFrame
-            let fits = SettingsWindowFrame.focusRingFits(f, windowWidth: w.frame.width, titleBarHeight: SettingsMetrics.tabBarTop) ? 1 : 0
-            CraLog.note(String(format: "settings focus %@: responder=%@ search=%.0f,%.0f,%.0fx%.0f fits=%d",
-                               label, responder, f.minX, f.minY, f.width, f.height, fits))
+            CraLog.note("settings focus \(label): responder=\(responder) searching=\(c.debugSearching ? 1 : 0) expanded=\(c.debugExpanded)")
             return true
         }
         if let v = dict["memberCardPoint"] {

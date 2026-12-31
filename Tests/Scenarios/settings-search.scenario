@@ -3,6 +3,7 @@
 # picking a result opens its tab and page with Settings on it. "little window" finds Tabs & Links' rows first; "peek every"
 # finds the switch that lets Peek open from every tab; a query with no match finds nothing.
 budget rss=600 stalls50=10
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 cra://open?url=${PAGE}?n=search
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1

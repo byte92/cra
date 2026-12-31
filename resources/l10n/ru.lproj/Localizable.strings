@@ -1513,6 +1513,8 @@
 "A page or an extension’s" = "Сайт или страница расширения";
 "a new tab with your page" = "новая вкладка с вашей страницей";
 "%@: ⌘T opens %@" = "%@. По сочетанию ⌘T открывается %@";
+"Account & Sync" = "Учётная запись и синхронизация";
+"Search Results" = "Результаты поиска";
 "Search Settings (⌘F)" = "Поиск настроек (⌘F)";
 "Search Settings" = "Поиск настроек";
 "Search every setting" = "Поиск по всем настройкам";

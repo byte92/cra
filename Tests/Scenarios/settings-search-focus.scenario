@@ -1,9 +1,10 @@
-# Opening Settings search by shortcut or by its magnifier puts the first typed letter in the field.
+# Opening Settings search by shortcut puts the first typed letter in the field.
 # Return must take us to the matching setting without a second click.
 # Reproduced on macOS 27.2.1 (26B131): both result checks failed before the focus fix.
 requires screen
 env CRA_TEST_BACKGROUND=0
 env CRA_TEST_INPUT_WINDOW=front
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 cra://debug?activate=1
 cra://debug?settingsPane=design
 wait 1
@@ -14,10 +15,27 @@ cra://debug?key=e,14,0
 cra://debug?key=k,40,0
 cra://debug?key=%0D,36,0
 expect-log settings search: showed tabs/views, lit Peek at links to other sites in every tab
+# The previous title-bar button is gone. Only the field above the sidebar accepts a click.
 cra://debug?clickAt=843,14
+until-log cra://debug?settingsFocus=corner settings focus corner: responder=.* searching=0 expanded=tabs
+cra://debug?clickAt=90,58
+until-log cra://debug?settingsFocus=sidebar settings focus sidebar: responder=.*FieldEditor searching=1
+cra://debug?key=%1B,53,0
+until-log cra://debug?settingsFocus=cancel settings focus cancel: responder=.* searching=0 expanded=tabs
+# The same field opens and closes with ⌘F, and Escape dismisses it too.
+cra://debug?key=f,3,1048576
+until-log cra://debug?settingsFocus=opened settings focus opened: responder=.*FieldEditor searching=1
+cra://debug?key=f,3,1048576
+until-log cra://debug?settingsFocus=toggled settings focus toggled: responder=.* searching=0
+cra://debug?key=f,3,1048576
+until-log cra://debug?settingsFocus=again settings focus again: responder=.*FieldEditor searching=1
+cra://debug?key=%1B,53,0
+until-log cra://debug?settingsFocus=escaped settings focus escaped: responder=.* searching=0
+cra://debug?key=f,3,1048576
 cra://debug?key=e,14,0
 cra://debug?key=d,2,0
 cra://debug?key=g,5,0
 cra://debug?key=e,14,0
 cra://debug?key=%0D,36,0
 expect-log settings search: showed design/pages, lit Page edges
+until-log cra://debug?settingsFocus=picked settings focus picked: responder=.* searching=0 expanded=design

@@ -1,7 +1,6 @@
-# Settings is Arc's window (Arc 1.172.2, measured 11 and 12 Nov 2026, GitHub #372): a toolbar of tabs, and it
-# opens on the first tab every time it is opened, not on the one used last. Since Pacct's layout (11 Dec 2026) it is
-# 864 × 650: Arc's 684 wide page beside the list of pages a tab like Design has down its left. The old pane names,
-# which scenarios and the command bar's "Search Settings…" use, open the page that holds their rows now.
+# Settings opens on the first sidebar item each time (#372). At 864 × 650 the sidebar and divider leave
+# 684 points for the page, including when a category has no subpages. The old pane names used by scenarios
+# and the command bar's "Search Settings…" still open the page that holds their rows.
 budget rss=600 stalls50=20
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 cra://open?url=${PAGE}?n=kept

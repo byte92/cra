@@ -1,12 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Geometry of Arc 1.172.2's Settings window, measured on 11 and 12 Nov 2026 from its window captures and
-/// accessibility tree (GitHub #372): 684 × 650 pt, a toolbar of tabs from y 32 to 88, a body of 562 pt under it,
-/// cards 556 pt wide with a 64 pt margin.
+/// Keep Arc's page width and the original 650 pt opening height (#372, #2138).
 enum SettingsMetrics {
-    /// Arc's 684 × 650, wider by the list of pages down the left of a tab that has them (and its hairline), so the
-    /// page beside the list is Arc's width and every pane is laid out as in Arc's window (Pacct's mockups, 11 Dec 2026).
     static let pageWidth: CGFloat = 684
     // Size once across all tabs so switching pages never moves the divider. Keep the original
     // width for short names and let the existing text scaling handle exceptionally long ones.
@@ -18,20 +14,16 @@ enum SettingsMetrics {
     static func listWidth(for titles: [String]) -> CGFloat {
         let font = NSFont.systemFont(ofSize: pageTitleSize)
         let longest = titles.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
-        // Two 10 pt insets on each side, the chevron (up to 9 pt) and 6 pt on each side of the gap before it.
+        // Two 10 pt list insets, 34 pt to align with the category name and 7 pt at the trailing edge.
         return min(204, max(179, ceil(longest) + 61))
     }
 
     /// The size it opens at, and the shortest it gets: it can be dragged taller, unlike Arc's (Discussion #2138).
     static let windowSize = CGSize(width: pageListWidth + 1 + pageWidth, height: 650)
-    /// The tabs sit 32 pt down (under the title bar); the selected one's pill is 47 pt tall and the bar ends,
-    /// with its hairline, at y 88.
-    static let tabBarTop: CGFloat = 32
-    static let tabBarHeight: CGFloat = 56
-    static let tabPillHeight: CGFloat = 47
-    static let tabMinWidth: CGFloat = 55
-    static let tabCorner: CGFloat = 7
-    /// Cards sit 64 pt from the window's sides, 20 pt below the bar.
+    /// Keep the page viewport at the same height as before the toolbar moved into the sidebar.
+    static let headerHeight: CGFloat = 89
+    static let tabCorner: CGFloat = 9
+    /// Cards sit 64 pt from the sides of the page, 20 pt below the heading.
     static let paneInset: CGFloat = 64
     static let paneTop: CGFloat = 20
     static let paneBottom: CGFloat = 20
@@ -41,25 +33,21 @@ enum SettingsMetrics {
     static let controlHeight: CGFloat = 24
 }
 
-/// What a row in the list of pages holds: the page's name and the chevron.
+/// A child in the sidebar, aligned with its category's title.
 struct SettingsPageLabel: View {
     let title: String
     let selected: Bool
 
     var body: some View {
-        HStack(spacing: 6) {
-            // Names longer than the widest allowed list can still shrink to fit.
-            Text(title).font(.system(size: SettingsMetrics.pageTitleSize)).lineLimit(1).minimumScaleFactor(0.8)
-                .foregroundStyle(selected ? Color.primary : Color.secondary)
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.system(size: SettingsMetrics.pageChevronSize, weight: .semibold))
-                .foregroundStyle(.tertiary)
-        }
-        .padding(.horizontal, 10)
+        Text(title)
+            .font(.system(size: SettingsMetrics.pageTitleSize, weight: selected ? .semibold : .regular))
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 34).padding(.trailing, 7)
     }
 }
 
-/// The tab bar's look for the macOS Cra runs on (SettingsTabBarLook, #2158). cra://debug?settingsTabLook=27|26|system
+/// The sidebar selection style for the macOS Cra runs on (SettingsTabBarLook, #2158). cra://debug?settingsTabLook=27|26|system
 /// draws another release's look, so the macOS 27 one can be seen and checked on an older Mac.
 @MainActor @Observable
 final class SettingsTabLookSetting {
@@ -72,13 +60,8 @@ final class SettingsTabLookSetting {
     @ObservationIgnored var drawn = "-"
 }
 
-/// Arc's Settings colours as they read in its window captures (raw Display P3 bytes, dark and light). The
-/// window follows the system appearance. Victor (12 Nov 2026): not Arc's navy; the window keeps the
-/// system's window colour Cra's Settings had before, with the cards and hairlines laid over it as before.
+/// System window and control colours, with separate tints for light and dark appearances.
 enum SettingsPalette {
-    private static func p3(_ r: Int, _ g: Int, _ b: Int) -> NSColor {
-        NSColor(displayP3Red: CGFloat(r) / 255, green: CGFloat(g) / 255, blue: CGFloat(b) / 255, alpha: 1)
-    }
     private static func dynamic(dark: NSColor, light: NSColor) -> NSColor {
         NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light }
     }
@@ -86,13 +69,12 @@ enum SettingsPalette {
     private static func black(_ a: CGFloat) -> NSColor { NSColor.black.withAlphaComponent(a) }
 
     static let window = NSColor.windowBackgroundColor
-    /// The hairline under the tabs.
+    /// The hairline beside the sidebar.
     static let tabLine = dynamic(dark: white(0.08), light: black(0.08))
     static let card = dynamic(dark: white(0.05), light: white(0.6))
     /// Card border and the hairlines between rows.
     static let hairline = dynamic(dark: white(0.1), light: black(0.1))
-    static let selectedTab = dynamic(dark: white(0.1), light: p3(255, 255, 255))
-    static let selectedTabBorder = dynamic(dark: white(0.12), light: p3(255, 255, 255))
+    static let searchField = dynamic(dark: black(0.24), light: white(0.65))
     /// A chosen row of a list (the profiles).
     static let selectedRow = dynamic(dark: white(0.1), light: black(0.06))
 }
@@ -408,7 +390,7 @@ final class SettingsRowMount {
     static var windowHeight = SettingsMetrics.windowSize.height
     /// The part of the window a page shows in.
     private static var visibleHeight: Double {
-        Double(windowHeight - SettingsMetrics.tabBarTop - SettingsMetrics.tabBarHeight)
+        Double(windowHeight - SettingsMetrics.headerHeight)
     }
 }
 

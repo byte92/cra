@@ -23,13 +23,15 @@ final class SidebarStore {
     func focusedSpaceID(window: UUID) -> UUID { UUID() }
 }
 
-/// Waits of a minute and more pass ten times as fast, and what repeats every minute does every two seconds; `now` jumps
-/// as the test says.
+/// What repeats every minute does every two seconds; `now` jumps as the test says. Waits of a minute and more pass ten
+/// times as fast only once `hurries`: before that, the staged copy's first run was stopped after 6 s instead of a minute,
+/// and a slow Mac didn't see it in time (CI, 31 Dec 2026).
 @MainActor
 final class FastClock: Scheduler {
     var ahead: TimeInterval = 0
+    var hurries = false
     var now: Date { Date().addingTimeInterval(ahead) }
-    private func scaled(_ t: TimeInterval) -> TimeInterval { t >= 60 ? t / 10 : t }
+    private func scaled(_ t: TimeInterval) -> TimeInterval { hurries && t >= 60 ? t / 10 : t }
     func after(_ delay: TimeInterval, _ work: @escaping @MainActor () -> Void) -> ScheduledWork { LiveScheduler.shared.after(scaled(delay), work) }
     func every(_ interval: TimeInterval, _ work: @escaping @MainActor () -> Void) -> ScheduledWork { LiveScheduler.shared.every(interval >= 60 ? interval / 30 : interval, work) }
 }
@@ -171,7 +173,8 @@ enum UpdateNewestTests {
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { updater.prewarmer.craQuits() }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 50) { Report.line("timeout, phase \(updater.phase)"); exit(1) }
+        // Reached only by one that fails: on a busy Mac the download alone has taken 50 s.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 120) { Report.line("timeout, phase \(updater.phase)"); exit(1) }
         NSApplication.shared.run()
     }
 
@@ -232,7 +235,8 @@ enum UpdateNewestTests {
             updater.act(on: updater.notice!)
             await wait("never") { false }
         case "lost":
-            // 1002 can't be downloaded at first.
+            // 1002 can't be downloaded at first; the next try is a minute later.
+            clock.hurries = true
             Report.move("next.xml", "appcast.xml")
             Report.move("1002.zip", "held.zip")
             clock.ahead = 8 * 3600

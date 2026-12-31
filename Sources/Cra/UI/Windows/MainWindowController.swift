@@ -242,6 +242,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// front (`refresh` ends it). Never saved: a relaunch holds it open again (#2297).
     var sidebarHiddenInEmptySpace: UUID?
     var selectedTab: SidebarItem? { store.selectedTab(window: windowID) }
+    /// The tab in front is empty and takes the next page asked for (EmptyTab).
+    var selectedTabWaitsForPage: Bool { selectedTabID.map(store.waitsForPage) ?? false }
     var sidebarVisible: Bool {
         get { store.window(windowID).sidebarVisible }
         set { store.updateWindow(windowID) { $0.sidebarVisible = newValue } }

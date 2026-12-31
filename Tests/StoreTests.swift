@@ -164,6 +164,7 @@ enum StoreTests {
             { folderSystemSymbols() },
             { moveTabToSpace() },
             { pinnedTabKeepsItsPageWhenMoved() },
+            { blankFavoriteKeepsItsPage() },
             { moveTabUpAndDown() },
             { moveTabToFolder() },
             { moveFolderToSpace() },
@@ -5938,6 +5939,25 @@ enum StoreTests {
         store.moveItem(tab.id, to: space.todayContainerID, index: 0)
         store.moveItem(tab.id, to: space.pinnedContainerID, index: 0)
         expect(home() == "https://example.com/away", "from Today, pinning makes the page it is on its pinned page")
+    }
+
+    // promise: #3237
+    /// A Favorite kept at about:blank is a page of its own: the first page loaded in it became the page it was saved at,
+    /// and about:blank was gone for good.
+    @MainActor
+    private static func blankFavoriteKeepsItsPage() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        let space = store.space(store.focusedSpaceID)!
+        let tab = store.createTab(url: "about:blank")
+        expect(store.waitsForPage(tab.id), "a Today tab at about:blank takes the next page")
+        store.moveItem(tab.id, to: space.favoritesContainerID, index: nil)
+        expect(!store.waitsForPage(tab.id), "a Favorite at about:blank takes no page asked for in a new tab")
+        store.updateTab(tab.id, url: "https://example.com/away", title: "Away")
+        expect(store.item(tab.id)?.tab?.savedURL == "about:blank", "and stays saved at about:blank when a page loads in it")
+        let blank = store.createTab(url: "")
+        store.moveItem(blank.id, to: space.pinnedContainerID, index: nil)
+        store.updateTab(blank.id, url: "https://example.com/first", title: "First")
+        expect(store.item(blank.id)?.tab?.savedURL == "https://example.com/first", "a pinned tab with no address still takes its first page as home")
     }
 
     // promise: #86

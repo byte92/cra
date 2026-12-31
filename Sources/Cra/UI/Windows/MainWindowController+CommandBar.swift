@@ -54,7 +54,7 @@ extension MainWindowController {
             return
         }
         // An empty split pane gets Arc's "Search or Enter URL…" bar; the result fills the pane.
-        let fillingEmptyPane = selectedTab?.isEmptyTab == true
+        let fillingEmptyPane = selectedTabWaitsForPage
         commandBarEmptyPane = fillingEmptyPane ? selectedTabID : nil
         // A Chromium page's address is shown as cra:// (#944); Return opens it again as chrome://.
         let prefill = mode == .editURL && !fillingEmptyPane ? selectedTab?.tab.map { ChromePageAddress.display($0.url) } : nil
@@ -360,7 +360,7 @@ extension MainWindowController {
             case .openApp, .refuse: return
             case .search: url = commandBar.engine.searchURL(typed); entered = false
             }
-            let fillsEmptyPane = !unlocked && selectedTab?.isEmptyTab == true
+            let fillsEmptyPane = !unlocked && selectedTabWaitsForPage
             // The home page's New Tab: a new tab, whose address Air Traffic Control may send elsewhere (#3024).
             let onHomePage = fillsEmptyPane && mode == .newTab && onEmptyHomeTab
             if opensTypedNewTab(url, fillsSelected: mode == .editURL || fillsEmptyPane) { return }

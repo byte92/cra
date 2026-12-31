@@ -138,7 +138,8 @@ check() {
   else
     echo "FAILED: $mode: missing '${steps[$i]:-no window for an update nobody asked for}'. It reported:"
     sed 's/^/    /' "$d/report.txt"
-    tail -12 "$d/out.txt" | sed 's/^/    | /'
+    # Without the line that comes every second, which hid all the others.
+    grep -v "automatic update waits: a test runs" "$d/out.txt" | tail -30 | sed 's/^/    | /'
     return 1
   fi
 }

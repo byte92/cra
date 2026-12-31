@@ -1707,7 +1707,7 @@ extension SidebarStore {
         if let url, !url.isEmpty, url != "about:blank" {
             t.url = url
             // A pinned tab that never had a page (a new pane of a pinned split) takes its first one as home.
-            if !isPinned(id) || t.savedURL.isEmpty || t.savedURL == "about:blank" { t.savedURL = url }
+            if !isPinned(id) || EmptyTab.waitsForPage(url: t.savedURL, pinned: true, inSplit: splitContaining(id) != nil) { t.savedURL = url }
             t.faviconKey = FaviconKey.key(after: t.faviconKey, goingTo: url)
         }
         if let liveURL = t.liveItemURL, LiveItemPage.shows(t.url, item: liveURL) {
@@ -2416,6 +2416,12 @@ extension SidebarStore {
     func splitContaining(_ tabID: UUID) -> SidebarItem? {
         guard let p = items[tabID]?.parentID, let parent = items[p], parent.isSplit else { return nil }
         return parent
+    }
+
+    /// The tab is empty and takes the next page asked for (EmptyTab): not a Favorite kept at about:blank (#3237).
+    func waitsForPage(_ id: UUID) -> Bool {
+        guard let tab = items[id]?.tab else { return false }
+        return EmptyTab.waitsForPage(url: tab.url, pinned: isPinned(id), inSplit: splitContaining(id) != nil)
     }
 
     /// The panes shown when `tabID` is selected: its split's children in pane

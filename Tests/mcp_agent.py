@@ -587,7 +587,7 @@ try:
     check("dismissing the re-prompted agent closes its connection", eventually(lambda: auto.proc.poll() is not None))
 
     advertised = client.call("tools/list")["result"]["tools"]
-    check("40 tools advertised (history off)", len(advertised) == 40 and any(t["name"] == "page_mock" for t in advertised) and any(t["name"] == "tab_handoff" for t in advertised) and any(t["name"] == "browser_headers" for t in advertised), [tool["name"] for tool in advertised])
+    check("42 tools advertised (history off)", len(advertised) == 42 and any(t["name"] == "page_mock" for t in advertised) and any(t["name"] == "tab_handoff" for t in advertised) and any(t["name"] == "browser_headers" for t in advertised), [tool["name"] for tool in advertised])
     command("cra://debug?mcpScripts=off")
     eventually(lambda: len(client.call("tools/list")["result"]["tools"]) == 37)
     off_names = [t["name"] for t in client.call("tools/list")["result"]["tools"]]
@@ -597,7 +597,7 @@ try:
           and "page_mock is off" in failure(client.tool("page_mock", tabId="x", action="list"))
           and "browser_headers is off" in failure(client.tool("browser_headers", action="list")))
     command("cra://debug?mcpScripts=on")
-    eventually(lambda: len(client.call("tools/list")["result"]["tools"]) == 40)
+    eventually(lambda: len(client.call("tools/list")["result"]["tools"]) == 42)
     def js(tab, expression):
         return value(client.tool("page_evaluate", tabId=tab, expression=expression))["result"].get("value")
     def events(tab):

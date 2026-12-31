@@ -266,8 +266,8 @@ up the builds of a run that was cancelled or got no runner. The daily run builds
 
 On a pull request, CI's debug build also runs the scenarios the change adds or edits, and for MCP
 code (`Sources/Cra/Services/MCP*`, CraCore's `MCP*`, `Sources/CraCLI/`) the real-app suites
-`Tests/mcp_integration.py`, `mcp_extended.py`, `mcp_agent.py`, `mcp_events.py` and `mcp_cli.py`
-(`scripts/ci-changes.sh` picks them). Neither blocks yet; their results are in the build job's
+`Tests/mcp_integration.py`, `mcp_extended.py`, `mcp_agent.py`, `mcp_events.py`,
+`mcp_local.py` and `mcp_cli.py` (`scripts/ci-changes.sh` picks them). Neither blocks yet; their results are in the build job's
 summary, so a reviewer reads them there before running them again on a Mac.
 It also runs the scenarios `Tests/scenario-paths.tsv` maps to code the change touches (content
 blocking runs the blocked-frame and filter-list scenarios), since a PR rarely edits the scenarios

@@ -52,6 +52,8 @@ struct MCPAgentPresenceTests {
         for tool in ["page_mock", "browser_headers"] {
             for action in ["list", "clear", "set"] { calls.append((tool, ["action": action], nil)) }
         }
+        for action in ["list", "remove", "add"] { calls.append(("page_init_script", ["action": action], nil)) }
+        for action in ["start", "stop", "replay", "status"] { calls.append(("page_recording", ["action": action], nil)) }
         for action in ["set", "delete"] { calls.append(("site_notes", ["action": action], nil)) }
         for call in calls {
             L10n.using(L10nCatalog(language: L10nCatalog.pseudoLanguage, strings: [:])) {

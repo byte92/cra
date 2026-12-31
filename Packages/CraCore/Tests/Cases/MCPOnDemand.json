@@ -19,8 +19,8 @@
   {"name": "from the tests 2", "in": {"line":"eyJpZCI6InR3byIsImpzb25ycGMiOiIyLjAiLCJtZXRob2QiOiJ0b29sc1wvY2FsbCIsInBhcmFtcyI6eyJuYW1lIjoicGFnZV9jbGljayJ9fQ=="}, "out": "eyJpZCI6InR3byIsImpzb25ycGMiOiIyLjAiLCJyZXN1bHQiOnsiY29udGVudCI6W3sidGV4dCI6IkNyYSBjbG9zZWQgYmVmb3JlIGl0IGFuc3dlcmVkIChpdCBxdWl0IG9yIHJlc3RhcnRlZCksIHNvIHRoaXMgbWF5IG9yIG1heSBub3QgaGF2ZSBoYXBwZW5lZC4gVGhlIG5leHQgY2FsbCBjb25uZWN0cyB0byBDcmEgYWdhaW46IGxvb2sgYXQgdGhlIHBhZ2UgYmVmb3JlIHlvdSByZXBlYXQgaXQuIiwidHlwZSI6InRleHQifV0sImlzRXJyb3IiOnRydWUsInN0cnVjdHVyZWRDb250ZW50Ijp7ImVycm9yIjp7ImNvZGUiOiJmYWlsZWQifX19fQ=="}
 ]},
 {"id": "MCPOnDemand.disabledTools(settings:)", "takes": [["settings", "Data?"]], "gives": "Set<String>", "cases": [
-  {"name": "edge 1", "in": {"settings":null}, "out": ["browser_headers","browser_repl","history_search","page_evaluate","page_mock"]},
-  {"name": "edge 2", "in": {"settings":"My41"}, "out": ["browser_headers","browser_repl","history_search","page_evaluate","page_mock"]},
+  {"name": "edge 1", "in": {"settings":null}, "out": ["browser_headers","browser_repl","history_search","page_evaluate","page_init_script","page_mock","page_recording"]},
+  {"name": "edge 2", "in": {"settings":"My41"}, "out": ["browser_headers","browser_repl","history_search","page_evaluate","page_init_script","page_mock","page_recording"]},
   {"name": "from the tests 1", "in": {"settings":"eyJhbGxvd3NTY3JpcHRzIjp0cnVlLCJhbGxvd3NIaXN0b3J5Ijp0cnVlfQ=="}, "out": ["browser_repl"]},
   {"name": "from the tests 2", "in": {"settings":"eyJhbGxvd3NTY3JpcHRzIjp0cnVlLCJhbGxvd3NIaXN0b3J5Ijp0cnVlLCJhbGxvd3NSZXBsIjp0cnVlfQ=="}, "out": []}
 ]},

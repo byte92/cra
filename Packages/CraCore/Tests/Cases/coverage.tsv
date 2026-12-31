@@ -349,9 +349,14 @@ MCPHandoff.swift	MCPHandoffWaiterRegistry.takeAll()	MCPHandoffWaiterRegistry sho
 MCPHandoff.swift	MCPHandoffWaiterRegistry.takeForClient(_:)	MCPHandoffWaiterRegistry shows none of what it holds
 MCPHandoff.swift	MCPHandoffWaiterRegistry.takeForOwner(_:)	MCPHandoffWaiterRegistry shows none of what it holds
 MCPHandoff.swift	MCPHandoffWaiterRegistry.takeForTab(_:)	MCPHandoffWaiterRegistry shows none of what it holds
+MCPInitScript.swift	MCPInitScriptStore.add(script:tabURL:ownerID:)	Result has no written form here
+MCPInitScript.swift	MCPInitScriptStore.remove(id:ownerID:)	Result has no written form here
 MCPInputPlan.swift	MCPInputPlan.ContextMenuSuppressionTracker.activeCount	a generic type
 MCPInputPlan.swift	MCPInputPlan.ContextMenuSuppressionTracker.arm(for:)	part of a generic type
 MCPInputPlan.swift	MCPInputPlan.ContextMenuSuppressionTracker.shouldClear(token:for:)	part of a generic type
+MCPLocator.swift	MCPLocator.find(in:)	no input it takes was found
+MCPLocator.swift	MCPLocator.matches(role:name:)	no input it takes was found
+MCPLocator.swift	MCPLocator.message(_:timeoutMs:)	no input it takes was found
 MCPMock.swift	MCPMockStore.clear(arguments:tabURL:)	Result has no written form here
 MCPMock.swift	MCPMockStore.set(arguments:tabURL:ownerID:)	Result has no written form here
 MCPNetwork.swift	MCPNetworkLog.DetailPlan.buildPayload(allowsScripts:includeBody:fetchedRequestPostData:requestBodyFetchFailed:fetchedResponseBody:responseBodyFetchFailed:)	MCPNetworkLog.DetailPlan has no public initializer
@@ -375,6 +380,7 @@ MCPOnDemand.swift	MCPUnanswered.takeBack(_:)	MCPUnanswered shows none of what it
 MCPOpenInView.swift	MCPOpenInView.open(windowless:select:clean:activate:showsWork:behind:)	reads or writes files
 MCPPeerIdentity.swift	MCPPeerIdentity.deletedBridge(selfIdentity:kernel:signature:codeDirectoryHash:certificateTeam:)	no input it takes was found
 MCPProtocol.swift	MCPProtocol.windowlessRefusal(owner:owners:)	generic (some)
+MCPRecording.swift	MCPRecorder.event(_:_:)	uses the network
 MCPReferences.swift	MCPReferenceLabels.record(_:role:name:)	MCPReferenceLabels shows none of what it holds
 MCPReferences.swift	MCPReferenceLabels.refresh(document:references:)	MCPReferenceLabels shows none of what it holds
 MCPReferences.swift	MCPReferenceLabels.subscript(_:)	a subscript of a class
@@ -393,6 +399,8 @@ MCPReplProcess.swift	MCPReplProcess.sampleFootprintBytes()	MCPReplProcess is a c
 MCPReplProcess.swift	MCPReplProcess.sendKill()	MCPReplProcess is a class
 MCPReplProcess.swift	MCPReplProcess.start()	MCPReplProcess is a class
 MCPReplProcess.swift	MCPReplProcess.tryBeginCommit()	MCPReplProcess is a class
+MCPReplay.swift	MCPReplay.payload(status:)	no input it takes was found
+MCPReplay.swift	MCPReplay.socketScript()	no input it takes was found
 MCPRequestURLMap.swift	MCPRequestURLMap.subscript(_:)	a subscript of a class
 MCPScreenshot.swift	MCPScreenshot.captureGuarded(expectedDocument:currentDocument:expectedViewport:currentViewport:capture:onCaptureFailure:finish:)	waits for something (async)
 MCPScreenshot.swift	MCPScreenshot.plan(rect:dpr:options:)	Result has no written form here

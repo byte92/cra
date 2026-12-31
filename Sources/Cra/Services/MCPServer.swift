@@ -176,7 +176,7 @@ extension MCPServer {
     /// Agents the user answered, remembered by identity (MCPAgents). Settings lists and forgets them.
     var agents: [MCPAgent] { settings.agents }
 
-    /// page_evaluate and page_mock: off unless the user turns them on, since a script can read anything a page
+    /// page_evaluate, page_mock, page_init_script and page_recording: off unless the user turns them on, since a script can read anything a page
     /// holds, passwords Chromium filled in included (an agent's click counts as the user's gesture), and mocks
     /// control responses/headers that drive page scripts.
     var allowsScripts: Bool {
@@ -184,14 +184,14 @@ extension MCPServer {
         set {
             settings.allowsScripts = newValue
             if !newValue {
-                clearAllMocks()
+                clearAllOverrides()
                 revokeReplPermissions(reason: "JavaScript access was turned off.")
             }
         }
     }
 
-    private func clearAllMocks() {
-        for page in pages.values { page.clearMocks() }
+    private func clearAllOverrides() {
+        for page in pages.values { page.clearOverrides() }
         BrowserHeadersService.shared.clearAll()
     }
 
@@ -631,7 +631,7 @@ extension MCPServer {
         let peer = MCPPeer.of(socket: client)
         let protocolSession = MCPSession(serverVersion: MCPConnection.serverVersion())
         protocolSession.disabledTools = { [weak self] in
-            self?.effectiveDisabledTools ?? ["page_evaluate", "page_mock", "browser_headers", "history_search", "browser_repl"]
+            self?.effectiveDisabledTools ?? ["page_evaluate", "page_mock", "page_init_script", "page_recording", "browser_headers", "history_search", "browser_repl"]
         }
         protocolSession.offReason = { name in
             switch name {
@@ -639,6 +639,10 @@ extension MCPServer {
                 return "history_search is off. The user can turn on Settings ▸ AI ▸ Agents ▸ Let agents read your history."
             case "page_mock":
                 return MCPMock.disabledReason
+            case "page_init_script":
+                return MCPInitScript.disabledReason
+            case "page_recording":
+                return MCPRecording.disabledReason
             case "browser_headers":
                 return BrowserHeaders.disabledReason
             case "browser_repl":
@@ -989,7 +993,7 @@ extension MCPServer {
     /// when another agent comes.
     func releaseIdleConnections(now: Date? = nil) {
         guard clients.count >= MCPIdleRelease.nearlyFull else { return }
-        let mocking = pages.values.reduce(into: Set<UUID>()) { $0.formUnion($1.mockOwners) }
+        let mocking = pages.values.reduce(into: Set<UUID>()) { $0.formUnion($1.overrideOwners) }
         let quiet = connections.filter { !losesWithConnection($0.key, mocking: mocking) }.values.joined()
             .compactMap { client in clientChannels[client]?.quietSince.map { (id: client, since: $0) } }
         let asked = MCPIdleRelease.ask(open: clients.count, quiet: quiet, now: now ?? self.now)
@@ -1079,7 +1083,7 @@ extension MCPServer {
 
     private func clearSessionOverrides(for owner: UUID) {
         attachedTabsByOwner.removeValue(forKey: owner)
-        for page in pages.values { page.clearMocks(for: owner) }
+        for page in pages.values { page.clearOverrides(for: owner) }
         BrowserHeadersService.shared.clearRules(for: owner)
     }
 
@@ -1509,8 +1513,16 @@ extension MCPServer {
                     try cdp.check()
                     result = try transfers[id]!.run(name, arguments: arguments)
                 } else if MCPProtocol.inputTools.contains(name) {
+                    var arguments = arguments
+                    let locator = MCPLocator(arguments.removeValue(forKey: "locator"))
+                    let lookFor = MCPLocator.timeoutMs(arguments.removeValue(forKey: "timeoutMs") as? Int)
+                    let lookUntil = ContinuousClock.now.advanced(by: .milliseconds(lookFor))
                     let reference: (node: Int, document: String)?
-                    if let ref = arguments["ref"] as? String {
+                    if let locator {
+                        let found = try await page.locate(locator, timeoutMs: lookFor, until: lookUntil, cdp: cdp)
+                        arguments["ref"] = found.ref
+                        reference = found.reference
+                    } else if let ref = arguments["ref"] as? String {
                         resolvingRef = ref
                         reference = try await page.resolve(ref, cdp: cdp)
                     } else { reference = nil }
@@ -1520,20 +1532,24 @@ extension MCPServer {
                         targetReference = try await page.resolve(targetRef, cdp: cdp)
                     } else { targetReference = nil }
                     resolvingRef = nil
-                    let input = MCPInput(browser: browser, position: pointerPositions[id] ?? CGPoint(x: 8, y: 8), reference: reference, targetReference: targetReference, screenshotScale: page.screenshotScale, stageUploads: { [weak server = self] paths, canContinue in
-                        guard let self = server else { throw MCPCDP.Failure(message: "Upload staging is unavailable.") }
-                        if self.transfers[id] == nil {
-                            guard self.transfers.count < 16 else { throw MCPCDP.Failure(message: "File-transfer tab limit reached.") }
-                            self.transfers[id] = MCPTransfers(browser)
-                        }
-                        let transfer = self.transfers[id]!
-                        do { return try await transfer.stage(paths, canContinue: canContinue) }
-                        catch { if transfer.isEmpty, self.transfers[id] === transfer { self.transfers.removeValue(forKey: id) }; throw error }
-                    }, discardUploads: { [weak server = self] paths in
-                        server?.transfers[id]?.discard(paths)
-                        if server?.transfers[id]?.isEmpty == true { server?.transfers.removeValue(forKey: id) }
-                    }, canContinue: cdp.canContinue)
-                    if agentTabs[id] == nil { input.pointer = app.mainWindows.first { !$0.isIncognito && $0.browsers.runtime(for: id) != nil }?.agentPointer(for: id) }
+                    let makeInput = { (reference: (node: Int, document: String)?) -> MCPInput in
+                        let input = MCPInput(browser: browser, position: self.pointerPositions[id] ?? CGPoint(x: 8, y: 8), reference: reference, targetReference: targetReference, screenshotScale: page.screenshotScale, stageUploads: { [weak server = self] paths, canContinue in
+                            guard let self = server else { throw MCPCDP.Failure(message: "Upload staging is unavailable.") }
+                            if self.transfers[id] == nil {
+                                guard self.transfers.count < 16 else { throw MCPCDP.Failure(message: "File-transfer tab limit reached.") }
+                                self.transfers[id] = MCPTransfers(browser)
+                            }
+                            let transfer = self.transfers[id]!
+                            do { return try await transfer.stage(paths, canContinue: canContinue) }
+                            catch { if transfer.isEmpty, self.transfers[id] === transfer { self.transfers.removeValue(forKey: id) }; throw error }
+                        }, discardUploads: { [weak server = self] paths in
+                            server?.transfers[id]?.discard(paths)
+                            if server?.transfers[id]?.isEmpty == true { server?.transfers.removeValue(forKey: id) }
+                        }, canContinue: cdp.canContinue)
+                        if self.agentTabs[id] == nil { input.pointer = app.mainWindows.first { !$0.isIncognito && $0.browsers.runtime(for: id) != nil }?.agentPointer(for: id) }
+                        return input
+                    }
+                    var input = makeInput(reference)
                     let wantsChanges = MCPProtocol.changeTools.contains(name) && arguments["changes"] as? Bool != false
                     let before = wantsChanges ? await page.before(cdp) : nil
                     // Include currently hidden profiles so a permission change cannot make an old tab appear new.
@@ -1549,6 +1565,21 @@ extension MCPServer {
                     }
                     let beforeBlockerID = MCPPage.blocker(of: browser)?.id
                     result = await input.run(name: name, arguments: arguments)
+                    // A locator's element that wasn't ready (disabled, covered, swapped for a new one) is looked up again,
+                    // as long as nothing but pointer moves went in: a press is never repeated (#3223).
+                    while let locator, result["isError"] as? Bool == true, input.looksAgain, ContinuousClock.now < lookUntil, cdp.canContinue() {
+                        pointerPositions[id] = input.position
+                        do {
+                            try await Task.sleep(for: .milliseconds(MCPLocator.pauseMs))
+                            let found = try await page.locate(locator, timeoutMs: lookFor, until: lookUntil, cdp: cdp)
+                            arguments["ref"] = found.ref
+                            input = makeInput(found.reference)
+                        } catch {
+                            if before != nil { page.stopNetwork("watch") }
+                            throw error
+                        }
+                        result = await input.run(name: name, arguments: arguments)
+                    }
                     if let touched = input.touched {
                         // MCPFieldReadback is tab-scoped, including failed input attempts.
                         page.fields.touch(node: touched.node, document: touched.document, value: touched.value)
@@ -2339,7 +2370,7 @@ extension MCPServer {
         guard let window = id.flatMap({ tab in app.mainWindows.first { !$0.isIncognito && $0.browsers.runtime(for: tab) != nil } })
                 ?? app.mainWindows.first(where: { $0.windowID == app.store.lastNormalWindowID && !$0.isIncognito }) else { return }
         let url = id.flatMap { agentTabs[$0]?.browser.currentURL ?? app.runtime(for: $0)?.browser.currentURL ?? app.store.mcpTab($0)?.tab?.url }
-        let target = id.flatMap { tab in (arguments["ref"] as? String).flatMap { pages[tab]?.name(of: $0) } }
+        let target = id.flatMap { tab in (arguments["ref"] as? String).flatMap { pages[tab]?.name(of: $0) } } ?? MCPLocator(arguments["locator"])?.name
         let noteSite = tool == "site_notes" ? (arguments["site"] as? String).flatMap(MCPSiteNotes.site) : nil
         let text = MCPAgentPresence.activity(agent: agent, tool: tool, arguments: arguments, target: target, site: noteSite ?? url.flatMap(MCPAgentPresence.site))
         // The tab's card in the sidebar says what the agent last did there (Settings ▸ AI ▸ Agents ▸ Agent card in the sidebar).
@@ -2979,6 +3010,10 @@ extension MCPServer {
             return "history_search is off. The user can turn on Settings ▸ AI ▸ Agents ▸ Let agents read your history."
         case "page_mock":
             return MCPMock.disabledReason
+        case "page_init_script":
+            return MCPInitScript.disabledReason
+        case "page_recording":
+            return MCPRecording.disabledReason
         case "browser_headers":
             return BrowserHeaders.disabledReason
         case "browser_repl":

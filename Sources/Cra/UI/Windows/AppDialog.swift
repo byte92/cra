@@ -204,12 +204,27 @@ extension AppDialog {
 
     func present(over parent: NSWindow, completion: @escaping (NSApplication.ModalResponse) -> Void) {
         guard DialogPanel.host(for: parent).attachedSheet == nil else {
+            CraLog.note("dialog not shown: its window has a sheet up")
             completion(.abort)
             return
         }
         self.completion = completion
         Self.presented = self
         prepareWindow(over: parent).show()
+    }
+
+    /// Runs `action` once the sheet over `parent` has gone, or now when there is none. A SwiftUI sheet told to close is
+    /// still the window's sheet for a while, past its `onDismiss` too, and `present` can't show a dialog until it isn't.
+    static func afterSheet(over parent: NSWindow, _ action: @escaping @MainActor () -> Void) {
+        let host = DialogPanel.host(for: parent)
+        guard host.attachedSheet != nil else { return action() }
+        final class Once { var observer: NSObjectProtocol? }
+        nonisolated(unsafe) let once = Once()
+        once.observer = NotificationCenter.default.addObserver(forName: NSWindow.didEndSheetNotification, object: host, queue: .main) { _ in
+            once.observer.map(NotificationCenter.default.removeObserver)
+            // On the next turn: AppKit is still taking this one down. Another sheet up by then is waited for as well.
+            DispatchQueue.main.async { afterSheet(over: parent, action) }
+        }
     }
 
     /// The dialog last presented, for `cra://debug?answerDialog=` and `updaterRelaunch=`.

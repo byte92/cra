@@ -757,7 +757,11 @@ extension AppDelegate {
                 // A second command can't: the command file is read every 0.15 s, so both can run before a frame (#1818).
                 if let s = dict["sample"].flatMap(Double.init) {
                     let start = CACurrentMediaTime()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + s) { [weak self] in
+                    // Strict: macOS puts an ordinary timer off while the app is in the background, as a test copy is, and on
+                    // GitHub's Macs the fold's reading came 145 ms late, after the fold.
+                    let timer = DispatchSource.makeTimerSource(flags: .strict, queue: .main)
+                    timer.schedule(deadline: .now() + s, leeway: .nanoseconds(0))
+                    let read: @MainActor () -> Void = { [weak self] in
                         let ms = Int(((CACurrentMediaTime() - start) * 1000).rounded())
                         let sidebar = self?.main.shell.sidebarHost as? SidebarView
                         // The text as the window server shows it, pictured first: "… title ink=… alpha=… lit=… at=<ms>ms"
@@ -775,10 +779,16 @@ extension AppDelegate {
                             }
                         }
                     }
+                    timer.setEventHandler {
+                        timer.cancel()
+                        MainActor.assumeIsolated(read)
+                    }
+                    timer.resume()
                 }
             }
-            // nowPlaying=volume: drive the visible controls through AppKit and read the player model after the action.
-            if op == "volume" {
+            // nowPlaying=volumeAccess: drive the visible controls as VoiceOver does and read the player model after the action.
+            // Its own name: "volume" above presses the button itself, so each reading opened or folded the drawer.
+            if op == "volumeAccess" {
                 let controls = (main.shell.sidebarHost.accessibilityChildren() ?? []).compactMap { $0 as? NSAccessibilityProtocol }
                 if let button = controls.first(where: { $0.accessibilityRole() == .button && $0.accessibilityLabel() == "Adjust Tab Volume" }),
                    dict["action"] == "press" {

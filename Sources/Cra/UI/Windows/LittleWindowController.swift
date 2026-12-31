@@ -792,7 +792,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         }
         if !(b is WebKitBrowser) { heldFocus.focused(loading: b.isLoading, committed: b.hasCommittedLoad) }
         b.setFocused(true)
-        browsersBehind.putBack(clickedIfKey: true)
+        browsersBehind.putBack(clickedIfKey: true, littleWindow: window)
         // Focusing the page moves Chrome's hidden window over to this one (FollowWindow in the
         // engine's bridge.mm), and AppKit rebuilds the ordering group of the browser window it left:
         // the browser window rose over this one as it finished growing in (#500). It comes back on
@@ -822,9 +822,9 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     /// Chrome's hidden window out of it (#500): the browser window goes back as the window shows, as the page takes
     /// focus, once it has grown in and 300 ms later, then this window forgets it.
     func putBrowserWindowsBackOnceShown() {
-        browsersBehind.putBack(clickedIfKey: true)
+        browsersBehind.putBack(clickedIfKey: true, littleWindow: window)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-            self?.browsersBehind.putBack(clickedIfKey: true)
+            self?.browsersBehind.putBack(clickedIfKey: true, littleWindow: self?.window)
             self?.browsersBehind = .none
             self?.app.putWindowsBackInStrip()
             self?.app.linkHandled()

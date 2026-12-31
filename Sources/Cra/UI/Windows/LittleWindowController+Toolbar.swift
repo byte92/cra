@@ -171,6 +171,13 @@ extension LittleWindowController {
         case "in":
             barTracker.reset()
             apply(nil, animated: false)
+        // As the pointer brings it out and lets it go: it slides, and the traffic lights fade with it.
+        case "slideOut":
+            barTracker.bringOut()
+            apply(nil)
+        case "slideIn":
+            barTracker.reset()
+            apply(nil)
         // The keyboard focus on the bar's leftmost button that takes it, as Tab puts it there with Full
         // Keyboard Access (a Peek's bar), and away from the bar again.
         case "focus":
@@ -285,7 +292,7 @@ extension LittleWindowController {
     /// from 17 % on a spring (CraCore LittleWindowGrowth), no fade.
     func show() {
         guard let window, !hiddenWithSpace else { return }
-        browsersBehind.putBack(clickedIfKey: false)
+        browsersBehind.putBack(clickedIfKey: false, littleWindow: window)
         if isCard {
             // Arc's card is on screen at its size from its first frame (98 % of it, settling within
             // 100 ms), the bar already in it.

@@ -512,10 +512,14 @@ extension AppDelegate {
         }
         // mcpCursor=<label>[&tab=<text in its address>]: with tab=, the agent's pointer moves in that tab as an MCP click's
         // does, so its cursor shows (mcpWatched=on behind other apps); then "mcp cursor <label>: panels=<n>", the cursor
-        // panels on the front window, a dropped cursor's too: a closed tab's must leave none (#2213).
+        // panels on the front window, a dropped cursor's too: a closed tab's must leave none (#2213). press=1: it clicks
+        // there too; scroll=1: the page scrolls down under it.
         if let label = dict["mcpCursor"], let window = main.window {
             if let part = dict["tab"], let id = store.allTabs().first(where: { $0.tab?.url.contains(part) == true })?.id {
-                main.agentPointer(for: id)?.moved(to: CGPoint(x: 100, y: 100), duration: 0)
+                let pointer = main.agentPointer(for: id)
+                pointer?.moved(to: CGPoint(x: 100, y: 100), duration: 0)
+                if dict["press"] == "1" { pointer?.pressed() }
+                if dict["scroll"] == "1" { pointer?.scrolls(at: CGPoint(x: 100, y: 100), toward: CGVector(dx: 0, dy: 1)) }
             }
             CraLog.note("mcp cursor \(label): panels=\(AgentCursor.panels(over: window).count)"); return true
         }
@@ -591,11 +595,17 @@ extension AppDelegate {
             return true
         }
         // settingsClick=<button>: a click on that button of the page Settings shows, as a person's click arrives
-        // (DialogClick); "settings click <button>: clicked|not in sight" (#2650).
+        // (DialogClick), or of the sheet over it; "settings click <button>: clicked|not in sight" (#2650).
         if let button = dict["settingsClick"].map({ $0.removingPercentEncoding ?? $0 }) {
-            let clicked = settingsWindow.map { DialogClick.post(button, in: $0) } ?? false
+            let clicked = settingsWindow.map { DialogClick.post(button, in: $0.attachedSheet ?? $0) } ?? false
             let at = DialogClick.frames[button].map { NSStringFromRect($0) } ?? "no frame"
             CraLog.note("settings click \(button): \(clicked ? "clicked" : "not in sight (\(at) of \(NSStringFromSize(settingsWindow?.frame.size ?? .zero)))")")
+            return true
+        }
+        // settingsPick=<group> ▸ <title>: what a tap on that picture of the page Settings shows does; "settings pick <row>: picked|none".
+        if let row = dict["settingsPick"].map({ $0.removingPercentEncoding ?? $0 }) {
+            DialogClick.picks[row]?()
+            CraLog.note("settings pick \(row): \(DialogClick.picks[row] == nil ? "none" : "picked")")
             return true
         }
         // shareCra=1: Settings' first tab with its Share Cra with a Friend sheet up, as the card's button opens it;
@@ -1089,6 +1099,10 @@ extension AppDelegate {
         // importPreview=pick|show|folder|bottom|read: the import window's space step and its preview of the space, then
         // "import preview <action>: step=… favorites=… rows=… tall=… room=… at=…" (ImportWindowController.debugPreview).
         if let action = dict["importPreview"] { CraLog.note("import preview \(action): \(main.debugImportPreview(action))"); return true }
+        // importStep=<step>: the import window goes to that step the way its buttons do (ImportStep's names; none is pressed,
+        // so nothing is asked of macOS); importStep=working|done puts that state on every tile of the progress step.
+        // "import step <step>: <the step that is up>".
+        if let step = dict["importStep"] { CraLog.note("import step \(step): \(main.debugImportStep(step))"); return true }
         // importPrivacy=<label>: the import window goes to its privacy step and logs the width each row wants on one
         // line, and the rows that take a second one.
         if let label = dict["importPrivacy"] { CraLog.note("import privacy \(label): \(main.debugImportPrivacy())"); return true }
@@ -1251,7 +1265,9 @@ extension AppDelegate {
         // favoriteLayers=<label>: each favorite tile's size and any view or layer in it at another size, in grid order.
         if let label = dict["favoriteLayers"] {
             let tiles = visibleFavoriteTiles()
-            NSLog("Cra favorite layers %@: %@", label, tiles.enumerated().map { "tile\($0 + 1) \($1.debugOddFrames)" }.joined(separator: ", "))
+            // In cra.log, which a relaunched copy still writes (its standard output goes nowhere).
+            let layers = tiles.enumerated().map { "tile\($0 + 1) \($1.debugOddFrames)" }.joined(separator: ", ")
+            CraLog.note("Cra favorite layers \(label): \(layers)")
             return true
         }
         // favoriteClear=<label>: under Glass style ▸ Clear, each open favorite tile's ring and wash, "tile1 ring=<icon|soft|none>

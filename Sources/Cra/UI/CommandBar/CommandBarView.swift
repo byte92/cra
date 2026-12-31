@@ -937,7 +937,7 @@ private struct CommandBarSplash: View {
             .padding(margin)
             .blur(radius: blurRadius, opaque: false)
             .opacity(opacity)
-            .animation(.easeOut(duration: 1.2), value: blurRadius)
+            .motion(.easeOut(duration: 1.2), value: blurRadius)
             .onAppear {
                 blurRadius = 150
                 opacity = 0

@@ -225,6 +225,13 @@ wins over "Group links you ⌘-click". A loose pinned tab, a favorite and a live
 (`LinkTabPlacement.inPinnedFolder`). New Tab in Group (⌥⌘T) is offered with "Open folders on cards" off as well, so a
 new tab opens in the open tab's folder, a pinned one included, from the keyboard.
 
+Cra's own, not in Arc (Victor's yes, 30 Dec 2026, #3084; nothing we measured shows Arc doing it): a force click on a link, pressing deeper on a Force Touch trackpad,
+opens the Peek a ⇧-click there opens, under a switch of its own (Settings ▸ Tabs & Links ▸ Views ▸ "Force Touch to Peek",
+on by default, right below ⇧-click's; either works with the other off). The click ends as a ⇧-click as the press turns deep, in place of macOS's Look Up. With keys held, off a
+link, and in a Peek or a Little Window (where ⇧-click opens a new window) a force click does what it did.
+So it does everywhere while macOS's own setting (Trackpad ▸ Look up & data detectors) isn't a force click
+(`ForceClickPeek`, scenarios peek-force-click, peek-force-click-webkit and peek-force-click-macos-off).
+
 Cra's own, not in Arc (Victor's yes, 22 Dec 2026, #2420): Settings ▸ Tabs & Links ▸ Behavior ▸ "Open pinned tabs in Today",
 off by default. A plain click on a pinned tab opens its saved page in a new, selected Today tab, every time, also with "Reuse
 existing tabs" on, and the pinned tab stays as it was. A click with ⌘, ⇧, ⌃ or ⌥, a favorite and a pinned split keep Arc's
@@ -405,6 +412,11 @@ Off cards the drag is Arc's: the same stack with its count and its words floats 
 rows stay in place, dimmed, no gap opens, and Arc's line shows where they land (`SidebarDragGap.look`, scenario
 sidebar-drag-picked-stack).
 A link dragged in from a page keeps Arc's line.
+With Cards in Today only (Discussion #2536), under Open folders on cards and off by default, the groups in Today are on cards and
+pinned folders look and work as they do with cards off (`AppSettings.cards(inToday:)`, scenario folder-cards-today-only):
+Arc's row, menu and folder glyph, no color, and New Folder makes a pinned folder again. A drag is that of the section it
+is over: Arc's line in Pinned, Dia's gap in Today. A pinned folder moved to Today comes on a card with what it holds, and
+a group pinned goes off it; both keep their color for when they are back.
 
 On cards a group holds a group, a box in a box, in Today as in Pinned, as Dia's do. A folder let go in Today stays a
 group there, also one let go on a group in Today, where Arc unpacks it (`TabGroupEdits.unpacksIntoToday`). A group's
@@ -533,7 +545,10 @@ icon", off by default. Arc shows an extension's popup in a detached titled windo
 switch on it is a popover as in Safari and Chrome: the system's popover material, 12 pt corners, a 20 × 10 pt arrow whose
 tip is under the middle of the extension's button, the body centred under it and kept 4 pt inside the screen, no title
 bar, and it stays where it opened. It covers Chrome's popups and the window a popup's page opens in on a WebKit page or
-with no page (`ExtensionPopover`, scenario extension-popup-popover). Off, popups are Arc's window.
+with no page (`ExtensionPopover`, scenario extension-popup-popover). Off, popups are Arc's window. With the toolbar hidden
+(Victor's yes, 30 Dec 2026, GitHub #2434), an extension picked in the menu bar's Extensions menu has its popover under that
+menu's title (scenario extension-popup-extensions-menu-title). Its shortcut and the command bar have nothing to point at
+then, nor has the menu in full screen or with the menu bar hidden, so there it opens as Arc's window.
 
 Cra's own, not in Arc (after Dia, from Toni's screenshot of 30 Nov 2026): Settings ▸ Tabs ▸ "Tab card on hover"
 (`tabHoverCard`), off by default. A pointer resting on a tab row, the open one too, opens a card right of the sidebar,
@@ -649,7 +664,8 @@ in this sweep (Essential Shortcuts window, Library pages).
 - Live Calendar on a Google Calendar favorite (8 Nov, Victor's choice: a working version, as Arc's no longer reads):
   today's timeline on hover, the gear's Last fetch / Refresh / Disable Live Calendar, the favorite's Live Calendar ▸
   submenu (Show Hover Preview, Show Time to Next Meeting, Show Next Meeting Link ▸ Never … Ten Minutes Before), the
-  tile's countdown, a Join card from two minutes before a call, and Join Meeting ⌃⌘J.
+  tile's countdown under its icon ("in 2m", "6m ago"), a row under the favorites with the next meeting and Join from two
+  minutes before a call (Arc's look, June 2024 pictures, #3093), and Join Meeting ⌃⌘J.
 - Boosts: New Boost, the editor, Zap, CSS/JS code, Library ▸ Boosts, Window ▸ View Boosts…, the Advanced switch.
 - Window dragging from the top of webpages (Victor's choice, 7 Nov: on, as in Arc).
 - AppleScript, Arc's dictionary (Victor's choice, 7 Nov: like Arc, JavaScript off by default).

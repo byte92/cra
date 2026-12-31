@@ -15,6 +15,26 @@ caffeinate -d scripts/perf/rounds.sh build/perf/gate 2 before=/tmp/before/Cra.ap
 python3 scripts/perf/report.py build/perf/gate/*-[0-9]*
 ```
 
+`scripts/perf/slower.py` answers one question: is this build slower than the current release?
+
+```sh
+python3 scripts/perf/slower.py judge Tests/Speed/m2-max.json <the release's Cra.app> build/Cra.app build/perf/judge
+```
+
+It measures the new build three times and holds it to the saved baseline. A row is worse when every new run is worse than
+every baseline run and the median by more than 10 %. Rounds of one sitting drift together (the same 1.0.8 took 137 ms for a
+new window's first paint in one, 162 ms in the next), so a row that looks slower is measured again, the two builds in turn,
+and only what is slower both times counts. It exits 1 when something is. `measure`, `save` and `check` are its steps.
+
+`Tests/Speed/m2-max.json` is the baseline: Cra 1.0.8 as released, six rounds in two sittings on an M2 Max. A round takes
+about nine minutes on a Mac nobody uses.
+
+- `measure` starts at a load of up to half the cores: this Mac rests at four to five of its twelve.
+- A released app refuses a copy's test commands under its own signature. The baseline's was signed again ad hoc, with only
+  its `com.apple.security.*` entitlements; the code is the released one.
+- "start → window open" moved from 302 to 473 ms between rounds of the same build. A slower start shows only when it is
+  past the slowest of those, so look at that row by hand when a change touches launch.
+
 For growth over a long session, `scripts/perf/soak.sh` puts one copy through the same round of ordinary use over and
 over, back to one page each time, and reads its memory there; `scripts/perf/soak.py` prints the slope per round once the
 caches are warm, what a round wrote to disk and what a quiet minute costs. Run the two builds side by side, so they see

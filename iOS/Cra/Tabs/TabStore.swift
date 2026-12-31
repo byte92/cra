@@ -10,6 +10,8 @@ final class TabStore {
     private let files: PageFiles
     private var pages: [UUID: WebPage] = [:]
     private var openers = MobilePopupOpeners()
+    /// What the sites of a page let go kept for its tab (`letGo`), until the tab's next page takes it. In memory only.
+    private var sessions: [UUID: Data] = [:]
     private var snapshots: [UUID: UIImage] = [:]
     /// Locked tabs' pictures, blurred, while they are locked.
     private var blurred: [UUID: UIImage] = [:]
@@ -127,6 +129,7 @@ final class TabStore {
         if wasSelected, let opener, document.selected == opener { document.select(opener, now: now()) }
         openers.closed(id)
         pages[id] = nil
+        sessions[id] = nil
         removeFiles([id])
         changed()
     }
@@ -144,6 +147,7 @@ final class TabStore {
         if let page = pages[id] { saveHistory(of: page) }
         openers.closed(id)
         pages[id] = nil
+        sessions[id] = nil
         discardSnapshots(id)
         changed()
     }
@@ -218,6 +222,7 @@ final class TabStore {
             if let page = pages[id] { saveHistory(of: page) }
             openers.closed(id)
             pages[id] = nil
+            sessions[id] = nil
             discardSnapshots(id)
         }
         changed()
@@ -255,6 +260,22 @@ final class TabStore {
     func existingPage(_ id: UUID) -> WebPage? { pages[id] }
     /// Every tab's page that is loaded now.
     var loadedPages: [WebPage] { Array(pages.values) }
+
+    /// Lets `page` go while its tab stays open, its place saved for the tab's next page. One whose place can't be
+    /// saved stays: it would come back without its back and forward list.
+    @discardableResult
+    func letGo(of page: WebPage, session: Data?) -> Bool {
+        let id = page.tabID
+        guard pages[id] === page, let tab = document.tabs.first(where: { $0.id == id }) else { return false }
+        guard saveHistory(of: page), history(for: tab) != nil else { return false }
+        page.delegate = nil
+        pages[id] = nil
+        sessions[id] = session
+        return true
+    }
+
+    /// What `letGo` kept of the tab's sites, handed over once.
+    func takeSession(of id: UUID) -> Data? { sessions.removeValue(forKey: id) }
 
     // MARK: Pictures
 
@@ -388,14 +409,16 @@ final class TabStore {
     // MARK: Places in pages
 
     /// Keeps where `page` is, its scroll position and back and forward list, for when its tab's page is
-    /// made again (#656). Never an incognito tab's.
-    func saveHistory(of page: WebPage) {
+    /// made again (#656). Never an incognito tab's. False when there is nothing to keep, or it couldn't be written.
+    @discardableResult
+    func saveHistory(of page: WebPage) -> Bool {
         guard let tab = (document.tabs + document.archived).first(where: { $0.id == page.tabID }), !tab.isIncognito,
               page.webView.backForwardList.currentItem != nil, let url = page.webView.url?.absoluteString,
               let state = page.webView.interactionState as? Data,
               let data = try? JSONEncoder().encode(PageHistory(engine: .webKit, url: url, state: state,
-                                                              scrollY: Self.scrollY(of: page.webView), savedAt: now())) else { return }
-        try? data.write(to: files.history(page.tabID), options: .atomic)
+                                                              scrollY: Self.scrollY(of: page.webView), savedAt: now())) else { return false }
+        do { try data.write(to: files.history(page.tabID), options: .atomic) } catch { return false }
+        return true
     }
 
     /// How far down the page is scrolled, from its content's top.

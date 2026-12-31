@@ -18,6 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         engine.safariEngineCommand = { [weak self] in self?.main?.safariEngineCommandTitle }
         // Its extensions, as "Extension: <name>" rows (#1580).
         engine.extensionCommands = { [weak self] in self?.main?.extensionCommandItems ?? [] }
+        // The commands that can act in the window in front, the ones its menu doesn't dim (#3207).
+        engine.commandNeedMet = { [weak self] in self?.meets($0) ?? true }
         engine.groupMakerIcon = { [weak self] in self?.main?.keepsGroupMakerIcon($0, group: $1) ?? false }
         suggestionEngine = engine
         return engine
@@ -516,8 +518,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         CraBrowser.installViewSourceHandler()
         let dropsStartUpPage = { [weak self] (url: String, profile: String?) -> Bool in
             guard let self, HeadlessLaunch.dropsExtensionStartUpPages(headless: self.isHeadless),
-                  let pages = self.startUpPages,
-                  pages.drops(profile: profile, at: Date(), alreadyOpen: self.store.allTabs().contains(where: { $0.tab?.url == url })) else { return false }
+                  self.startUpPages?.drops(url, profile: profile, at: Date(),
+                                           alreadyOpen: self.store.allTabs().contains(where: { $0.tab?.url == url })) == true else { return false }
             NSLog("Cra: dropped start-up page from an extension (%@): %@", profile ?? "off the record", url)
             return true
         }
@@ -1016,6 +1018,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if let lastPressure, lastPressure != pressure { CraLog.note("memory pressure \(lastPressure.rawValue) → \(pressure.rawValue)") }
         lastPressure = pressure
         sweepForMemoryPressure(pressure)
+    }
+
+    /// Every window's loaded tabs that Unload Other Tabs would ask: none on screen in any window, and none an agent is using.
+    private func otherTabsToUnload() -> [(browsers: BrowserManager, tabs: [UUID])] {
+        let shown = Set(mainWindows.flatMap(\.browsers.onScreenTabIDs))
+        return mainWindows.map { w in
+            (w.browsers, w.browsers.tabsToUnload().filter { !shown.contains($0) && !MCPServer.shared.isUsing($0) })
+        }
+    }
+
+    /// Unload Other Tabs (Discussion #1308, TabSleepPolicy.unloadOthers): the pages of every window's other tabs.
+    private func unloadOtherTabs() {
+        let windows = otherTabsToUnload()
+        CraLog.note("unload other tabs: asks \(windows.reduce(0) { $0 + $1.tabs.count }) pages")
+        for w in windows { w.browsers.unloadOthers(w.tabs) }
     }
 
     private func agentPressure(_ pressure: PerfSystemSample.Pressure) -> MCPAgentTabReclaim.Pressure {
@@ -3057,21 +3074,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 && (store.settings.darkenWebsites || (dark && DarkWebsitesSetting.engineSupportsAdaptiveDark))
             item.state = eligible && url.map { store.settings.darkensSite(url: $0) } == true ? .on : .off
             return eligible
-        case "copyURLQuote", "savePageAs", "captureFullPage", "capturePortrait", "share", "installApp":
-            if let little = keyLittleWindow { return little.hasPage }
-            return store.selectedTabID != nil
         case "revealTab": return store.selectedTabID != nil
-        case "unloadTab": return keyLittleWindow == nil && store.selectedTabID != nil
-        // Reader reads the window's selected tab; a Little Window in front has none of its own (#1202).
-        case "readerMode": return keyLittleWindow == nil && store.selectedTabID != nil
         case "closeTab":
             // Arc shows Close Tab only while a tab is selected; ⌘W still closes the window (#279).
             item.isHidden = !FileMenu.shows("closeTab", tabSelected: store.selectedTabID != nil, cards: store.settings.folderCards)
         case "closeGroup":
             item.isHidden = !FileMenu.shows("closeGroup", tabSelected: store.selectedTabID != nil, cards: store.settings.folderCards)
-            return keyLittleWindow == nil && store.selectedTabID.flatMap { store.groupToClose(with: $0) } != nil
-        case "newProfile": return !main.isIncognito
-        case "clearArchive": return !store.archive.isEmpty
         case "resetSpaceTabs": return !main.isStandalone
         case "toggleDeveloperMode":
             let url = keyLittleWindow.map { $0.hasPage ? $0.currentURL : nil } ?? store.selectedTab?.tab?.url
@@ -3099,25 +3107,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return little != nil
         case "littleWindowOpenInMenu": return keyLittleWindow?.hasPage ?? false
         case "checkForUpdates": return SoftwareUpdater.shared.validateMenuItem(item)
-        case "closeSplitPane", "separateFromSplit", "flipSplitOrientation", "expandSplitPane":
-            return store.selectedTabID.flatMap { store.splitContaining($0) } != nil
-        case "addSplitView", "addRightSplit", "addBottomSplit": return store.selectedTabID != nil
-        case "editTheme", "renameSpace", "deleteSpace", "nextSpace", "previousSpace", "manageSpaces", "changeProfile": return !main.isStandalone
         case let id? where id == SpaceLockCommand.toggle || id == SpaceLockCommand.remove:
             let lock = spaceLockInFront
             return SpaceLockCommand.offers(id, state: lock.state, standalone: lock.standalone)
-        // A Blank Window has no favorites or pinned section to put a tab in (Arc).
-        case "favoriteTab", "newFolder", "resetTab": return !main.isBlank
         case let id? where LiveFolderPluginStore.shared.entry(forCommand: id) != nil: return !main.isStandalone
-        case "joinNextMeeting": return LiveCalendarClient.shared.nextCall()?.meetingURL != nil
-        case "closeLittleWindows": return !littleWindows.isEmpty
         case let id? where id.hasPrefix("moveTabToSpace"):
             guard let n = Int(id.dropFirst(14)), n >= 1, n <= store.spaceOrder.count else { return false }
             if let little = keyLittleWindow { return little.hasPage }
             return store.selectedTabID != nil && !main.isIncognito
         default: break
         }
-        return true
+        // What the command needs in front, as the command bar asks (#3207).
+        return (item.representedObject as? String).map { CommandNeed.canAct($0, met: meets) } ?? true
+    }
+
+    /// Whether the window in front has what a command needs (CommandNeed, #3207): the menu bar dims the command without it,
+    /// and the command bar leaves it out.
+    func meets(_ need: CommandNeed) -> Bool {
+        switch need {
+        case .split: keyLittleWindow == nil && store.selectedTabID.flatMap { store.splitContaining($0) } != nil
+        // A Little Window in front has no tab of its own (#1202).
+        case .tab: keyLittleWindow == nil && store.selectedTabID != nil
+        case .page: keyLittleWindow.map(\.hasPage) ?? (store.selectedTabID != nil)
+        case .group: keyLittleWindow == nil && store.selectedTabID.flatMap { store.groupToClose(with: $0) } != nil
+        case .loadedTabBehind: !otherTabsToUnload().allSatisfy(\.tabs.isEmpty)
+        case .archive: !store.archive.isEmpty
+        case .littleWindow: !littleWindows.isEmpty
+        case .meeting: LiveCalendarClient.shared.nextCall()?.meetingURL != nil
+        case .spaces: !main.isStandalone
+        // A Blank Window has no favorites or pinned section to put a tab in (Arc).
+        case .pinnedSection: !main.isBlank
+        case .notIncognito: !main.isIncognito
+        }
     }
 
     /// Testing aid: with CRA_COMMAND_FILE set, every line appended to that file
@@ -3164,6 +3185,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // stay its own.
             guard let self, event.modifierFlags.intersection([.command, .control]).isEmpty == false,
                   let window = event.overlayOrWindow else { return event }
+            // Native text fields embedded in CraWindow (Home search, docked sidebar address, toolbar address) keep
+            // standard line/document navigation keys while they hold text, instead of running Go Back/Forward or a split.
+            if let text = window.firstResponder as? NSText,
+               AddressFieldNavigation.isNavigationKeyEquivalent(
+                   keyCode: event.keyCode,
+                   characters: event.charactersIgnoringModifiers,
+                   modifiers: event.modifierFlags.rawValue,
+                   hasText: !text.string.isEmpty
+               ) {
+                return event
+            }
             // The command bar keeps editing keys (⌘A, ⌘Z…). A pin shortcut leaves the bar for that tab.
             // ⌘W goes to the bar's window. With no tab the File menu hides Close Tab and the panel has
             // no close button of its own, so ⌘W went nowhere (#644).
@@ -3450,8 +3482,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var extensionCommandPress: TimeInterval?
 
     /// The person ran one of a profile's extensions: what it opens next is theirs, not a start-up page (#1558).
-    func noteExtensionUse(profile: String) {
-        startUpPages?.extensionUsed(profile: profile, at: Date())
+    func noteExtensionUse(in window: MainWindowController) {
+        let container = window.selectedTabID.flatMap { store.container(ofItem: $0) }
+        startUpPages?.extensionUsed(profile: window.profileDirectoryName, container: container, at: Date())
     }
 
     private func runExtensionCommand(_ event: NSEvent) -> Bool {
@@ -3467,9 +3500,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let bindings = ExtensionCommands.bindings(prefJSON: json)
         guard !bindings.isEmpty,
               let binding = ExtensionCommands.binding(in: bindings, characters: event.charactersIgnoringModifiers ?? "",
-                                                      keyCode: event.keyCode, modifiers: event.modifierFlags.rawValue) else { return false }
+                                                      keyCode: event.keyCode, modifiers: event.modifierFlags.rawValue,
+                                                      typable: KeyboardLayoutCharacters.types) else { return false }
         extensionCommandPress = event.timestamp
-        noteExtensionUse(profile: main.profileDirectoryName)
+        noteExtensionUse(in: main)
         guard ExtensionCommands.opensPopup(binding.command) else {
             // Its own command: the engine delivers it to the extension with this page as the active tab (engine -19).
             let page = main.currentBrowser
@@ -3833,6 +3867,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         // Every page in every window, whichever window is key (#438).
         if id == "pauseAllMedia" { pauseAllMediaFromCommand(); return }
+        if id == "unloadOtherTabs" { unloadOtherTabs(); return }
         // A key Little Window takes the page/window actions first (⌘W, ⌘L, ⌘R…).
         if let little = keyLittleWindow, little.handle(action: id) { return }
         if waitsForUnlock(id) { return NSSound.beep() }
@@ -3865,10 +3900,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "newFolder":
             guard !main.isBlank else { break }
             // Picked tabs go in the new folder, as in Arc 1.152.0 (real clicks, #2516).
-            let picks = rowsToGroup(open: nil)
-            if store.settings.folderCards, !picks.isEmpty { groupRows(picks); break }
+            let picks = rowsToGroup(open: nil), cards = store.settings.cards(inToday: false)
+            if cards, !picks.isEmpty { groupRows(picks); break }
             // On Open folders on cards Dia's New Group: an empty Group N at the top of Today, its name ready to type.
-            if store.settings.folderCards {
+            if cards {
                 if let group = store.newGroup(inSpace: store.focusedSpace.id) { main.sidebarUI.renamingID = group } else { NSSound.beep() }
                 break
             }
@@ -4112,6 +4147,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "readerMode": main.toggleReader()
         case "nextTab": main.cycleTab(1)
         case "previousTab": main.cycleTab(-1)
+        case TabReorder.up, TabReorder.down:
+            if let c = current { store.moveRow(of: c, down: id == TabReorder.down) }
         // ⌃Tab lists every space's recent tabs, as Arc 1.177's does, unless "⌃Tab stays in the current Space" (#1526).
         case "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward":
             main.cycleRecentTabs(id.hasSuffix("Backward") ? -1 : 1, event: NSApp.currentEvent,
@@ -4381,6 +4418,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 // shortcuts through NSApp.servicesMenu: without one they did nothing in Cra. AppKit keeps the
                 // first menu it is given, so every rebuild moves that one menu into the new row.
                 let services = Self.servicesMenu
+                services.title = AppMenu.servicesTitle
                 services.supermenu?.items.first { $0.submenu === services }?.submenu = nil
                 appMenu.addItem(withTitle: AppMenu.servicesTitle, action: nil, keyEquivalent: "").submenu = services
                 if NSApp.servicesMenu !== services { NSApp.servicesMenu = services }

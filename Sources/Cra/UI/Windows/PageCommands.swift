@@ -48,8 +48,8 @@ enum PageCommands {
                 let value = result.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
                 let text = (value?["result"] as? [String: Any])?["value"] as? String ?? ""
                 guard let quote = CleanURL.quote(text, url: url) else { host?.showCommandToast(L10n.tr("Select Text to Copy as a Quote"), action: nil); return }
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(quote, forType: .string)
+                AppDelegate.pasteboard.clearContents()
+                AppDelegate.pasteboard.setString(quote, forType: .string)
                 host?.showCommandToast(L10n.tr("Copied URL as Quote"), action: nil)
             }
         }

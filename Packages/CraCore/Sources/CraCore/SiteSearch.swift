@@ -370,9 +370,10 @@ public struct SiteSearch: Equatable, Sendable {
     }
 
     /// "twit" offers X (twitter.com) though it completes to twitch.tv; the completed host
-    /// wins when it is a site search itself. Chromium's keywords come in around Arc's sites: one
-    /// typed out in full wins ("goo" for a Google edited to that), one started only after Arc's
-    /// sites have had their turn, and from two letters on. `sites` is Arc's list until the profile holds
+    /// wins when it is a site search itself, or from two letters on an engine's keyword. Chromium's keywords come in
+    /// around Arc's sites: one typed out in full wins ("goo" for a Google edited to that), one started only after Arc's
+    /// sites have had their turn, and from two letters on, but the user's own engine for a site's other address
+    /// goes before the site (`ownEngine`, #3216). `sites` is Arc's list until the profile holds
     /// them as rows, then those rows (SiteSearchSeed.sites, #2563).
     public static func match(_ q: String, completion: String?, keywords: [ChromiumSearchEngine] = [], sites: [SiteSearch] = all) -> SiteSearch? {
         var t = q.lowercased()
@@ -380,11 +381,27 @@ public struct SiteSearch: Equatable, Sendable {
         guard !t.isEmpty, !t.contains(" "), !t.contains("/") else { return nil }
         let offered = keywords.filter(\.takesTab)
         if let exact = offered.first(where: { $0.keyword.lowercased() == t }) { return scope(exact, among: sites) }
-        if let host = completion.flatMap(completionHost),
-           let site = sites.first(where: { $0.host == host && $0.host.hasPrefix(t) }) { return site }
-        if let site = sites.first(where: { $0.host.hasPrefix(t) }) { return site }
+        if let host = completion.flatMap(completionHost), host.hasPrefix(t) {
+            if let site = sites.first(where: { $0.host == host }) { return ownEngine(for: site, typed: t, among: offered) ?? site }
+            if t.count >= 2, let row = offered.first(where: { $0.keyword.lowercased() == host }) { return scope(row, among: sites) }
+        }
+        if let site = sites.first(where: { $0.host.hasPrefix(t) }) { return ownEngine(for: site, typed: t, among: offered) ?? site }
         guard t.count >= 2 else { return nil }
         return offered.first { $0.keyword.lowercased().hasPrefix(t) }.map { scope($0, among: sites) }
+    }
+
+    /// The user's own engine for one of Arc's sites on another address, where `t` starts its keyword too: amazon.in, added in
+    /// Settings or on Chromium's page, for amazon.com (#3216). Both are "Amazon", and the one added is the one wanted, also
+    /// while the field completes to amazon.com, as the bar's own list of well-known sites does for everyone. Nil where the
+    /// site's address was changed, and for another search on the site itself (GitHub's issues).
+    private static func ownEngine(for site: SiteSearch, typed t: String, among offered: [ChromiumSearchEngine]) -> SiteSearch? {
+        guard let arc = all.first(where: { $0.host == site.host }), arc.template == site.template else { return nil }
+        return offered.first { row in
+            guard !row.safeForAutoreplace, !row.isBuiltIn, row.keyword.lowercased().hasPrefix(t),
+                  let host = CustomSearchEngine.host(of: row.searchURL("")),
+                  !all.contains(where: { host == $0.host || host.hasSuffix("." + $0.host) }) else { return false }
+            return CustomSearchEngine.name(forHost: host).lowercased() == arc.name.lowercased()
+        }.map(SiteSearch.init)
     }
 
     /// Lowercased bare host from an inline completion address (`CommandBarDedupe.completionAddress`, which may carry a

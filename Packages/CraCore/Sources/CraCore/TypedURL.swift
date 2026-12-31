@@ -73,13 +73,18 @@ public enum TypedURL {
     /// search ("https://example.com is down") (#3091). Only a file's address has no host.
     private static func isFullAddressWithSpaces(_ t: String, filePaths: Bool) -> Bool {
         guard t.contains(" "), let scheme = t.range(of: fullAddress, options: .regularExpression) else { return false }
-        if t[scheme].lowercased() == "file://" { return filePaths && t[scheme.upperBound...].hasPrefix("/") }
-        let host = t[scheme.upperBound...].prefix { !"/?#".contains($0) }
+        let rest = t[scheme.upperBound...]
+        switch t[scheme].lowercased() {
+        case "file:/": return filePaths
+        case "file://": return filePaths && (rest.hasPrefix("/") || rest.range(of: "localhost/", options: [.anchored, .caseInsensitive]) != nil)
+        default: break
+        }
+        let host = rest.prefix { !"/?#".contains($0) }
         return !host.isEmpty && !host.contains(" ")
     }
 
-    /// The scheme and slashes a full address starts with.
-    private static let fullAddress = #"^[a-zA-Z][a-zA-Z0-9+.\-]*://"#
+    /// Match the authority form first, so only a local path can use the shorter file:/ form (#3160).
+    private static let fullAddress = #"^(?:[a-zA-Z][a-zA-Z0-9+.\-]*://|(?i:file:/|view-source:https?://))"#
 
     /// The one-word hosts whose address was entered in the command bar in `profile`, from history's typed counts:
     /// `looksLikeURL`'s `typedHosts`. Clearing history forgets them.
@@ -102,7 +107,8 @@ public enum TypedURL {
         if t.isEmpty || t.contains(" ") { return false }
         if t.range(of: fullAddress, options: .regularExpression) != nil { return true }
         if !isLocalhost(t), let host = oneWordHost(t) { return t.hasSuffix("/") || typedHosts().contains(host) }
-        if isLocalhost(t) || t.hasPrefix("about:") || t.hasPrefix("view-source:") || t.hasPrefix("data:") || t.hasPrefix("file:") { return true }
+        if isLocalhost(t) { return true }
+        if plainScheme(t) != nil { return true }
         if isIPv4(t) || isIPv6(t) || isOneWordHostWithPort(t) { return true }
         // host.tld[.][:port][/path|?query|#frag]: Chromium opens a host with a known TLD whatever follows it
         // (autocomplete_input.cc), so "example.com?q=1", "example.com#top" and "example.com." are addresses.
@@ -121,7 +127,7 @@ public enum TypedURL {
             let path = t.hasPrefix("~") ? home + t.dropFirst() : t
             return URL(fileURLWithPath: path, isDirectory: path.hasSuffix("/")).absoluteString
         }
-        if t.range(of: fullAddress, options: .regularExpression) != nil { return t.replacingOccurrences(of: " ", with: "%20") }
+        if t.range(of: fullAddress, options: .regularExpression) != nil { return lowercasedScheme(t).replacingOccurrences(of: " ", with: "%20") }
         // Before the bare-scheme check: "localhost:3000" is a host and port, not a "localhost:" URL.
         // A one-word host answers on the local network or to an extension, over HTTP (#2344), and so
         // does a name on it ("nas.local", #2958).
@@ -132,8 +138,20 @@ public enum TypedURL {
         if t.range(of: "^" + dottedHost + #":\d+([/?#].*)?$"#, options: .regularExpression) != nil {
             return "https://" + t
         }
-        if t.range(of: #"^[a-zA-Z][a-zA-Z0-9+.\-]*:"#, options: .regularExpression) != nil { return t }
+        if t.range(of: #"^[a-zA-Z][a-zA-Z0-9+.\-]*:"#, options: .regularExpression) != nil { return lowercasedScheme(t) }
         return "https://" + t
+    }
+
+    /// The schemes that make an address without a host, in any case (#3130): the range of the one `t` starts with.
+    private static func plainScheme(_ t: String) -> Range<String.Index>? {
+        t.range(of: #"^(about|view-source|data|file):"#, options: [.regularExpression, .caseInsensitive])
+    }
+
+    /// Cra compares these schemes in lower case ("about:blank" is an empty tab), so "ABOUT:blank" opens as that. What
+    /// follows the colon stays as typed (#3130).
+    private static func lowercasedScheme(_ t: String) -> String {
+        guard let scheme = plainScheme(t) else { return t }
+        return t[scheme].lowercased() + t[scheme.upperBound...]
     }
 
     /// The page a command bar "go to" row opens on Return. While the typed text is still what the

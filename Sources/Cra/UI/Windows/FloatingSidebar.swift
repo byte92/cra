@@ -1523,6 +1523,7 @@ final class FloatingSidebarController {
         restingBackdropRefresh?.cancel()
         let spring = CASpringAnimation(perceptualDuration: LibrarySwipe.response, bounce: 0)
         spring.initialVelocity = velocity
+        MotionLog.frames(spring.perceptualDuration)
         let finish = DispatchWorkItem { [weak self] in
             guard let self, self.isShown else { return }
             self.restingBackdropRefresh = nil

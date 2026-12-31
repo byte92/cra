@@ -162,11 +162,17 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
         (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first.map { SecCertificateCopyData($0) as Data }
     }
 
+    /// The certificate of the connection that failed, which the failure carries.
+    private static func certificate(of failure: NSError) -> Data? {
+        guard let trust = failure.userInfo[NSURLErrorFailingURLPeerTrustErrorKey], CFGetTypeID(trust as CFTypeRef) == SecTrustGetTypeID() else { return nil }
+        return certificate(trust as! SecTrust)
+    }
+
     /// A page whose certificate can't be verified: say so, and let the user go on if they insist
     /// (Arc Search 1.12's bypass). Returns whether the warning showed.
     private func offerCertificateBypass(for failure: NSError) -> Bool {
         guard let url = failure.userInfo[NSURLErrorFailingURLErrorKey] as? URL, let host = url.host, let presenter else { return false }
-        let certificate = certificateExceptions.lastSeen(host)
+        let certificate = certificateExceptions.warnedAbout(host, failed: Self.certificate(of: failure))
         let alert = UIAlertController(title: MobileCertificateExceptions.warningTitle(host: host),
                                       message: MobileCertificateExceptions.warningMessage(host: host), preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: L10n.tr("Go Back"), style: .cancel))

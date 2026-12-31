@@ -338,7 +338,7 @@ extension LittleWindowController {
         // No sidebar or split in little windows; keep them off the main window.
         case "pinTab", "favoriteTab", "renameTab",
              "duplicateTab", OpenTabInLittleWindow.action, "resetTab", "muteTab", "unloadTab", "closeGroup", "clearToday", "nextTab", "previousTab", "recentTab", "recentTabBackward",
-             "recentTabAllSpaces", "recentTabAllSpacesBackward",
+             "recentTabAllSpaces", "recentTabAllSpacesBackward", TabReorder.up, TabReorder.down,
              "revealTab", "collapsePinned", "collapseAllFolders", "expandAllFolders", "resetSpaceTabs",
              "addSplitView", "addRightSplit", "addBottomSplit", "closeSplitPane", "separateFromSplit", "expandSplitPane", "flipSplitOrientation", "nextSplitPane", "previousSplitPane",
              "focusPaneLeft", "focusPaneRight", "focusPaneUp", "focusPaneDown":

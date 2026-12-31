@@ -3,6 +3,25 @@ import Testing
 
 /// ⌥⌘V opens the clipboard as a new tab, or pastes while you type (#610).
 struct PasteAndGoTests {
+    @Test(arguments: ["/tmp/A  B.pdf", "file:///tmp/A  B.pdf", "https://example.org/a  b?q=c  d"])
+    func keepsSpacesInAnAddress(_ address: String) {
+        let clipboard = "  \(address)\r\n"
+        #expect(PasteAndGo.line(clipboard) == address)
+        #expect(PasteAndGo.outcome(typing: false, clipboard: clipboard) == .open(address))
+    }
+
+    @Test func stillFoldsWhitespaceInSearchesAndMultilineText() {
+        #expect(PasteAndGo.line("best  pizza") == "best pizza")
+        #expect(PasteAndGo.line("/tmp/A\n  B.pdf") == "/tmp/A B.pdf")
+        #expect(PasteAndGo.line("/tmp/A\t  B.pdf") == "/tmp/A B.pdf")
+    }
+
+    @Test func preservedSpacesCountTowardsTheLimit() {
+        let path = "/A  " + String(repeating: "b", count: 2044)
+        #expect(PasteAndGo.line(path) == path)
+        #expect(PasteAndGo.line(path + "b") == nil)
+    }
+
     @Test(.bug("https://github.com/crabrowser/cra/issues/610"))
     func opensTheClipboardUnlessTyping() {
         #expect(PasteAndGo.outcome(typing: false, clipboard: "https://example.com/a") == .open("https://example.com/a"))

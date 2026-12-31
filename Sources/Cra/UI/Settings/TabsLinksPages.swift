@@ -100,6 +100,11 @@ struct BehaviorPage: View {
                                   detail: "One click on a tab brings Cra forward and opens it.",
                                   isOn: $store.settings.switchTabsFromBehind)
                 SettingsCardDivider()
+                // Not in Arc (#3099): Arc splits after a short rest on the other tab, always (SidebarSplitHold).
+                SettingsToggleRow("Drag a tab onto another to split them",
+                                  detail: "Off, dragging in the sidebar only moves tabs.",
+                                  isOn: $store.settings.sidebarDragMakesSplits)
+                SettingsCardDivider()
                 // Not in Arc (#1526): Arc 1.177's ⌃Tab lists every Space's recent tabs (TabSwitcherScope); this was Cra's ⌃Tab before.
                 SettingsToggleRow("⌃Tab stays in the current Space",
                                   detail: "⌃Tab lists recent tabs from this Space only.",

@@ -105,12 +105,13 @@ extension MainWindowController {
         guard let id = tab ?? browsers.visibleTabID, let b = peek ?? browsers.runtime(for: id)?.browser else { return }
         let forPeek = peek != nil
         ArcTooltipController.shared.dismiss()
-        b.sendDevToolsMethod("Page.getNavigationHistory", params: "{}") { [weak self, weak anchor] result, _ in
+        b.sendDevToolsMethod("Page.getNavigationHistory", params: "{}") { [weak self, weak anchor] result, error in
             MainActor.assumeIsolated {
+                if result == nil { CraLog.note(BackForwardMenu.logLine(direction, rows: nil, error: error)) }
                 guard let self, let anchor, let parent = anchor.window, let result else { return }
                 let rows = swipe == nil ? BackForwardMenu.rows(history: result, direction: direction)
                                          : HeldHistorySwipe.rows(history: result, direction: direction)
-                CraLog.note("back-forward menu: \(direction == .back ? "back" : "forward"), \(rows.count) rows")
+                CraLog.note(BackForwardMenu.logLine(direction, rows: rows.count, error: nil))
                 guard !rows.isEmpty else { return }
                 let favicons = self.app.favicons
                 let items = rows.map { row in
@@ -735,7 +736,7 @@ extension MainWindowController {
                               resettablePinned: !pinnedTabsAway.isEmpty,
                               window: isBlank ? .blank : isIncognito ? .incognito : .normal,
                               littleWindowInFront: littleWindowInFront, makingSpace: sidebarUI.spaceCreation != nil,
-                              cards: store.settings.folderCards)
+                              cards: store.settings.cards(inToday: false))
     }
 
     /// Arc's Edit ▸ Copy URL as Quote, Save Page As and the page captures, on the open tab (PageCommands).

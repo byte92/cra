@@ -53,16 +53,17 @@ def load(root):
     return out
 
 
-groups = {}
-for d in sys.argv[1:]:
-    d = d.rstrip("/")
-    groups.setdefault(os.path.basename(d).rsplit("-", 1)[0], []).append(load(d))
-rows = sorted({k for runs in groups.values() for r in runs for k in r}, key=lambda k: (k.split(" ")[0], k))
-print("| | " + " | ".join(groups) + " |")
-print("|---|" + "---|" * len(groups))
-for k in rows:
-    cells = []
-    for runs in groups.values():
-        v = [r[k] for r in runs if k in r]
-        cells.append(f"{st.median(v):.4g} ({min(v):.4g}–{max(v):.4g}, n={len(v)})" if v else "–")
-    print(f"| {k} | " + " | ".join(cells) + " |")
+if __name__ == "__main__":
+    groups = {}
+    for d in sys.argv[1:]:
+        d = d.rstrip("/")
+        groups.setdefault(os.path.basename(d).rsplit("-", 1)[0], []).append(load(d))
+    rows = sorted({k for runs in groups.values() for r in runs for k in r}, key=lambda k: (k.split(" ")[0], k))
+    print("| | " + " | ".join(groups) + " |")
+    print("|---|" + "---|" * len(groups))
+    for k in rows:
+        cells = []
+        for runs in groups.values():
+            v = [r[k] for r in runs if k in r]
+            cells.append(f"{st.median(v):.4g} ({min(v):.4g}–{max(v):.4g}, n={len(v)})" if v else "–")
+        print(f"| {k} | " + " | ".join(cells) + " |")

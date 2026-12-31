@@ -89,7 +89,8 @@ public enum FolderShareLink {
             guard let tab = item.tab, let url = webURL(CleanURL.withoutTrackers(tab.liveItemURL ?? tab.url)) else { return nil }
             return .link(title: clip(item.displayTitle) ?? URL(string: url)?.host ?? url, url: url)
         }
-        return Folder(title: L10n.tr("\(nodes.count) Items"), items: nodes)
+        let title = L10n.plural("%lld Items", one: "%lld Item", nodes.count, otherwise: L10n.tr("\(nodes.count) Items"))
+        return Folder(title: title, items: nodes)
     }
 
     // MARK: The link

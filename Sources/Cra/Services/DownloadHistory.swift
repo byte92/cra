@@ -41,6 +41,7 @@ final class DownloadHistory {
     var folder: [Entry] = []
     /// Incognito downloads' files hidden with Hide from Cra: off the folder's rows until Cra quits, never saved (#899).
     @ObservationIgnored private var hiddenThisRun: Set<String> = []
+    @ObservationIgnored private var given = DownloadNamesGiven()
 
     /// Hide from Cra on a file: it stays off the list and Library ▸ Media, also when it is a screenshot or in Downloads.
     @ObservationIgnored var hideFile: (String) -> Void = { _ in }
@@ -50,6 +51,11 @@ final class DownloadHistory {
     @ObservationIgnored private var bins: [UUID: () -> Void] = [:]
     @ObservationIgnored private var binCheck: ScheduledWork?
     @ObservationIgnored private var waitingOnPause: UInt32?
+
+    private struct WebKitControl {
+        var cancel: (@MainActor () -> Void)?
+    }
+    @ObservationIgnored private var webKit: [UInt32: WebKitControl] = [:]
 
     @ObservationIgnored private var whereFroms: [String: [String]] = [:]
 }
@@ -121,7 +127,15 @@ extension DownloadHistory {
         }
     }
 
-    /// Chromium's report on a download: running ones update their row, a finished one leaves for
+    /// Whether another download is being saved as `path`, or is about to be (`DownloadNamesGiven`).
+    func holdsName(_ path: String) -> Bool { given.holds(path, live: live) }
+
+    func giveName(_ path: String) {
+        given.give(path)
+        clock.after(DownloadNamesGiven.hold) { [weak self] in self?.given.release(path) }
+    }
+
+    /// A browser's report on a download: running ones update their row, a finished one leaves for
     /// `add(path:)`, a failed or cancelled one stays listed for this session.
     /// A held one (`hold`, #3051) has stopped running too, until it is kept.
     func report(id: UInt32, name: String, path: String, received: Int64, total: Int64, percent: Int,
@@ -158,12 +172,16 @@ extension DownloadHistory {
         // Paused, resumed or kept: the wait for bytes starts again.
         if received != l.received || hold != l.hold || (paused && !failed && !cancelled) != l.paused { l.moved = now }
         l.name = name
-        if !path.isEmpty { l.path = path }
+        if !path.isEmpty {
+            l.path = path
+            given.release(path)
+        }
         l.received = received
         l.total = total
         l.percent = percent
         l.failed = failed
         l.cancelled = cancelled
+        l.isWebKit = webKit[id] != nil
         l.paused = paused && !failed && !cancelled
         l.hold = failed || cancelled ? nil : hold
         // A paused or held download has no speed; it starts measuring again when it resumes.
@@ -181,9 +199,27 @@ extension DownloadHistory {
 
     // MARK: Acting on a row (#272)
 
-    /// Pauses, resumes or cancels a download still in progress; Chromium's next report shows it.
+    func trackWebKit(_ id: UInt32, cancel: @escaping @MainActor () -> Void) {
+        webKit[id] = WebKitControl(cancel: cancel)
+    }
+
+    /// Normally the window has already ended the row. A closed window no longer receives
+    /// the delegate's report, but the other windows still show the download (#3137).
+    func endWebKit(_ id: UInt32, file: URL?, cancelled: Bool, profile: String) {
+        guard webKit.removeValue(forKey: id) != nil,
+              let row = live.first(where: { $0.id == id && $0.running }) else { return }
+        report(id: id, name: row.name, path: row.path, received: row.received, total: row.total, percent: row.percent,
+               complete: file != nil, cancelled: cancelled, failed: file == nil && !cancelled, incognito: row.incognito)
+        if let file { add(path: file.path, profile: profile, incognito: row.incognito) }
+    }
+
     func control(_ id: UInt32, _ action: CraDownloadControl) {
-        guard CraEngineRuntime.controlDownload(id, action: action) else {
+        if let transfer = webKit[id] {
+            guard action == .cancel, let cancel = transfer.cancel else { return }
+            // A second click while WebKit answers must reach neither engine (#3137).
+            webKit[id]?.cancel = nil
+            cancel()
+        } else if !CraEngineRuntime.controlDownload(id, action: action) {
             CraLog.note("download control: no download in progress by that id")
             return
         }
@@ -375,7 +411,8 @@ final class DownloadWatchdog {
     }
 
     private func watches(_ row: DownloadList.Live) -> Bool {
-        row.running && !row.paused && ids.contains(row.id)
+        // Only Chromium can finish quietly at this path. WebKit still has its own temporary file.
+        row.running && !row.isWebKit && !row.paused && ids.contains(row.id)
     }
 
     func refresh() {

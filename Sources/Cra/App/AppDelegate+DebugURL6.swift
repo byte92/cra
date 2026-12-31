@@ -84,10 +84,10 @@ extension AppDelegate {
         }
         // l10nMenus=<label>: the menu bar's titles, two levels down, that aren't in the pseudo-language
         // (CRA_PSEUDO_L10N=1, scenario l10n-pseudo, #240), and how many items do nothing (dead: an item made for an
-        // action id Cra doesn't have). AppKit's own (Services, the window list) are left out.
+        // action id Cra doesn't have). AppKit's own (what's in Services, the window list) are left out.
         if let label = dict["l10nMenus"] {
             // AppKit's own rows, in the Mac's language whatever Cra's is, and the engine's name and number.
-            let notOurs: Set<String> = ["Services", "Writing Tools", "AutoFill", "Start Dictation…", "Emoji & Symbols",
+            let notOurs: Set<String> = ["Writing Tools", "AutoFill", "Start Dictation…", "Emoji & Symbols",
                                         EngineVersion.label(chromium: CraEngineRuntime.chromiumVersion())]
             var titles: [String] = [], dead: [String] = []
             func walk(_ menu: NSMenu, depth: Int) {
@@ -244,8 +244,12 @@ extension AppDelegate {
             return true
         }
         if let id = dict["extensionAction"] { main.runExtensionAction(id); return true }
-        // extensionsMenuPick=<id>: the extension's row in the menu bar's Extensions menu, picked (#2434).
+        // extensionsMenuPick=<id>: the extension's row in the menu bar's Extensions menu, picked (#2434). With `menuTitle=1`
+        // the menu's title is on screen, as it is for a person's pick: 80 pt wide, 400 pt into the first screen's menu bar.
         if let id = dict["extensionsMenuPick"] {
+            ExtensionsMenu.scenarioTitle = dict["menuTitle"] == "1" ? NSScreen.screens.first.map {
+                NSRect(x: $0.frame.minX + 400, y: $0.visibleFrame.maxY, width: 80, height: $0.frame.maxY - $0.visibleFrame.maxY)
+            } : nil
             let menu = NSApp.mainMenu?.items.compactMap(\.submenu).first { $0.delegate is ExtensionsMenu }
             menu.map { $0.delegate?.menuNeedsUpdate?($0) }
             let row = menu?.items.firstIndex { $0.representedObject as? String == id }
@@ -624,8 +628,13 @@ extension AppDelegate {
         // the page's process, written by Cra itself (crash-hung-page-dump-rosetta). `dumps`: the reports there are.
         if dict["dumpHungPage"] != nil {
             main.currentBrowser?.dumpHungPage { found in
-                let files = FileManager.default.enumerator(at: AppPaths.supportDir, includingPropertiesForKeys: nil)
-                let dumps = files?.compactMap { $0 as? URL }.filter { $0.pathExtension == "dmp" }.count ?? 0
+                // Chrome keeps the report in the home folder. A scenario's own is beside its data folder, behind a link
+                // there, and an enumerator doesn't follow links.
+                let folders = [AppPaths.supportDir, AppPaths.supportDir.appendingPathComponent("home").resolvingSymlinksInPath()]
+                let dumps = folders.reduce(0) { count, folder in
+                    let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)
+                    return count + (files?.compactMap { $0 as? URL }.filter { $0.pathExtension == "dmp" }.count ?? 0)
+                }
                 CraLog.note("Cra hung page dump: process=\(found ? "found" : "none") dumps=\(dumps)")
             }
             return true
@@ -1034,6 +1043,8 @@ extension AppDelegate {
         // the Library page its sidebar shows (#590) and the profile its pages load in (#954).
         if let label = dict["browserWindows"] {
             CraLog.note("browser windows \(label): count=\(mainWindows.filter { $0.window?.isVisible == true }.count)")
+            CraLog.note("browser window sizes \(label): " + mainWindows.compactMap(\.window).filter(\.isVisible)
+                .map { "\(Int($0.frame.width))x\(Int($0.frame.height))" }.joined(separator: " "))
             for m in mainWindows {
                 let space = m.focusedSpace
                 let tabs = (store.tabs(under: space.pinnedContainerID) + store.tabs(under: space.todayContainerID)).compactMap { $0.tab?.url }

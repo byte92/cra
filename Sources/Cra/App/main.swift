@@ -93,6 +93,8 @@ for name in TestHooks.variablesLeftOut(ProcessInfo.processInfo.environment.keys,
 }
 
 MainActor.assumeIsolated {
+    let automaticUpdate = SoftwareUpdater.waitToOpenProfileAfterAutomaticUpdate()
+
     // Start-up phases count from here, before AppDelegate decodes the data folder's files.
     AutoFillHeuristics.install()
     Perf.launch()
@@ -144,6 +146,16 @@ MainActor.assumeIsolated {
     // staged imports included, so everything below writes with the key Chromium reads.
     // A Cra something outside may drive never uses that item (LaunchControl).
     SafeStorage.prepare(profileIsFree: profileIsFree && noOtherCra && !isHeadless, mayUseKeychainKey: LaunchControl.mayUseKeychainKey)
+    if profileIsFree, !isHeadless, !SafeStorage.canStartChromium(automaticUpdate: automaticUpdate) {
+        CraLog.note("launch: the updated Cra could not read its existing Keychain item, leaving Chromium closed")
+        CraLog.flush()
+        // Opening Cra again is the person's own launch, where macOS can ask for the Keychain's password.
+        SoftwareUpdater.forgetAutomaticRestart()
+        let alert = AppDialog(title: L10n.tr("Cra couldn’t access your Keychain"),
+                              message: L10n.tr("Cra stopped before opening your profile to protect your saved sign-ins. Unlock your login Keychain and reopen Cra."))
+        alert.runModal()
+        exit(1)
+    }
     if profileIsFree {
         let profile = AppPaths.chromiumCache.appendingPathComponent("Default", isDirectory: true)
         if CredentialImport.hasPending { CredentialImport.applyPending(root: AppPaths.chromiumCache) }
@@ -168,7 +180,7 @@ MainActor.assumeIsolated {
     NativeMessagingHosts.setProfileAccess(MCPServer.shared.profileAccess)
     NativeMessagingHosts.link(into: AppPaths.chromiumCache)
 
-    let extensions = ExtensionStore.loadList(profileIsFree: profileIsFree)
+    let extensions = ExtensionStore.loadList(profileIsFree: profileIsFree, knownProfiles: Set(["Default"] + delegate.store.chromiumFolders))
     var paths = extensions.paths
     var scopes = extensions.profiles
     if profileIsFree {
@@ -268,6 +280,7 @@ MainActor.assumeIsolated {
         // applicationDidFinishLaunching, but bootstrapping is idempotent either way.
         DispatchQueue.main.async { delegate.bootstrapIfNeeded() }
         HitchMonitor.startIfRequested()
+        MotionLog.startIfAsked()
     }
     // Chromium features for this macOS (ChromiumStartFeatures): no occlusion checker on 27 (#848), macOS's share
     // picker from 15 (#1194), installed sites' notifications under their own icons (#2071),

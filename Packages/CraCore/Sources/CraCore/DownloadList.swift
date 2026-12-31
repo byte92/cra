@@ -29,7 +29,7 @@ public enum DownloadList {
         public var name: String { (path as NSString).lastPathComponent }
     }
 
-    /// A download Chromium is still reporting on, or one that ended without a file.
+    /// A download still in progress, or one that ended without a file.
     public struct Live: Identifiable, Equatable, Sendable {
         public let id: UInt32
         public var name: String
@@ -44,6 +44,8 @@ public enum DownloadList {
         public var sampleAt = Date.distantPast
         public var failed = false
         public var cancelled = false
+        /// WebKit writes to a temporary file and can cancel a transfer, but cannot pause it (#3137).
+        public var isWebKit = false
         /// Paused from its menu (#272): still in progress for Chromium, so quitting would cancel it.
         public var paused = false
         /// Chromium has all its bytes and waits for Keep or Discard (#3051).

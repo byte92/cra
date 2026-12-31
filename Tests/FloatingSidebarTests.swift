@@ -2429,7 +2429,7 @@ extension FloatingSidebarTests {
             expect(f.sidebar.spaceGroundReadout == "mixing" && f.ground.drawn != original,
                    "the sidebar really holds a different mid-swipe shade")
             f.sidebar.hide(animated: true)
-            if !reopenDuringHide { drainAnimations() }
+            if !reopenDuringHide { drainAnimations { !f.shell.sidebarDetached } }
             expect(f.shell.sidebarDetached == reopenDuringHide,
                    "exercise both a detached panel and a reveal that reverses a hide in flight")
             f.land(on: f.solid)

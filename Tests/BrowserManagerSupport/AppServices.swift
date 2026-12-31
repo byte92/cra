@@ -86,6 +86,13 @@ enum LinkTabPlacement { typealias Slot = SidebarStore.LinkSlot }
         var autoPictureInPictureOnMinimize = true
         /// Hosts whose Site Control Center switch turned automatic Picture in Picture off.
         var autoPictureInPictureOff: Set<String> = []
+        static func siteKey(for url: String) -> String? { URL(string: url)?.host }
+        mutating func pauseAutoPictureInPictureToday(url: String) {
+            if let site = Self.siteKey(for: url) { autoPictureInPictureOff.insert(site) }
+        }
+        mutating func setAutoPictureInPicture(_ on: Bool, site: String) {
+            if on { autoPictureInPictureOff.remove(site) } else { autoPictureInPictureOff.insert(site) }
+        }
         func allowsAutoPictureInPicture(url: String) -> Bool {
             autoPictureInPicture && !autoPictureInPictureOff.contains(URL(string: url)?.host ?? "")
         }
@@ -396,6 +403,7 @@ struct PictureInPictureActions {
     var seek: (Double) -> Void
     var close: () -> Void
     var minimize: () -> Void = {}
+    var disableAutoPiP: ((_ todayOnly: Bool) -> Void)?
     var captions: (String, @escaping (String?) -> Void) -> Void = { _, _ in }
 }
 final class PictureInPictureChrome {

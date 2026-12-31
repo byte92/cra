@@ -384,6 +384,12 @@ built release app with a test profile. Note anything that fails in the release's
 
 ### Peek, Little Window, Picture in Picture, split view, Capture
 
+- **Force click to Peek (a MacBook's own trackpad or a Magic Trackpad):** press deep on a link: the Peek opens at the
+  second tick, no Look Up or link preview shows with it, and lifting the finger does nothing more. The same on a page on
+  Safari's engine. A deep press on a word that is no link still looks it up, and an ordinary firm click on a link loads
+  it. With System Settings ▸ Trackpad ▸ Look up & data detectors off or on a three-finger tap, a deep press on a link
+  loads it too, without a restart of Cra. `peek-force-click` posts the trackpad's
+  events; macOS's own Look Up for a force click needs a real finger.
 - **Prime Video ads on Safari's engine:** with Block ads on Strict, play a free, ad-supported episode: each break is
   jumped over and playback goes on. `filter-hls-skip` covers a stand-in stream; Amazon's stream changes.
 - **Subtitles in Picture in Picture (Discussion #2485):** on YouTube and on Prime Video with Safari's Engine off, turn
@@ -686,6 +692,17 @@ built release app with a test profile. Note anything that fails in the release's
 
 ### Profiles, privacy, media and the engine
 
+- **An automatic update while the Mac sleeps (PR #3107, #3214):** only the installed, signed Cra takes the automatic restart's
+  note, so no test copy can try this. On a Mac that can spare it, set the login keychain to lock when sleeping (Keychain
+  Access ▸ Edit ▸ Change Settings for Keychain "login"…), run the release before this one with automatic updates on, sign in
+  to two sites, let it download this release, and leave the Mac asleep overnight. In the morning, after unlocking, Cra is on
+  the new version, both sites are still signed in, and no "Cra couldn’t access your Keychain" came up. When it had to wait,
+  cra.log says "launch: waiting to open the profile after an automatic update" with the reason, then "launch: the automatic
+  update can now check Safe Storage". `SafeStorageTests`, `IdleTimersPrefsTests` and `test-update-newest.sh wake` pin the rest.
+- **Tidy Tab Titles' sparks** (behaviour: TabRowView.sparkles): pin a tab with a long title with Tidy Tab Titles on: small dots
+  twinkle along the row while the new title sweeps in, and all go when it's there (about half a second).
+- **Reveal Cra Data** (behaviour: revealData): Help ▸ Troubleshooting ▸ Reveal Cra Data opens the Finder with Cra's data
+  folder selected. A scenario can't run it on a Mac in use: the Finder would come to the front.
 - **#1793, the first release on Chrome's entitlements** (no hardened-runtime exception on the app, JIT on the Renderer
   and GPU helpers only, library validation off on the plain helper only; `scripts/check-hardened-runtime.sh` stops a
   signed build that claims more; on a Developer ID debug build a page's JavaScript ran, WebGL 2 drew and Google's
@@ -776,11 +793,15 @@ built release app with a test profile. Note anything that fails in the release's
     onto the tab list: the insertion line shows, and let go it opens as a tab there (the PDF in the PDF
     viewer), behind the page you're on, as in Arc. A .zip dragged the same way is refused. (`drop-file`
     drops them through `cra://debug`; a scenario can't drive a real drag.)
-- **#272:** download a large file. The bin over the Library button keeps a ring that fills as it
+- **#272:** download a large file in Chromium. The bin over the Library button keeps a ring that fills as it
   downloads; right-clicking its row in the tray and on Library ▸ Downloads offers Pause Download and
   Cancel Download, and a paused row reads "Paused". ⌘Q while it runs asks "Downloads in progress";
   Keep browsing keeps it going. Once it finishes, a check replaces the arrow, and its row's menu
   reads Open / Copy <kind>, Show in Finder, Hide from Cra and Move to Trash.
+- **#3137:** start a large download in Safari's Engine. Its menu in the tray and Library ▸ Downloads
+  offers Cancel Download without Pause Download. Cancel it. The row reads "Cancelled" and no partial
+  file remains in Downloads. Repeat after closing the source window, keeping another open.
+  A second download in Chromium can still pause and resume.
 - **Screenshots in the downloads list:** on a Mac whose screenshots go to the Desktop (the default)
   and where Cra hasn't been allowed the Desktop yet: launching asks nothing. Open the Library once:
   macOS asks for Desktop access; allow it. Press ⇧⌘4 and take a screenshot: within a few seconds it is

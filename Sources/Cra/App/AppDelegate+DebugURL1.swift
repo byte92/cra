@@ -340,6 +340,8 @@ extension AppDelegate {
         // homePageScroll=<points>: its list scrolled as the trackpad does (negative: down the list).
         if let label = dict["homePageScope"] { CraLog.note("home page scope \(label): \(main.homePage.debugScope)"); return true }
         if let p = dict["homePageScroll"], let points = Int32(p) { CraLog.note("home page scroll \(p): \(main.homePage.debugScroll(points))"); return true }
+        // homePageMic=1|0: the pointer on the page's dictation button, or gone: "home page mic 1: hovered".
+        if let v = dict["homePageMic"] { CraLog.note("home page mic \(v): \(main.homePage.debugMic(hovered: v == "1"))"); return true }
         if let text = dict["homePageType"] { main.homePage.onType?(text); return true }
         // homePageRemove=<text>: a click on the ✕ of the page's row whose address holds <text>, through the app's event queue.
         // &blink=1: the ✕ goes and comes back while the button is down, which ends a system button's press (#2812). &off=1:
@@ -525,14 +527,14 @@ extension AppDelegate {
             CraLog.note("page marks \(label): " + windows.joined(separator: " | "))
             return true
         }
-        if let label = dict["rowTitle"], let part = dict["row"] { CraLog.note(main.rowTitleReadout(label, row: part)); return true }
+        if let label = dict["rowTitle"], let part = dict["row"] { CraLog.note(main.rowTitleReadout(label, row: part, icon: dict["icon"].map { $0 == "1" })); return true }
         if let label = dict["fadedRows"] { CraLog.note(main.fadedRowsReadout(label)); return true }
         if let label = dict["fadedFavorites"] { CraLog.note(main.fadedFavoritesReadout(label)); return true }
         if let label = dict["fadedFolders"] { CraLog.note(main.fadedFoldersReadout(label)); return true }
         if let label = dict["fadedSplits"] { CraLog.note(main.fadedSplitsReadout(label)); return true }
         // rowCloses=<label>: "row closes <label>: <address> minus "Close and Keep Pinned" | …", the button under the pointer
         // at each shown tab row's end (SidebarClose: minus keeps a pinned tab, xmark archives).
-        if let label = dict["rowCloses"] { CraLog.note(main.rowClosesReadout(label)); return true }
+        if let label = dict["rowCloses"] { CraLog.note(main.rowClosesReadout(label, press: dict["press"])); return true }
         // rowAgentMark=<label>&row=<text in its address>: the ring or tint on an agent tab's row (Mark in the sidebar).
         if let label = dict["rowAgentMark"], let part = dict["row"] { CraLog.note(main.rowAgentMarkReadout(label, row: part)); return true }
         // containers=<label>: the tab containers there are, whether the list is the person's own (saved in sidebar.json)
@@ -655,6 +657,11 @@ extension AppDelegate {
             TestGesture.openMenu(at: NSPoint(x: g[0], y: w.frame.height - g[1]), in: w, right: dict["button"] == "right")
             return true
         }
+        // forceClickAt=x,y: a force click there, its finger lifted half a second later (ForceClickPeek).
+        if let g = dict["forceClickAt"]?.split(separator: ",").compactMap({ Double($0) }), g.count == 2, let w = main.window {
+            TestGesture.forceClick(at: NSPoint(x: g[0], y: w.frame.height - g[1]), in: w)
+            return true
+        }
         // contextMenu=<label>&at=x,y[&pick=<row>]: the rows of the menu a right-click there gets, without showing it
         // ("(off)": can't be picked), then that row picked as a click on it does (#2646).
         if let label = dict["contextMenu"], let g = dict["at"]?.split(separator: ",").compactMap({ Double($0) }), g.count == 2,
@@ -753,10 +760,13 @@ extension AppDelegate {
         // target=little as for menuAt. button=back|forward: that mouse button released there,
         // handed to what the window's otherMouseUp monitor runs (#233); AppKit can't make a
         // window's event with button 3 or 4.
-        // target=floating: the sidebar sliding out at the edge, in its own panel (#424).
+        // target=floating: the sidebar sliding out at the edge, in its own panel (#424). target=import: the onboarding's
+        // window; target=settings: Settings.
         if let g = dict["clickAt"]?.split(separator: ",").compactMap({ Double($0) }), g.count == 2,
            let w = dict["target"] == "little" ? littleWindows.last?.window
                 : dict["target"] == "floating" ? main.floatingSidebar?.contentRoot?.window
+                : dict["target"] == "import" ? main.debugImportWindow
+                : dict["target"] == "settings" ? settingsWindow
                 : dict["target"] == "historyMenu" ? main.backForwardMenu.content?.window : main.window {
             // A Peek drawn in the browser window (PeekInWindow.swift) is clicked there, at the same point of its card.
             let inCard = NSPoint(x: g[0], y: w.frame.height - g[1]), card = w, w = w.drawnIn
@@ -1095,6 +1105,8 @@ extension AppDelegate {
         if let v = dict["memberName"] { store.settings.memberName = v.isEmpty ? nil : v; return true }
         // memberNameReadout=<label>: the name the card uses now, chosen or macOS's.
         if let label = dict["memberNameReadout"] { CraLog.note("member name \(label): \(store.settings.memberName ?? NSFullUserName())"); return true }
+        // sidebarDragMakesSplits=on|off: Settings ▸ Tabs & Links ▸ Behavior ▸ "Drag a tab onto another to split them" switched (#3099).
+        if let v = dict["sidebarDragMakesSplits"] { store.settings.sidebarDragMakesSplits = v == "on"; return true }
         // recentTabsInCurrentSpace=on|off: Settings ▸ Tabs & Links ▸ Behavior ▸ "⌃Tab stays in the current Space" switched (#1526).
         if let v = dict["recentTabsInCurrentSpace"] { store.settings.recentTabsInCurrentSpace = v == "on"; return true }
         // tabSwitcherRingsAcrossSpaces=on|off: Settings ▸ Tabs & Links ▸ Behavior ▸ "Ring tabs the tab switcher brings from another Space" switched (#1526).
@@ -1346,6 +1358,8 @@ extension AppDelegate {
         // folderCardsOn=1|0: Settings ▸ Tabs ▸ "Open folders on cards" switched (#971). folderCards=<label>: "folder
         // cards <label>: <folder> L<level> x,y wxh | … rows: <row>+<inset>, …", the cards as drawn in the shown list.
         if let v = dict["folderCardsOn"] { store.settings.folderCards = v == "1"; return true }
+        // folderCardsTodayOnlyOn=1|0: "Cards in Today only" under it switched (Discussion #2536).
+        if let v = dict["folderCardsTodayOnlyOn"] { store.settings.folderCardsTodayOnly = v == "1"; return true }
         // tabColorsOn=1|0: Settings ▸ Design ▸ Sidebar ▸ "Tab colors" switched (#2178).
         if let v = dict["tabColorsOn"] { store.settings.tabColors = v == "1"; return true }
         // optionShiftClickInGroupOn=1|0: Settings ▸ Links ▸ "⌥⇧-click opens tab in group" switched.

@@ -276,6 +276,12 @@ extension MCPServer {
     /// Whether an agent works in the tab `id` now.
     func works(in id: UUID) -> Bool { workingState.contains(tab: id) }
 
+    /// Whether an agent's work in the tab `id` would be lost with its page: it works there, or a file is on its way.
+    func isUsing(_ id: UUID) -> Bool {
+        works(in: id) || busyTabs[id] != nil || (batchTabs[id] ?? 0) > 0
+            || transfers[id]?.hasRunningDownloads == true || transfers[id]?.hasRunningUploads == true
+    }
+
     /// Whether an activation request for `id` (or a pop-up spawned by an off-screen agent tab) stays behind instead of
     /// selecting the tab or bringing Cra forward (MCPOpenInView.keepsActivationBehind).
     func keepsActivationBehind(_ id: UUID, onScreen: (UUID) -> Bool, opener: (UUID) -> UUID?) -> Bool {
@@ -1430,7 +1436,7 @@ extension MCPServer {
         guard MCPProtocol.navigable(browser.currentURL) else {
             reject(.pageUnavailable, "This tab isn't a web page (\(browser.currentURL.prefix(40))). Agents only work in http and https pages."); return
         }
-        for tabID in Array(transfers.keys) where agentTabs[tabID] == nil && (app.store.mcpTab(tabID) == nil || app.runtime(for: tabID)?.browser !== pages[tabID]?.browser) {
+        for tabID in Array(transfers.keys) where agentTabs[tabID] == nil && MCPTransferSweep.isStale(tabInStore: app.store.mcpTab(tabID) != nil, transferBrowser: transfers[tabID]?.browser, runtimeBrowser: app.runtime(for: tabID)?.browser) {
             shownWindowlessTabs.removeValue(forKey: tabID)
             transfers.removeValue(forKey: tabID)?.close()
         }
@@ -2740,6 +2746,23 @@ extension MCPServer {
         return out
     }
 
+    private struct FolderRefused: Error { let message: String }
+
+    /// The folder an agent named in a space (MCPFolderLookup), or why not.
+    private func folderNamed(_ given: String, in space: Space) -> Result<SidebarItem, FolderRefused> {
+        guard let store = app?.store else { return .failure(FolderRefused(message: "Cra is closing.")) }
+        func tabs(in id: UUID) -> Int { store.children(of: id).reduce(0) { $0 + ($1.isFolder ? tabs(in: $1.id) : 1) } }
+        let all = folders(in: space.id).map { folder in
+            var path = [folder.displayTitle], parent = folder.parentID
+            while let id = parent, let outer = store.item(id), outer.isFolder { path.insert(outer.displayTitle, at: 0); parent = outer.parentID }
+            return MCPFolderLookup.Folder(id: folder.id, path: path, tabs: tabs(in: folder.id))
+        }
+        switch MCPFolderLookup.find(given, in: all, space: space.title) {
+        case .found(let id): return store.item(id).map { .success($0) } ?? .failure(FolderRefused(message: "The folder is gone."))
+        case .refused(let message): return .failure(FolderRefused(message: message))
+        }
+    }
+
     private func folderCreate(_ arguments: [String: Any], completion: @escaping ([String: Any]) -> Void) {
         guard let app else { return }
         let found = space(named: arguments["space"] as? String, window: app.store.lastNormalWindowID)
@@ -2752,7 +2775,7 @@ extension MCPServer {
             completion(MCPError.content("tabIds must be tabs from tabs_list that aren't in a split.", code: .invalidArgument)); return
         }
         let name = MCPProtocol.label(arguments["name"] as! String)
-        let folder = app.store.createFolder(named: name.isEmpty ? TabGroupEdits.newName(cards: app.store.settings.folderCards) : name,
+        let folder = app.store.createFolder(named: name.isEmpty ? TabGroupEdits.newName(cards: app.store.settings.cards(inToday: false)) : name,
                                             in: space.pinnedContainerID)
         for id in ids {
             if app.store.spaceID(ofItem: id) != found.id { app.store.moveTab(id, toSpace: found.id) }
@@ -2761,9 +2784,9 @@ extension MCPServer {
         completion((try? MCPCDP.content(["folder": folder.displayTitle, "space": space.title, "tabs": ids.count])) ?? MCPProtocol.content("{}"))
     }
 
-    /// folder_rename and folder_delete (#2133): the folder by name in the current or named space, as tab_move finds it.
+    /// folder_rename and folder_delete (#2133): the folder by name, path or ID in the current or named space, as tab_move finds it.
     /// Delete is the sidebar's Delete Folder (⇧⌘T brings it back), but refuses a folder that still holds tabs unless
-    /// moveTabsToToday is set, so an agent never archives the user's tabs; live folders are the user's to change.
+    /// moveTabsToToday is set, so an agent never archives the user's tabs; it also refuses folders containing live folders at any depth.
     private func folderEdit(_ tool: String, _ arguments: [String: Any], completion: @escaping ([String: Any]) -> Void) {
         guard let app else { return }
         let store = app.store
@@ -2771,10 +2794,10 @@ extension MCPServer {
         let found = space(named: arguments["space"] as? String, window: store.lastNormalWindowID)
         if let error = found.error { fail(error); return }
         guard let space = store.space(found.id) else { return }
-        let name = arguments["folder"] as! String
-        let all = folders(in: found.id)
-        guard let folder = all.first(where: { $0.displayTitle.localizedCaseInsensitiveCompare(name) == .orderedSame }) else {
-            fail("No folder is called \(name) in \(space.title). Folders: " + (all.isEmpty ? "none" : all.map(\.displayTitle).joined(separator: ", ")) + "."); return
+        let folder: SidebarItem
+        switch folderNamed(arguments["folder"] as! String, in: space) {
+        case .success(let named): folder = named
+        case .failure(let refused): fail(refused.message); return
         }
         guard !folder.isLiveFolder else { fail("\(folder.displayTitle) is a live folder; change it in Cra."); return }
         if tool == "folder_rename" {
@@ -2785,8 +2808,21 @@ extension MCPServer {
         }
         // The folder's rows that aren't folders (tabs and splits), nested folders included, in sidebar order.
         var rows: [UUID] = []
-        func walk(_ id: UUID) { for child in store.children(of: id) { child.isFolder ? walk(child.id) : rows.append(child.id) } }
-        walk(folder.id)
+        func walk(_ id: UUID) -> SidebarItem? {
+            for child in store.children(of: id) {
+                if child.isLiveFolder { return child }
+                if child.isFolder {
+                    if let live = walk(child.id) { return live }
+                } else {
+                    rows.append(child.id)
+                }
+            }
+            return nil
+        }
+        if let live = walk(folder.id) {
+            fail("\(folder.displayTitle) holds \(live.displayTitle), a live folder; change it in Cra.")
+            return
+        }
         if !rows.isEmpty {
             guard arguments["moveTabsToToday"] as? Bool == true else {
                 fail("\(folder.displayTitle) still holds \(rows.count) tab\(rows.count == 1 ? "" : "s"). Pass moveTabsToToday=true to move them to Today first."); return
@@ -2810,6 +2846,12 @@ extension MCPServer {
                   let parent = store.item(after)?.parentID, store.item(parent)?.children.firstIndex(of: after) != nil else {
                 completion(MCPError.content("after must be another tab from tabs_list.", code: .invalidArgument)); return
             }
+            guard store.splitContaining(after) == nil else {
+                completion(MCPError.content("after is a tab in a split; move the split in Cra.", code: .failed)); return
+            }
+            if store.item(id)?.parentID != parent, let folder = store.liveFolder(containing: parent) {
+                completion(MCPError.content("after is in \(folder.displayTitle), a live folder; change it in Cra.", code: .failed)); return
+            }
             afterID = after
         }
         var sid = currentSpaceID
@@ -2821,11 +2863,14 @@ extension MCPServer {
         guard let space = store.space(sid) else { return }
         var targetFolder: SidebarItem?
         if let name = arguments["folder"] as? String {
-            let all = folders(in: sid)
-            guard let folder = all.first(where: { $0.displayTitle.localizedCaseInsensitiveCompare(name) == .orderedSame }) else {
-                completion(MCPError.content("No folder is called \(name) in \(space.title). Folders: " + (all.isEmpty ? "none" : all.map(\.displayTitle).joined(separator: ", ")) + ". folder_create makes one.", code: .invalidArgument)); return
+            switch folderNamed(name, in: space) {
+            case .success(let named):
+                if let folder = store.liveFolder(containing: named.id) {
+                    completion(MCPError.content("\(folder.displayTitle) is a live folder; change it in Cra.", code: .failed)); return
+                }
+                targetFolder = named
+            case .failure(let refused): completion(MCPError.content(refused.message + " folder_create makes one.", code: .invalidArgument)); return
             }
-            targetFolder = folder
         }
         if sid != currentSpaceID { store.moveTab(id, toSpace: sid) }
         if let targetFolder {

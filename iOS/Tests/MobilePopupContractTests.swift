@@ -111,6 +111,7 @@ final class PopupOwner: WebPageDelegate {
                            for: WKNavigationAction(request: request), windowFeatures: WKWindowFeatures()) == nil,
               "an unowned page cannot open a popup")
         storeOwnership()
+        letGo()
         try! archivedFiles()
         try! picturesInMemory()
         print("Mobile popup ownership: \(checks) checks passed")
@@ -282,6 +283,45 @@ final class PopupOwner: WebPageDelegate {
         store.spaceLock = MobileSpaceLock(withLock: [space])
         let opened = loaded(tabs[0].id) { store.spaceLock = MobileSpaceLock() }
         check(opened?.isBlurred == false, "one whose space opens meanwhile gets it clear")
+    }
+
+    /// A page let go when memory is low (`MobilePageMemory`): its tab, picture and place stay for the tab's next page.
+    static func letGo() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-let-go-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = TabStore(directory: folder, now: { Date(timeIntervalSinceReferenceDate: 42) })
+        func loaded(_ url: String, incognito: Bool = false) -> (tab: MobileTab, page: WebPage) {
+            let tab = store.open(url: url, incognito: incognito), page = store.page(for: tab)
+            page.webView.url = URL(string: url)
+            page.webView.backForwardList.currentItem = WKBackForwardListItem()
+            page.webView.interactionState = Data([7])
+            page.webView.scrollView.contentOffset.y = 640
+            return (tab, page)
+        }
+        let owner = PopupOwner(), (tab, page) = loaded("https://news.example/story"), session = Data([1, 2])
+        page.delegate = owner
+        check(store.letGo(of: page, session: session), "a page whose place is saved goes")
+        check(store.existingPage(tab.id) == nil && page.delegate == nil && store.tabs.contains { $0.id == tab.id }, "its tab stays open")
+        let kept = store.history(for: tab)
+        check(kept?.state == Data([7]) && kept?.scrollY == 640, "the tab's next page opens where this one was")
+        check(store.takeSession(of: tab.id) == session && store.takeSession(of: tab.id) == nil, "its sites' session is handed over once")
+        let next = store.page(for: tab)
+        check(next !== page && !store.letGo(of: page, session: session) && store.existingPage(tab.id) === next,
+              "a page already let go doesn't take the tab's next one with it")
+        check(!store.letGo(of: next, session: nil) && store.existingPage(tab.id) === next, "a page with no place to save stays")
+        let moved = loaded("https://news.example/old")
+        moved.page.webView.url = URL(string: "https://news.example/new")
+        check(!store.letGo(of: moved.page, session: nil) && store.existingPage(moved.tab.id) === moved.page,
+              "a page that went somewhere its tab doesn't know of stays")
+        let secret = loaded("https://secret.example/", incognito: true)
+        check(!store.letGo(of: secret.page, session: nil) && store.existingPage(secret.tab.id) === secret.page, "an incognito page stays")
+        let removals: [(UUID) -> Void] = [{ store.close($0) }, { store.archive($0) }]
+        for remove in removals {
+            let gone = loaded("https://shop.example/basket")
+            check(store.letGo(of: gone.page, session: session), "the page goes")
+            remove(gone.tab.id)
+            check(store.takeSession(of: gone.tab.id) == nil, "a tab closed or archived takes its sites' session with it")
+        }
     }
 
     static func storeOwnership() {

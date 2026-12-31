@@ -165,6 +165,8 @@
 "Manage Spaces…" = "スペースを管理…";
 "Next Tab" = "次のタブ";
 "Previous Tab" = "前のタブ";
+"Move Tab Up" = "タブを上に移動";
+"Move Tab Down" = "タブを下に移動";
 "Go to Tab %@" = "タブ%@に移動";
 "Go to Last Tab" = "最後のタブに移動";
 "Move Tab to Space %@" = "タブをスペース%@に移動";
@@ -188,6 +190,7 @@
 "Reset Pinned Tab" = "固定したタブをリセット";
 "Mute / Unmute Tab" = "タブをミュート/ミュート解除";
 "Unload Tab" = "タブをメモリから解放";
+"Unload Other Tabs" = "ほかのタブをメモリから解放";
 "Pause All Media" = "すべてのメディアを一時停止";
 "Reset all tabs in this Space" = "このスペースの固定したタブをすべてリセット";
 "Collapse All Folders" = "すべてのフォルダーを折りたたむ";
@@ -218,6 +221,7 @@
 "Clear Browsing Data…" = "閲覧履歴データを削除…";
 "Language Settings" = "言語設定";
 "Check for Updates…" = "アップデートを確認…";
+"Services" = "サービス";
 "Essential Keyboard Shortcuts" = "基本のキーボードショートカット";
 "Release Notes" = "リリースノート";
 "Reveal Cra Data" = "CraのデータをFinderに表示";
@@ -426,7 +430,7 @@
 
 /* The sidebar's menus: favorites */
 "Drag to add Favorites" = "ドラッグしてお気に入りに追加";
-"Favorites keep your most used sites and apps close" = "よく使うサイトやアプリをすぐに開けます";
+"Favorites keep your most used sites and apps close" = "よく使うサイトや\nアプリをすぐに開けます";
 "Remove from Favorites" = "お気に入りから外す";
 "Remove Favorite" = "お気に入りを削除";
 "Show Unread Badge" = "未読バッジを表示";
@@ -650,10 +654,12 @@
 "When the space’s name shows above your tabs." = "タブの上にスペースの名前を表示するかどうかを選べます。";
 "Always" = "常に";
 "With two or more spaces" = "スペースが2つ以上のとき";
+"Glass is off while Power saving mode saves power (System ▸ Environment)." = "“システム” ▸ “環境”の省電力モードが動作しているため、ガラス風に表示されません。";
+"Glass is off while Reduce transparency is on in macOS’ Accessibility settings." = "macOSの“アクセシビリティ”設定で“透明度を下げる”がオンのため、ガラス風に表示されません。";
 "Translucent sidebar" = "半透明のサイドバー";
 "The sidebar and window turn to glass." = "サイドバーとウインドウがガラスのように透けます。";
 "Liquid Glass sidebar controls" = "サイドバーの項目をLiquid Glassで表示";
-"Tinted or Clear glass on Favorites, the address field and the player; Tinted also on the open tab. macOS 26+." = "お気に入り、アドレス欄、プレーヤーをガラス風に表示します。“色合い調整”では、選択中のタブもガラス風になります。macOS 26以降。";
+"Tinted or Clear glass on Favorites, the address field and the player; Tinted also on the open tab. macOS 26+." = "お気に入り、アドレス欄、プレーヤーをガラス風に表示します。“色合い調整”では選択中のタブも対象です。macOS 26以降。";
 "Liquid Glass sidebar buttons" = "サイドバーのボタンをLiquid Glassで表示";
 "The same glass on back, forward, reload, Library, the row of spaces and +." = "戻る、進む、再読み込み、ライブラリ、+のボタンと、スペースのアイコンの並びも、同じようにガラス風に表示します。";
 "Tinted" = "色合い調整";
@@ -701,6 +707,8 @@
 "Folders" = "フォルダー";
 "Open folders on cards" = "開いたフォルダーをカードで表示";
 "An open folder sits on a colored card, as in Dia." = "Diaのように、開いたフォルダーを色付きのカードに載せます。";
+"Cards in Today only" = "“今日”のフォルダーだけをカードで表示";
+"Pinned folders keep their plain look." = "固定したフォルダーは、カードに載せず、通常の見た目で表示します。";
 "Site icons on folders" = "フォルダーにサイトのアイコンを表示";
 "A folder shows its first tab’s site icon." = "フォルダーに、最初のタブのサイトのアイコンを表示します。";
 "Show loaded tabs in closed folders" = "フォルダーを閉じても読み込み済みのタブを表示";
@@ -801,6 +809,7 @@
 "Recent tabs" = "最近使ったタブ";
 "Recent tabs listed before you type." = "入力する前に表示する、最近使ったタブの数です。";
 "None" = "なし";
+"None (recent tabs)" = "なし";
 "Results" = "候補";
 "Results listed as you type." = "入力中に表示する候補の数です。";
 "Only this space’s tabs" = "このスペースのタブだけ";
@@ -862,6 +871,8 @@
 "⇧⌘T and ⌘Z reopen a tab without switching to it." = "⇧⌘Tや⌘Zでタブを開き直しても、そのタブには切り替わりません。";
 "Switch tabs from behind other apps" = "Craが後ろにあっても1回のクリックでタブを切り替え";
 "One click on a tab brings Cra forward and opens it." = "タブを1回クリックするだけで、Craが手前に表示され、そのタブが開きます。";
+"Drag a tab onto another to split them" = "タブを別のタブにドラッグして分割ビューを作成";
+"Off, dragging in the sidebar only moves tabs." = "オフにすると、サイドバーでタブをドラッグしても、移動するだけになります。";
 "⌃Tab stays in the current Space" = "⌃Tabの対象を現在のスペースに限定";
 "⌃Tab lists recent tabs from this Space only." = "⌃Tabで、このスペースの最近使ったタブだけを表示します。";
 "Ring tabs the tab switcher brings from another Space" = "⌃Tabで別のスペースのタブに切り替えたら枠で囲む";
@@ -973,6 +984,9 @@
 "Peek is a way to preview a link without opening a new tab. It’s perfect for quickly looking at a link from an email, news article, or tweet." = "Peekは、新しいタブを開かずにリンクをプレビューする機能です。メール、ニュース記事、投稿などのリンクをさっと見るのにぴったりです。";
 "Open a Peek window when clicking on links with Shift held" = "⇧クリックしたリンクをPeekで開く";
 "⇧-click opens a link in a Peek over the page." = "⇧クリックしたリンクを、ページに重ねたPeekで開きます。";
+"Force Touch to Peek" = "リンクを強めにクリックしてPeekで開く";
+"Press deeper on a link to open it in a Peek over the page." = "リンクをクリックしたまま強く押すと、ページに重ねたPeekで開きます。";
+"Set Look up to Force Click in macOS’ Trackpad settings to use this." = "macOSのトラックパッド設定で“調べる”を強めのクリックにすると使えます。";
 "Open a Peek window when clicking on links to other sites" = "ほかのサイトへのリンクをPeekで開く";
 "Links to other sites from pinned tabs open in a Peek." = "固定したタブでクリックした、ほかのサイトへのリンクをPeekで開きます。";
 "Peek at links to other sites in every tab" = "どのタブでもほかのサイトへのリンクをPeekで開く";
@@ -1143,10 +1157,11 @@
 "Received in the last round" = "前回の同期で受信した数";
 "Waiting to send" = "送信待ちの数";
 "Last error" = "前回の同期のエラー";
+"None (last error)" = "なし";
 "iCloud account" = "iCloudアカウント";
 "Push" = "iCloudからのプッシュ通知";
-"On: changes from other Macs arrive right away" = "オン: ほかのMacでの変更がすぐに届きます";
-"Off: Cra checks every 30 seconds" = "オフ: Craの使用中は30秒ごとに確認します";
+"On: changes from other Macs arrive right away" = "オン: ほかのMacの変更をすぐに受信";
+"Off: Cra checks every 30 seconds" = "オフ: Craの使用中は30秒ごとに確認";
 "Got another Mac's changes from iCloud" = "ほかのMacの変更をiCloudから受信しました";
 "Sent this Mac's changes to iCloud" = "このMacの変更をiCloudに送信しました";
 "Nothing to send or get" = "送受信するものはありませんでした";
@@ -1499,6 +1514,8 @@
 "Pin the tab or unpin it." = "タブを固定するか、固定を解除します。";
 "Switch to the next tab." = "次のタブに切り替えます。";
 "Switch to the previous tab." = "前のタブに切り替えます。";
+"Move the current tab one place up in its list." = "現在のタブを、同じリストの中で1つ上に移動します。";
+"Move the current tab one place down in its list." = "現在のタブを、同じリストの中で1つ下に移動します。";
 "Open the tab switcher and cycle through recent tabs, like ⌘Tab for apps." = "タブスイッチャーを開き、最近使ったタブを順に切り替えます。アプリを切り替える⌘Tabと同じ使い方です。";
 "Cycle backwards through recent tabs in the tab switcher." = "タブスイッチャーで、最近使ったタブを逆の順に切り替えます。";
 "Open the tab switcher on recent tabs from every space. Picking one goes to its space; a quick tap goes back." = "すべてのスペースの最近使ったタブをタブスイッチャーに表示します。タブを選ぶとそのスペースに移動し、キーを短く押すと直前のタブに戻ります。";
@@ -1512,6 +1529,7 @@
 "Open a new tab at the end of the current tab’s group or folder." = "現在のタブがあるグループかフォルダーの最後に、新しいタブを開きます。";
 "Return a pinned tab to its original URL." = "固定したタブを、元のURLに戻します。";
 "Close the open tab’s page to free memory. The tab stays, and loads again when you open it." = "現在のタブのページを閉じて、メモリを解放します。タブは残り、次に開いたときに読み込み直します。";
+"Close the page of every tab that isn’t on screen to free memory. Tabs playing sound, in a call or with unsaved text stay loaded." = "表示していないタブのページをすべて閉じて、メモリを解放します。音が出ているタブ、通話中のタブ、入力した文字が残っているタブは、メモリに残ります。";
 "Mute or unmute the tab." = "タブをミュートするか、ミュートを解除します。";
 "Pause the audio and video playing in every window, space and profile. Sleeping tabs stay asleep, and nothing starts playing again by itself." = "すべてのウインドウ、スペース、プロファイルで再生中のオーディオとビデオを一時停止します。スリープ中のタブはそのままで、自動的に再生が再開されることはありません。";
 "Go back a page." = "前のページに戻ります。";
@@ -1643,7 +1661,7 @@
 "Events" = "イベント";
 "Record performance" = "パフォーマンスを記録";
 "Cra measures itself on this Mac: freezes, CPU and memory per process, tab timings." = "フリーズ、プロセスごとのCPUとメモリの使用量、タブの切り替えや読み込みにかかった時間を、このMacの中で計測します。";
-"Nothing leaves the Mac unless you export it with Help ▸ Export Diagnostics." = "“ヘルプ” ▸ “診断情報を書き出す…”で書き出さない限り、記録がMacの外に出ることはありません。";
+"Only Cra’s memory use leaves the Mac, in crash reports you share. Export the rest with Help ▸ Export Diagnostics." = "記録のうちMacの外に出るのは、共有するクラッシュレポートに含まれるCraのメモリ使用量だけです。ほかの記録は、“ヘルプ” ▸ “診断情報を書き出す…”で書き出せます。";
 "Findings" = "診断結果";
 "Main thread" = "メインスレッド";
 "Stalls of ¼ s or more" = "0.25秒以上のフリーズ";
@@ -2619,8 +2637,6 @@
 "New Email" = "新規メール";
 "Sign In" = "ログイン";
 "Sign in to %@ to see today's meetings here." = "%@にログインすると、今日の会議がここに表示されます。";
-"Now · %@" = "開催中 · %@";
-"In %@ min · %@" = "%@分後 · %@";
 "Join" = "参加";
 "Calendar Settings" = "カレンダーの設定";
 "New Event" = "新規予定";
@@ -2686,6 +2702,14 @@
 "Pause Download" = "ダウンロードを一時停止";
 "Resume Download" = "ダウンロードを再開";
 "Cancel Download" = "ダウンロードをキャンセル";
+"Keep Download" = "ダウンロードを保存";
+"Discard Download" = "ダウンロードを破棄";
+"Copy Download Link" = "ダウンロードリンクをコピー";
+"Keep" = "保存";
+"Discard" = "破棄";
+"Insecure download" = "安全でないダウンロード";
+"Dangerous download" = "危険なダウンロード";
+"Blocked download" = "ブロックされたダウンロード";
 "Paused" = "一時停止中";
 "Failed to Download" = "ダウンロードできませんでした";
 "Cancelled" = "キャンセル済み";
@@ -2714,6 +2738,8 @@
 "Settings" = "設定";
 "Developer Mode" = "デベロッパーモード";
 "Automatic Picture-In-Picture" = "自動ピクチャインピクチャ";
+"Off for Today" = "今日だけオフにする";
+"Off Until I Turn It Back On" = "オンに戻すまでオフにする";
 "Blocked" = "ブロック";
 "Ad Blocking" = "広告ブロック";
 "Off · Reload page" = "オフ · 再読み込みで反映";
@@ -2943,6 +2969,8 @@
 "Cra was replaced while it opened" = "起動中にCraが置き換えられました";
 "Open Cra again." = "Craをもう一度開いてください。";
 "Cra could not start Chromium" = "CraがChromiumを起動できませんでした";
+"Cra couldn’t access your Keychain" = "キーチェーンにアクセスできませんでした";
+"Cra stopped before opening your profile to protect your saved sign-ins. Unlock your login Keychain and reopen Cra." = "保存されているログイン情報を保護するため、プロファイルを開く前に起動を中止しました。ログインキーチェーンのロックを解除して、Craをもう一度開いてください。";
 "Chromium failed to initialize. See %@." = "Chromiumの初期化に失敗しました。%@を確認してください。";
 "Let a tool on this Mac control Cra?" = "このMacのツールにCraの操作を許可しますか?";
 "It will see and control everything open in Cra, including the sites you’re signed in to. Allow it only if you just started the tool yourself. You can turn this off at chrome://inspect." = "許可すると、ログイン中のサイトも含めて、Craで開いているすべてのものを見たり操作したりできるようになります。自分でこのツールを起動した直後の場合だけ、許可してください。この機能はchrome://inspectでオフにできます。";
@@ -3300,6 +3328,7 @@
 "Greeting" = "あいさつ";
 "Sites" = "サイト";
 "What's New" = "新機能";
+"None (background)" = "なし";
 "Space Colors" = "スペースの色";
 "Desktop Wallpaper" = "デスクトップの壁紙";
 "Your Picture" = "自分の画像";
@@ -3334,6 +3363,9 @@
 "Five Minutes Before" = "5分前";
 "Ten Minutes Before" = "10分前";
 "Now" = "今";
+"in %@m" = "%@分後";
+"%@m ago" = "%@分経過";
+"%@h ago" = "%@時間経過";
 "Last fetch: Never" = "最終更新: なし";
 "Last fetch: Just now" = "最終更新: たった今";
 "Last fetch: %@ min ago" = "最終更新: %@分前";
@@ -3400,7 +3432,7 @@
 "Auto-archive, sidebar width and toolbar" = "自動アーカイブ、サイドバーの幅、ツールバー";
 "Auto-archive, toolbar and Air Traffic Control" = "自動アーカイブ、ツールバー、Air Traffic Control";
 "Import your extensions" = "拡張機能を読み込む";
-"Pick your essentials. You can always add more extensions later as you settle in with Cra." = "必要なものを選んでください。拡張機能は、Craを使いながらいつでも追加できます。";
+"Pick your essentials. Their settings and sign-ins come along from %@." = "必要なものを選んでください。拡張機能の設定とログイン状態も、%@から引き継ぎます。";
 "Already in Cra · %@" = "Craにインストール済み · %@";
 "Turned off in %@" = "%@ではオフ";
 "Unlock your data for import" = "データのロックを解除";
@@ -3439,7 +3471,7 @@
 "Everything is in place." = "問題なく完了しました。";
 "Some import steps failed:" = "一部を読み込めませんでした:";
 "Hold on while we fetch your data" = "データを取得しています。しばらくお待ちください。";
-"Cra restarts once to load your extensions. Their settings and sign-ins stay in %@." = "拡張機能を使えるようにするため、Craが一度再起動します。拡張機能の設定とログイン状態は%@に残り、引き継がれません。";
+"Cra restarts once to load your extensions, with their settings and sign-ins from %@." = "拡張機能を使えるようにするため、Craが一度再起動します。拡張機能の設定とログイン状態も、%@から引き継ぎます。";
 "Cra restarts once to bring in your passwords and sign-ins." = "パスワードとログイン状態を反映するため、Craが一度再起動します。";
 "Restart Cra" = "Craを再起動";
 "Tabs & Folders" = "タブ";
@@ -3447,6 +3479,7 @@
 "Auto-archive" = "自動アーカイブ";
 "Cra could not save the imported passwords and cookies." = "読み込んだパスワードとCookieを保存できませんでした。";
 "Extensions import failed for %@" = "次の拡張機能を読み込めませんでした: %@";
+"Imported without settings and sign-ins: %@" = "設定とログイン状態なしで読み込みました: %@";
 "%@ of %@ %@" = "%@ / %@%@";
 "No favorites" = "お気に入りなし";
 "No tabs" = "タブなし";
@@ -3606,6 +3639,7 @@
 "Pinned in %@" = "%@に固定済み";
 "Today in %@" = "%@の“今日”";
 "Today tab group" = "今日のタブ";
+"Its tabs go to the Archive on your Mac." = "中のタブはMacでアーカイブされます。";
 "Incognito tab" = "シークレットタブ";
 "Locked tab" = "ロックされたタブ";
 "Locked" = "ロック中";
@@ -3617,6 +3651,8 @@
 "You're browsing Incognito" = "シークレットモードで閲覧中";
 "Row type" = "行の文字";
 "This page" = "このページ";
+"An embedded page" = "埋め込みページ";
+"An embedded page at %@" = "埋め込みページ（%@）";
 
 /* iPhone: search and voice */
 "Clear text" = "入力した文字を消去";
@@ -3902,6 +3938,7 @@
 "trigger.toggleDeveloperMode" = "開発者モード 開発モード";
 "trigger.toggleSidebar" = "サイドバー切り替え 横のバー";
 "trigger.toggleToolbar" = "ツールバー切り替え アドレスバー";
+"trigger.unloadOtherTabs" = "スリープ メモリ解放 休止 他のタブ 一括解放";
 "trigger.unloadTab" = "スリープ メモリ解放 休止";
 "trigger.viewArchive" = "閲覧履歴 ヒストリー 過去のページ";
 "trigger.viewBoosts" = "ブースト ブースト一覧";

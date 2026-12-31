@@ -36,6 +36,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         self.window = window
         self.browser = browser
+        LaunchOptions.takeMemoryWarnings()
         return browser
     }
 
@@ -138,6 +139,15 @@ enum LaunchOptions {
     /// `-CraClosesWindow YES`: the window goes when Cra leaves the screen and a new one opens when it comes back, as when iOS
     /// closes a window by itself, which a test can't make it do.
     static var closesWindow: Bool { LaunchOptions.value("CraClosesWindow") == "YES" }
+
+    /// `-CraTakesMemoryWarnings YES`: a Darwin notification named `cra.test.memory-warning` warns the app as iOS does when
+    /// memory is low, for the UI tests, which can't run `xcrun devicectl device process sendMemoryWarning` on the Mac.
+    static func takeMemoryWarnings() {
+        guard LaunchOptions.value("CraTakesMemoryWarnings") == "YES" else { return }
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
+            NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: UIApplication.shared)
+        }, "cra.test.memory-warning" as CFString, nil, .deliverImmediately)
+    }
 
     static var fakeVoice: String? { LaunchOptions.value("CraFakeVoice") }
     /// `-CraFakeWallet YES`: Wallet takes only passes Apple's certificate chain signed, so a test's passes are offered in a

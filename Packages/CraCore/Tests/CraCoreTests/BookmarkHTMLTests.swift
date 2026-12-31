@@ -2,6 +2,24 @@ import CraCore
 import Testing
 
 struct BookmarkHTMLTests {
+    @Test func unquotedValuesKeepTheToolbarAndItsLinks() {
+        let html = """
+            <DT><H3 PERSONAL_TOOLBAR_FOLDER=true>Bar</H3>
+            <DL><p>
+            <DT><A HREF=https://example.org/a>One</A>
+            <DT><A data-href=other href = https://example.org/b?x=1&amp;y=2#top ADD_DATE=123>Two</A>
+            <DT><A HREF="https://example.org/c d">Three</A>
+            </DL>
+            """
+        #expect(BookmarkHTML.entries(in: html) == [
+            .folder("Bar", toolbar: true),
+            .bookmark("One", url: "https://example.org/a"),
+            .bookmark("Two", url: "https://example.org/b?x=1&amp;y=2#top"),
+            .bookmark("Three", url: "https://example.org/c d"),
+            .endFolder,
+        ])
+    }
+
     @Test func whitespaceAndQuotesKeepTheFolderAndItsLinks() {
         let html = """
             <dt> <h3 personal_toolbar_folder = 'TRUE'>Bar</H3>
@@ -24,6 +42,7 @@ struct BookmarkHTMLTests {
         let html = """
             <DT><H3 DATA-PERSONAL_TOOLBAR_FOLDER="true">Folder</H3>
             <DT><A DATA-HREF="other">No address</A>
+            <DT><A DATA-HREF=other TITLE=HREF=wrong>No address</A>
             <DT><A TITLE='the HREF="wrong" one'>No address either</A>
             <DT><A HREF="right" DATA-HREF="other">Keep</A>
             """

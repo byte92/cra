@@ -18,6 +18,9 @@ final class CommandBarView: NSView {
     private let glass = SidebarControlGlass()
     private let tint = NSView()
     private let border = CAShapeLayer()
+    /// Arc's light line inside the dark bar's edge (CommandBarTones.rim, #3240); hidden where the bar has one hairline.
+    private let innerBorder = CAShapeLayer()
+    private var innerInset: CGFloat = 0
     private let shape = CAShapeLayer()
     private let leadingIcon = NSImageView()
     private let text: CommandTextField
@@ -110,10 +113,10 @@ final class CommandBarView: NSView {
     /// ("compact" from the sidebar's address, "centred" otherwise), and how many animations move its mask and border.
     var outlineReadout: String {
         layoutSubtreeIfNeeded()
-        let moving = [shape, border].reduce(0) { $0 + ($1.animationKeys()?.count ?? 0) }
+        let moving = [shape, border, innerBorder].reduce(0) { $0 + ($1.animationKeys()?.count ?? 0) }
         let fits = shape.frame == bounds && border.frame == bounds
         return "drawn=\(compact ? "compact" : "centred") opened=\(controller.compact && card == nil ? "compact" : "centred") "
-            + "moving=\(moving) fits=\(fits ? "yes" : "no")"
+            + "moving=\(moving) fits=\(fits ? "yes" : "no") rim=\(innerBorder.isHidden ? "hairline" : "two")"
     }
     /// ⌥⌘⌫ in the bar's panel (#779): the selected row, when it is a visited page's.
     func deleteSelectedSuggestion() { controller.delete() }
@@ -160,6 +163,8 @@ final class CommandBarView: NSView {
         layer?.mask = shape
         border.fillColor = nil
         border.lineWidth = 1
+        innerBorder.fillColor = nil
+        innerBorder.isHidden = true
         leadingIcon.imageScaling = .scaleProportionallyUpOrDown
         leadingIcon.wantsLayer = true
         leadingIcon.layer?.cornerCurve = .continuous
@@ -203,6 +208,8 @@ final class CommandBarView: NSView {
         for v in [material, tint, leadingIcon, text.field, info, closeTile, pill, hint, keycap, orLabel, spaceKeycap, divider, list, notice] as [NSView] { addSubview(v) }
         layer?.addSublayer(border)
         border.zPosition = 10
+        layer?.addSublayer(innerBorder)
+        innerBorder.zPosition = 10
         shadowLayer.shadowColor = NSColor.black.cgColor
         shadowLayer.shadowOpacity = Float(CommandBarShadow.layerOpacity)
         shadowLayer.shadowRadius = CGFloat(CommandBarShadow.layerRadius)
@@ -377,7 +384,7 @@ final class CommandBarView: NSView {
         // Arc 1.172.1 live: the badge is the space's backgroundExtra, its glyph (148,146,140) on a gold space.
         info.layer?.backgroundColor = Self.ink(tones.badge).cgColor
         info.contentTintColor = dark ? NSColor.white.withAlphaComponent(0.55) : NSColor.labelColor.withAlphaComponent(0.55)
-        border.strokeColor = NSColor.labelColor.withAlphaComponent(dark ? 0.12 : 0.08).cgColor
+        showEdge(rim: CommandBarTones.rim(dark: dark, centred: card == nil && !compact && developer == nil, glass: glassy), dark: dark)
         divider.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.08).cgColor
         // The card's bar is Little Arc's own: opaque, a light hairline round it, a ✕ tile (Arc 1.172.1, #337).
         material.isHidden = card != nil || glassy
@@ -568,6 +575,26 @@ final class CommandBarView: NSView {
         needsLayout = true
     }
 
+    /// The bar's edge: Arc's two lines, or one hairline where `rim` is nil. Set at once: these layers are their own, and
+    /// Core Animation would fade and thicken them as the bar appears, as it moved the outline (#1442).
+    private func showEdge(rim: CommandBarTones.Rim?, dark: Bool) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        innerBorder.isHidden = rim == nil
+        guard let rim else {
+            border.strokeColor = NSColor.labelColor.withAlphaComponent(dark ? 0.12 : 0.08).cgColor
+            border.lineWidth = 1
+            return
+        }
+        // Stroked on the edge and masked to the bar, so half its width shows.
+        border.strokeColor = Self.ink(rim.outer.rgb, rim.outer.alpha).cgColor
+        border.lineWidth = CGFloat(rim.outerWidth * 2)
+        innerBorder.strokeColor = Self.ink(rim.inner.rgb, rim.inner.alpha).cgColor
+        innerBorder.lineWidth = CGFloat(rim.innerWidth)
+        innerInset = CGFloat(rim.innerInset)
+    }
+
     override func layout() {
         super.layout()
         // The outline's mask and border are layers of their own, which Core Animation moves to a new size over a quarter
@@ -586,11 +613,14 @@ final class CommandBarView: NSView {
         defer { syncShadow() }
         let radius = CGFloat(SidebarAddressPanel.cornerRadius)
         let top: CGFloat = card?.top ?? developer?.topRadius ?? (compact ? radius : attached ? 10 : 12)
-        let path = Self.path(b, top: top, bottom: card?.bottom ?? (developer != nil ? CGFloat(DeveloperBarPanel.bottomRadius) : compact ? radius : 12))
+        let bottom: CGFloat = card?.bottom ?? (developer != nil ? CGFloat(DeveloperBarPanel.bottomRadius) : compact ? radius : 12)
+        let path = Self.path(b, top: top, bottom: bottom)
         shape.frame = b
         shape.path = path
         border.frame = b
         border.path = path
+        innerBorder.frame = b
+        innerBorder.path = Self.path(b.insetBy(dx: innerInset, dy: innerInset), top: max(0, top - innerInset), bottom: max(0, bottom - innerInset))
         // The magnifier and row favicons share a centre; input and result titles align.
         let fh = developer?.inputHeight ?? (compact ? CGFloat(SidebarAddressPanel.inputHeight) : Self.fieldHeight)
         // Arc's panel centres its glyph, address and ⓘ 24 pt down its 45 pt row (#663).

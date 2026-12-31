@@ -27,10 +27,12 @@ extension MainWindowController {
         if !commandBar.isOpen { popupUnderCommandBar = ExtensionPopupWindow.shownExtensionID }
         // The bar takes over from the sidebar's address field edited in place (#344).
         (shell.sidebarHost as? SidebarView)?.endAddressEditing()
-        // A click on the address that closed the bar leaves it closed (Arc, GitHub #88).
-        if mode == .editURL, NSApp.currentEvent?.type == .leftMouseUp,
+        // A click on the address that closed the bar leaves it closed (Arc, GitHub #88), and so does one on New Tab (#3240).
+        if group == nil, NSApp.currentEvent?.type == .leftMouseUp,
            commandBarClosingClick.isClosingClick(lastMouseDown: ProcessInfo.processInfo.systemUptime
-                - CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)) {
+                - CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown),
+                                                 onNewTab: mode == .newTab && !fromSidebarAddress) {
+            CraLog.note("command bar: the click that closed it leaves it closed")
             return
         }
         // One bar at a time: ⌘T with a Peek's address bar open is this window's bar in its place. Both are drawn in this
@@ -306,6 +308,11 @@ extension MainWindowController {
         if keyWindow == nil { currentBrowser?.setFocused(true) }
     }
 
+    /// Whether ⌘T, or a click on New Tab, closes the bar that's open instead of opening it (#2010, #3240).
+    var newTabClosesCommandBar: Bool {
+        CommandBarShortcut.newTabClosesBar(openMode: commandBar.isOpen ? commandBar.mode : nil, overPage: !commandBarOnHome && !commandBar.compact)
+    }
+
     /// The bar's panel lost the keys, or a click went past it: a click in Cra closes the bar, another
     /// app coming to the front doesn't (CommandBarClosing).
     func commandBarLostTheKeys() {
@@ -321,7 +328,7 @@ extension MainWindowController {
                 if holder != .otherAppsPanel { self.commandBarWaitsForCra() }
                 return
             }
-            self.commandBarClosingClick.panelClosed(byMouseDownAt: clickAt)
+            self.commandBarClosingClick.panelClosed(byMouseDownAt: clickAt, newTabBar: self.newTabClosesCommandBar)
             self.commandBarLostKeysTo = holder
             self.commandBar.close()
         })

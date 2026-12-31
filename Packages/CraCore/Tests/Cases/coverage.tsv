@@ -72,6 +72,7 @@ CommandBarRanking.swift	CommandBarRanking.TopScored.minScore	a generic type
 CommandBarRanking.swift	CommandBarRanking.leadingSpace(_:endsInSpace:in:spaceTitle:)	generic (some)
 CommandBarRanking.swift	CommandBarRanking.mostRecent(_:count:date:)	generic (some)
 CommandBarRowWindow.swift	CommandBarRowWindow.noRecentRowsTitle	new: not looked at yet
+CommandBarTones.swift	CommandBarTones.Rim.innerInset	CommandBarTones.Rim has no public initializer
 CommandBarType.swift	CommandBarType.Arrow.path(centre:)	CGPath has no written form here
 ContainerRest.swift	ContainerRest.due(loaded:now:)	ContainerRest shows none of what it holds
 CrashMemory.swift	CrashMemory.Session.read(_:)	CrashMemory.Session shows none of what it holds
@@ -101,8 +102,8 @@ DevToolsPipeDescriptors.swift	DevToolsPipeDescriptors.logLine(found:freed:fds:)	
 DevToolsPipeDescriptors.swift	DevToolsPipeDescriptors.release(_:)	reads or writes files
 DevToolsPipeDescriptors.swift	DevToolsPipeDescriptors.reserve(_:)	reads or writes files
 DirectoryEntry.swift	DirectoryEntry.name(_:)	dirent has no written form here
-DismissingClick.swift	DismissingClick.isClosingClick(lastMouseDown:)	DismissingClick shows none of what it holds
-DismissingClick.swift	DismissingClick.panelClosed(byMouseDownAt:)	DismissingClick shows none of what it holds
+DismissingClick.swift	DismissingClick.isClosingClick(lastMouseDown:onNewTab:)	DismissingClick shows none of what it holds
+DismissingClick.swift	DismissingClick.panelClosed(byMouseDownAt:newTabBar:)	DismissingClick shows none of what it holds
 DownloadList.swift	DownloadList.library(entries:live:query:incognito:fileExists:)	reads or writes files
 DownloadList.swift	DownloadList.tray(entries:live:screenshots:folder:limit:incognito:fileExists:)	reads or writes files
 DownloadLocation.swift	DownloadNamesGiven.give(_:)	DownloadNamesGiven shows none of what it holds

@@ -3886,8 +3886,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "promoteLittleWindow", "littleWindowOpenInMenu": break  // only meaningful while a little window is key
         case "newTab":
             // A second ⌘T closes the ⌘T bar, as Arc's does (#2010; CommandBarShortcut.newTabClosesBar).
-            if CommandBarShortcut.newTabClosesBar(openMode: main.commandBar.isOpen ? main.commandBar.mode : nil,
-                                                  overPage: !main.commandBarOnHome && !main.commandBar.compact) {
+            if main.newTabClosesCommandBar {
                 CraLog.note("command bar: ⌘T again, the bar closes")
                 main.commandBar.close()
             } else {

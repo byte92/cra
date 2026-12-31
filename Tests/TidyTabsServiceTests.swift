@@ -241,9 +241,17 @@ import Foundation
         f.store.settings.tidyTabs = false
         expect(f.service.tidy(f.sid, store: f.store) == nil, "a grant does not override the feature switch")
         f.store.settings.tidyTabs = true
+        let url = "https://example.org/private-link?key=secret"
+        let fallback = f.store.createTab(url: url, title: url, in: f.sid, select: false)
+        let article = f.store.createTab(url: "https://example.org/read", title: "A short story", in: f.sid, select: false)
         let task = f.service.tidy(f.sid, store: f.store)
         expect(task != nil, "the authorized endpoint works without an Apple model")
         await f.generator.waitFor(1)
+        let request = f.generator.requests[0]
+        expect(request.tabs.first { $0.id == fallback.id }?.title == "example.org"
+               && request.tabs.first { $0.id == article.id }?.title == "A short story"
+               && !request.prompt.contains("private-link") && !request.prompt.contains("secret"),
+               "remote prompts retain ordinary titles and omit URL paths and query strings")
         f.service.refresh()
         f.service.refresh()
         expect(!f.service.modelAvailable && !f.service.currentModelAvailable

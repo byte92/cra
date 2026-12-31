@@ -207,12 +207,16 @@ extension TidyTabsService {
         let remote = MaxRemote.shared.isRemote
         let loose = store.tidyCandidates(sid).prefix(TidyTabs.maximumTabs)
         let tabs = loose.map { item in
-            let url = item.tab?.url ?? ""
-            let title = remote ? TidyTabsModel.remoteTitle(item.displayTitle, url: url) : item.displayTitle
-            return TidyTabs.Tab(id: item.id, title: title, host: URL(string: url)?.host ?? "")
+            TidyTabs.Tab(id: item.id, title: item.displayTitle, host: item.tab.flatMap { URL(string: $0.url)?.host() } ?? "")
         }
+        // Apply the remote privacy filter after choosing the model's titles, before fitting the prompt.
+        let requestTabs = remote ? zip(tabs, loose).map { tab, item in
+            var filtered = tab
+            filtered.title = TidyTabsModel.remoteTitle(tab.title, url: item.tab?.url ?? "")
+            return filtered
+        } : tabs
         let groups = store.tabGroups(in: sid).map { TidyTabs.ExistingGroup(id: $0.id, name: $0.title ?? "") }
-        guard let request = TidyTabs.request(tabs: tabs, existingGroups: groups,
+        guard let request = TidyTabs.request(tabs: requestTabs, existingGroups: groups,
                                              maximumBytes: remote ? TidyTabs.maximumPromptBytes : TidyTabsModel.promptByteLimit,
                                              listingExistingGroups: remote || TidyTabsModel.listsExistingGroups,
                                              language: LinkGroupNames.language()) else { return nil }

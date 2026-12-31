@@ -3608,3 +3608,6 @@
 "Sign back in to GitHub Enterprise." = "Увійдіть у GitHub Enterprise знову.";
 "We’re having trouble connecting to GitHub Enterprise; click here to see your Pull Requests." = "Не вдається підключитися до GitHub Enterprise. Клацніть тут, щоб переглянути свої Pull Requests.";
 "Cra opens the spaces you locked on your Mac with Face ID." = "Cra відкриває за допомогою Face ID простори, які ви замкнули на Mac.";
+
+"Unload Other Tabs" = "Вивантажити інші вкладки";
+"Close the page of every tab that isn’t on screen to free memory. Tabs playing sound, in a call or with unsaved text stay loaded." = "Закрити сторінки всіх вкладок, яких немає на екрані, щоб звільнити пам’ять. Вкладки, які відтворюють звук, мають активний дзвінок або незбережений текст, залишаться завантаженими.";

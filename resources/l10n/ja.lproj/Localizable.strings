@@ -2523,6 +2523,8 @@
 "%@ is ending a recording" = "%@が通信の記録を終了しています";
 "%@ is replaying a recording on %@" = "%@が%@で記録済みの通信を再生しています";
 "%@ is replaying a recording" = "%@が記録済みの通信を再生しています";
+"%@ is ending a replay on %@" = "%@が%@で通信の再生を終了しています";
+"%@ is ending a replay" = "%@が通信の再生を終了しています";
 "%@ is checking a recording on %@" = "%@が%@で通信の記録を確認しています";
 "%@ is checking a recording" = "%@が通信の記録を確認しています";
 "%@ is checking browser header rules" = "%@がHTTPヘッダーの書き換えを確認しています";

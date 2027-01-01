@@ -16,7 +16,10 @@ public enum BookmarkHTML {
         let tag = #"<DT(?=\s|>)\#(fields)>\s*<(H3|A)(?=\s|>)(\#(fields))>(.*?)</\1\s*>|</DL\s*>"#
         // An unquoted address ends at whitespace or the tag's end. Keep the = signs in its query.
         let attribute = #"([^\s"'=<>/]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>][^\s<>]*))"#
-        guard let tags = try? NSRegularExpression(pattern: tag, options: [.caseInsensitive, .dotMatchesLineSeparators]),
+        // Consume comments as one match, including any entries or closing folder tags inside. As in a page, <!--> and <!--->
+        // are whole comments, --!> ends one too, and one that never ends takes the rest of the file.
+        let comment = #"(<!--)(?:-?>|.*?(?:--!?>|\z))"#
+        guard let tags = try? NSRegularExpression(pattern: tag + "|" + comment, options: [.caseInsensitive, .dotMatchesLineSeparators]),
               let attributes = try? NSRegularExpression(pattern: attribute) else { return [] }
         let source = html as NSString
         func value(_ name: String, in range: NSRange) -> String? {
@@ -29,6 +32,7 @@ public enum BookmarkHTML {
             return nil
         }
         return tags.matches(in: html, range: NSRange(location: 0, length: source.length)).compactMap { match in
+            if match.range(at: 4).location != NSNotFound { return nil }
             guard match.range(at: 1).location != NSNotFound else { return .endFolder }
             let title = source.substring(with: match.range(at: 3))
             if source.substring(with: match.range(at: 1)).lowercased() == "h3" {

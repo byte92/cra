@@ -233,6 +233,7 @@
 "Copied item links" = "タブのリンクをコピーしました";
 "Copied URL as Markdown" = "URLをMarkdownとしてコピーしました";
 "Copied Folder URL" = "フォルダーのURLをコピーしました";
+"Copied Group URL" = "グループのURLをコピーしました";
 "Copied %@ URL" = "%@のURLをコピーしました";
 "Copied Cra Info!" = "Craの情報をコピーしました";
 "Cra version copied to clipboard" = "Craのバージョンをクリップボードにコピーしました";
@@ -276,6 +277,18 @@
 "Send this %@ to anyone, on any browser." = "この%@は、どのブラウザーを使っている人にも送れます。";
 "Anyone with this link can view your %@. Viewers won’t receive future updates and this permalink cannot be deleted." = "このリンクを知っている人は誰でも%@を表示できます。今後の変更は相手には反映されません。また、このリンクは削除できません。";
 "Copy Link to %@" = "%@のリンクをコピー";
+"Send this Folder to anyone, on any browser." = "このフォルダーは、ブラウザーを問わず誰にでも送れます。";
+"Send this Group to anyone, on any browser." = "このグループは、ブラウザーを問わず誰にでも送れます。";
+"Send this Split View to anyone, on any browser." = "この分割ビューは、ブラウザーを問わず誰にでも送れます。";
+"Send this Easel to anyone, on any browser." = "このEaselは、ブラウザーを問わず誰にでも送れます。";
+"Anyone with this link can view your Folder. Viewers won’t receive future updates and this permalink cannot be deleted." = "このリンクを知っている人は誰でもフォルダーを表示できます。今後の変更は相手には反映されません。また、このリンクは削除できません。";
+"Anyone with this link can view your Group. Viewers won’t receive future updates and this permalink cannot be deleted." = "このリンクを知っている人は誰でもグループを表示できます。今後の変更は相手には反映されません。また、このリンクは削除できません。";
+"Anyone with this link can view your Split View. Viewers won’t receive future updates and this permalink cannot be deleted." = "このリンクを知っている人は誰でも分割ビューを表示できます。今後の変更は相手には反映されません。また、このリンクは削除できません。";
+"Anyone with this link can view your Easel. Viewers won’t receive future updates and this permalink cannot be deleted." = "このリンクを知っている人は誰でもEaselを表示できます。今後の変更は相手には反映されません。また、このリンクは削除できません。";
+"Copy Link to Folder" = "フォルダーのリンクをコピー";
+"Copy Link to Group" = "グループのリンクをコピー";
+"Copy Link to Split View" = "分割ビューのリンクをコピー";
+"Copy Link to Easel" = "Easelのリンクをコピー";
 "Never show me this again." = "今後このメッセージを表示しない";
 "Edit Pinned URL" = "固定したURLを編集";
 "This is what opens first when you click this tab or its favicon." = "このタブまたはファビコンをクリックしたときに、最初に開くURLです。";
@@ -857,7 +870,7 @@
 "Show Favorites in dragged-out windows" = "切り離したタブのウインドウにお気に入りを表示";
 "Drag a tab out and its window has your Favorites too." = "タブをウインドウの外へドラッグして作ったウインドウにも、お気に入りを表示します。";
 "Open pinned tabs in Today" = "固定したタブを“今日”で開く";
-"Clicking a pinned tab opens its saved page in a new Today tab. The pin stays unchanged." = "固定したタブをクリックすると、保存したページを“今日”の新しいタブで開きます。固定したタブは変わりません。";
+"Clicking one opens its saved page in a new tab. The pin stays unchanged." = "クリックすると、保存したページを新しいタブで開きます。固定したタブは変わりません。";
 "Show a toast when tabs are archived" = "タブをアーカイブしたらメッセージを表示";
 "A toast says how many tabs were archived." = "アーカイブしたタブの数をメッセージで知らせます。";
 "Follow sidebar order when closing tabs" = "タブを閉じたらサイドバーの順に移動";

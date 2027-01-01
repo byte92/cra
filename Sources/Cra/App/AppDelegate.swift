@@ -787,21 +787,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             self?.mainWindows.forEach { $0.refresh() }
         }
         // Pages in Safari's engine see the websites' Light or Dark, as Chromium's do, not the space's colour (#1449).
-        // A live repaint can change the page's actual top edge without navigation.
-        var previousPagesDark: Bool?
         observeChanges(of: { [store] in
             store.settings.websiteAppearance.pagesDark(macDark: SystemAppearance.shared.macOSDark)
-        }) { [weak self] dark in
-            let previous = previousPagesDark
-            previousPagesDark = dark
+        }) { dark in
             WebKitBrowser.pagesDark = dark
-            guard let previous, previous != dark else { return }
-            self?.mainWindows.forEach { $0.browsers.websiteAppearanceDidChangeForToolbar() }
         }
         // Settings ▸ Pages ▸ Dark websites / Adaptive Dark Mode (Discussion #751): engine-level per-WebContents
         // paint-time darkening when supported, falling back to Chromium's per-profile force-dark pref.
-        observeChanges(of: { [store] in DarkWebsitesSetting.plan(store.settings) }) { [store] _ in
+        var previousPlan: AdaptiveDarkPolicy.Plan?
+        observeChanges(of: { [store] in DarkWebsitesSetting.plan(store.settings) }) { [weak self, store] plan in
+            let previous = previousPlan
+            previousPlan = plan
             DarkWebsitesSetting.apply(store: store)
+            // Global and per-site darkening repaint the page without a navigation, just as Light/Dark does.
+            // A policy edit while websites are light changes nothing on screen.
+            guard let previous, previous.dark || plan.dark else { return }
+            self?.mainWindows.forEach { $0.browsers.websiteAppearanceDidChangeForToolbar() }
         }
         // …and its sites kept light (#1452): the open pages on them take the stylesheet or lose it.
         observeChanges(of: { [store] in [store.settings.darkenWebsites ? "on" : "off"] + (store.settings.lightWebsites ?? []).map(\.host) }) { [weak self] _ in

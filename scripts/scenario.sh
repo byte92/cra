@@ -836,6 +836,18 @@ stage_back() {
   STAGE_BEFORE=""
 }
 
+# macOS's colour sampler is a process of its own, and its loupe stays over the whole screen after the page called it off
+# and the copy quit: on GitHub's Macs every later click landed on it (peek-floating-sidebar-click and theme-editor-texture,
+# 1 Jan 2027). It ignores a plain kill. Only one that came up during a scenario that opens one.
+SAMPLERS_BEFORE=""
+grep -q 'EyeDropper()' "$FILE" && SAMPLERS_BEFORE=" $(pgrep -x ColorSampler | tr '\n' ' ')"
+samplers_back() {
+  [ -n "$SAMPLERS_BEFORE" ] || return 0
+  for p in $(pgrep -x ColorSampler); do
+    case "$SAMPLERS_BEFORE" in *" $p "*) ;; *) kill -KILL "$p" 2>/dev/null ;; esac
+  done
+}
+
 cleanup() {
   stage_back
   spaces_back
@@ -846,6 +858,7 @@ cleanup() {
   [ -n "${BYSTANDER:-}" ] && { kill "$BYSTANDER"; wait "$BYSTANDER"; } 2>/dev/null
   [ -n "${PANEL:-}" ] && { kill "$PANEL"; wait "$PANEL"; } 2>/dev/null
   [ -n "${STRIPES:-}" ] && { kill "$STRIPES"; wait "$STRIPES"; } 2>/dev/null
+  samplers_back
   kill "$SERVER" "$STALLER" "$TRICKLER" "$WS_SERVER" 2>/dev/null
   cp "$DATA"/cra*.log "$OUT/" 2>/dev/null
   [ -f "$OUT/app/Cra.app/Contents/Info.plist" ] && chmod 644 "$OUT/app/Cra.app/Contents/Info.plist"

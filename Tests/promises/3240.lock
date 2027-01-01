@@ -3,5 +3,6 @@
 #3240  Packages/CraCore/Tests/CraCoreTests/CommandBarTonesTests.swift::theOtherBarsKeepTheirHairline  4d0338cd9713
 #3240  Packages/CraCore/Tests/CraCoreTests/DismissingClickTests.swift::aSecondClickOnNewTabLeavesTheBarClosed  0c1c11ff2a64
 #3240  Packages/CraCore/Tests/CraCoreTests/DismissingClickTests.swift::newTabOverTheAddressBarOpensItsOwn  6cb1af9baba0
+#3240  Tests/Scenarios/command-bar-corners.scenario  a861f678f67c
 #3240  Tests/Scenarios/command-bar-rim.scenario  740434ac4385
 #3240  Tests/Scenarios/new-tab-row-second-click-closes.scenario  c50b330048f7

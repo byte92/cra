@@ -93,6 +93,8 @@ extension AppDelegate {
             CraLog.note("command bar open \(how): \(main.debugCommandBarOpen(fromSidebarAddress: how == "sidebar"))")
             return true
         }
+        // commandBarEdge=<label> (#3254): the open bar's corners and the lines round it (CommandBarView.edgeReadout).
+        if let label = dict["commandBarEdge"] { CraLog.note("command bar edge \(label): \(main.debugCommandBarEdge)"); return true }
         // commandBarShadow=<label> (#1049): the open bar's shadow panel (room round the bar, opacity, blur, drop).
         // &resizeFirst=<w>x<h> (#2747): the window at that size first, the shadow read in the same turn, as each step of a
         // drag of the window's edge draws it.

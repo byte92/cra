@@ -14,7 +14,7 @@ design-circular-corner	UI/AppKitControls.swift	1
 design-circular-corner	UI/ArcTooltip.swift	1
 design-circular-corner	UI/BackForwardMenuView.swift	2
 design-circular-corner	UI/Boosts/BoostEditor.swift	1
-design-circular-corner	UI/CommandBar/CommandBarView.swift	2
+design-circular-corner	UI/CommandBar/CommandBarView.swift	1
 design-circular-corner	UI/Easel/EaselCanvasView.swift	9
 design-circular-corner	UI/Easel/EaselCards.swift	6
 design-circular-corner	UI/Home/HomeKit.swift	2

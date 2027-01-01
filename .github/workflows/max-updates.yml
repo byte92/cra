@@ -29,7 +29,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          sparse-checkout: scripts/max-update
+          sparse-checkout: |
+            .github/workflows
+            scripts/max-update
+            Tests/Fixtures/EngineSecurity
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts/max-update
       - name: Check workflow credential on manual runs

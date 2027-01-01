@@ -95,30 +95,22 @@ class LatestReleaseTests(unittest.TestCase):
     def test_only_the_mac_release_can_be_the_latest_one(self):
         commands = release_commands()
         self.assertIn(".github/workflows/release.yml", [f for f, _ in commands], "the Mac release is no longer found")
-        self.assertEqual(sum(f == ".github/workflows/max-release.yml" for f, _ in commands), 1)
         for file, command in commands:
             if file == ".github/workflows/release.yml":
-                continue
-            if file == ".github/workflows/max-release.yml":
-                # The fork publishes its own Mac app and signed feed to the same latest URL.
-                self.assertIn('gh release create "max-v$version" dist/Oru.zip dist/appcast.xml dist/SHA256SUMS.txt', command)
-                self.assertIn('--repo byte92/cra --target "$MAX_SHA"', command)
-                self.assertIn('--title "Oru $version"', command)
-                self.assertIn("--latest", command.split())
-                self.assertNotIn("--prerelease", command)
                 continue
             with self.subTest(file=file):
                 self.assertIn("--prerelease", command)
                 self.assertIn("--latest=false", command)
 
     def test_nothing_else_makes_a_release_the_latest(self):
-        for path in [*ROOT.glob("scripts/**/*.sh"), *ROOT.glob("scripts/**/*.py"), *ROOT.glob(".github/**/*.yml")]:
+        for path in [*ROOT.glob("scripts/**/*.sh"), *ROOT.glob("scripts/**/*.py"),
+                     *ROOT.glob(".github/**/*.yml"), *ROOT.glob(".github/**/*.yaml")]:
             with self.subTest(file=str(path.relative_to(ROOT))):
                 text = path.read_text(errors="replace")
-                if path == ROOT / ".github/workflows/max-release.yml":
-                    # Permit only the explicit flag on the checked Mac package command above.
-                    self.assertEqual(text.count("--latest"), 1)
-                    text = text.replace("--latest", "", 1)
+                if path == ROOT / "scripts/max-update/publish.py":
+                    final = 'api("PATCH", f"releases/{release_id}", fields={"draft": False, "make_latest": "true"})'
+                    self.assertEqual(text.count(final), 1)
+                    text = text.replace(final, "", 1)
                 self.assertNotRegex(text, r"--latest(?!=false)\b|make_latest|action-gh-release")
 
     def test_the_mac_release_workflow_starts_on_v_tags_alone(self):

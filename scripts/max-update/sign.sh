@@ -52,6 +52,8 @@ let key = try Curve25519.Signing.PublicKey(rawRepresentation: Data(base64Encoded
 let archive = try Data(contentsOf: URL(fileURLWithPath: "Oru.zip"), options: .mappedIfSafe)
 guard key.isValidSignature(Data(base64Encoded: CommandLine.arguments[2])!, for: archive) else { exit(1) }
 SWIFT
+# Republishing the same staged archive must regenerate the identical signed feed.
+published="$(LC_ALL=C date -u -r "$(stat -f %m Oru.zip)" "+%a, %d %b %Y %H:%M:%S +0000")"
 cat > appcast.xml <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
@@ -60,7 +62,7 @@ cat > appcast.xml <<XML
     <link>https://github.com/byte92/cra/releases</link>
     <item>
       <title>Oru $version</title>
-      <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
+      <pubDate>$published</pubDate>
       <sparkle:version>$MAX_BUILD_NUMBER</sparkle:version>
       <sparkle:shortVersionString>$version</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>

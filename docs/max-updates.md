@@ -13,8 +13,27 @@ Oru 在「设置 → 关于」显示更新频道 `byte92/cra`。默认每小时�
 1. `main` 专门跟踪 `crabrowser/cra:main`。默认分支 `feat/max-openai-compatible` 包含个人改动和工作流。修改默认分支时要同步调整工作流、部署环境和 Mac mini 上的检查脚本。
 2. Mac mini 在用户登录后立即检查，此后每 300 秒比对上游、镜像、Max 和已发布版本。有待同步或待发布的提交时，通过 `workflow_dispatch` 调用 [Max updates](../.github/workflows/max-updates.yml)，并传入 `automatic=true`。没有变化时不会产生 Actions 运行记录。Max 分支推送和手动运行仍然有效。[打包任务](../.github/workflows/max-release.yml) 排队时仍能同步，轮到它时会重新核对最新提交和版本。
 3. 同步器拒绝覆盖已分叉的主分支。镜像更新后，GitHub 合并 API 把它合入 Max。自动合并的提交以 `[max-sync]` 开头，推送时跳过重复触发，由原任务继续发布。冲突、令牌失效或测试失败时，Actions 标红，已发布版本继续可用。通知方式取决于 GitHub 个人 Actions 通知设置。
-4. 只读构建任务在 Mac mini 上检出合并后的确切提交，运行 Max 和更新相关测试，编译、验证并压缩应用。已经发布过的提交不会重打包。若 Mac mini 工具链检查失败，下次调度会自动再试。相同提交的编译、测试或签名错误在定时运行中跳过，可修复后推送，或在 Actions 选择 Run workflow 重试。
-5. 两个任务使用同一台专用 Mac mini，通过工作区旁的临时目录交接安装包。发布任务核对构建任务传递的 SHA-256，只从触发版本读取签名脚本，单独下载并校验 Sparkle 工具。发布成功后删除交接副本。它先检查压缩包内的标识、版本、更新源和公钥，再签名及复核 zip 和 appcast.xml，发布到 `max-v1.0.N`。保留签名密钥和已发布的版本号。不要手工发布另一个 Latest 版本覆盖更新入口。
+4. 只读构建任务在 Mac mini 上检出合并后的确切提交，先检查内核，再运行 Max 和更新相关测试，编译并压缩应用。打包后再次核对 ZIP 中的内核来源、修订号、Current 链接和框架版本。已经发布过的提交不会重打包。工具链或安全数据暂时不可用时，下次调度会再试。同一提交因明确的内核落后、测试、编译或签名错误而失败时，修复后推送或在 Actions 选择 Run workflow 重试。
+5. 两个任务使用同一台专用 Mac mini，通过工作区旁的临时目录交接安装包。发布任务核对构建任务传递的 SHA-256，只从触发版本读取签名和发布脚本，单独下载并校验 Sparkle 工具。它检查包内的标识、版本、更新源和公钥，签名及复核 ZIP 和 appcast.xml，发布到 `max-v1.0.N`。成功后删除交接副本。保留签名密钥和已发布的版本号。不要手工发布另一个 Latest 版本覆盖更新入口。
+
+## 内核监控与发布保护
+
+Mac mini 的 `com.byte92.cra.max-engine` 登录时运行，此后每小时检查一次。它核对 Latest 的标签、提交和三个附件，再只读取该提交的内核清单与补丁。即使同步冲突或打包失败，监控仍能检查用户拿到的版本。它不启动浏览器，也不运行发行标签里的代码。
+
+- [Max 检查策略](../scripts/max-update/engine_policy.py) 复用 [Cra 检查器](../scripts/engine-security.py)，比对 Chrome Mac 稳定版推送比例、桌面版安全公告、Chromium 分支记录和 Cra 已移植的补丁。已知缺失、修复无法核实或数据不可用时，发现即告警。高危、严重和已遭利用的缺失修复优先标为 critical。
+- 普通版本落后满 24 小时告警。Chrome 优先用广泛推送起始时间，缺失时用首次观察时间。单独的 Cra 修订号落后从首次观察计时。持续相同的告警每天最多提醒一次，新风险立即提醒。24 小时只用于提醒，构建检查发现落后于广泛推送的 Chrome 或有未确认修复就会阻止发布。它不会自行替换上游签入的内核或校验值。
+- 告警显示在 Mac mini 通知中心，并触发只读的 [Max engine watch](https://github.com/byte92/cra/actions/workflows/max-engine.yml) 复查。告警触发的运行标红，摘要显示独立复查结果。个人通知取决于 macOS 和 GitHub Actions 通知设置。GitHub 暂时不可用时，下个周期重试。手动选择 manual 只复查，不触发构建。
+- [发布器](../scripts/max-update/publish.py) 遇到网络中断、限流或服务端临时故障，依次等待 5、15、45 秒重试。每次核对标签、目标提交和草稿，跳过完全一致的附件，只清理空的 starter 占位。三个文件的长度和 SHA-256 都匹配才设为 Latest。内容冲突或用尽重试次数会停止，保留旧版和暂存包。可在原工作流重跑失败的发布任务以复用暂存包。
+
+更新监控脚本或上游检查器后，在 Mac mini 从审阅过的 Max 工作区重新运行安装脚本。它先在线预检，再更新独立的用户服务。该服务与五分钟同步任务各自保存状态。只读预检和查看记录可使用以下命令。
+
+```bash
+/usr/bin/python3 -I scripts/max-update/engine_watch.py --check-only
+# 安装或更新时执行
+scripts/max-update/install-engine-timer.sh
+launchctl print "gui/$(id -u)/com.byte92.cra.max-engine"
+tail -20 "$HOME/Library/Application Support/OruEngineWatch/watch.log"
+```
 
 ## Mac mini 运行器
 

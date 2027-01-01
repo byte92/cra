@@ -44,6 +44,7 @@ jobs:
     timeout-minutes: 90
     outputs:
       ready: ${{ steps.tools.outputs.ready }}
+      unavailable: ${{ steps.engine.outputs.unavailable }}
       digest: ${{ steps.archive.outputs.digest }}
       attempt: ${{ steps.archive.outputs.attempt }}
     permissions:
@@ -68,6 +69,13 @@ jobs:
           path: max-source
           ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
+      - id: engine
+        name: Check Chromium for Mac and security patches on the release commit
+        working-directory: max-source
+        timeout-minutes: 25
+        env:
+          CRA_CHROMIUM_LOG_CACHE: ${{ runner.temp }}/max-chromium-log.git
+        run: python3 -I scripts/max-update/engine_check.py
       - name: Test Max, the updater and packaging
         working-directory: max-source
         run: |
@@ -78,7 +86,11 @@ jobs:
           scripts/test-package-max.sh
       - name: Build and verify Apple silicon app
         working-directory: max-source
-        run: scripts/package-max.sh
+        run: |
+          unset ENGINE_VERSION ENGINE_RELEASE ENGINE_CPU ENGINE_DIR ENGINE_URL ENGINE_SHA256
+          unset CRA_ENGINE_OUT CRA_ENGINE_FRAMEWORKS CRA_ALLOW_OLD_ENGINE
+          scripts/package-max.sh
+          python3 -I scripts/max-update/engine_check.py --archive build/max-dist/Oru.zip
       # Both jobs use the same dedicated runner. Keep the archive outside
       # checkout and RUNNER_TEMP, both of which are cleaned between jobs.
       - id: archive
@@ -96,22 +108,23 @@ jobs:
     needs: [plan, build]
     runs-on: cra-max-mini
     environment: max-updates
-    timeout-minutes: 20
+    timeout-minutes: 35
     permissions:
       contents: write
     env:
       MAX_BUILD_NUMBER: ${{ needs.plan.outputs.number }}
       MAX_SHA: ${{ needs.plan.outputs.sha }}
     steps:
-      # Only get the signing script from the trusted workflow revision. No app
-      # checkout or executable artifact is required in this job.
+      # Only the signing and publishing scripts from the trusted workflow revision.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # Do not apply signing-only sparse checkout to the persistent build tree.
           path: max-publisher
           ref: ${{ github.sha }}
           sparse-checkout-cone-mode: false
-          sparse-checkout: /scripts/max-update/sign.sh
+          sparse-checkout: |
+            /scripts/max-update/sign.sh
+            /scripts/max-update/publish.py
           persist-credentials: false
       - name: Check the staged archive against the build job's digest
         env:
@@ -123,12 +136,13 @@ jobs:
           src="$(dirname "$GITHUB_WORKSPACE")/max-$GITHUB_RUN_ID-$BUILD_ATTEMPT"
           mkdir "$RUNNER_TEMP/dist"
           test -f "$src/Oru.zip" && test ! -L "$src/Oru.zip"
-          cp "$src/Oru.zip" "$RUNNER_TEMP/dist/Oru.zip"
+          cp -p "$src/Oru.zip" "$RUNNER_TEMP/dist/Oru.zip"
           echo "$DIGEST  $RUNNER_TEMP/dist/Oru.zip" | shasum -a 256 -c -
       - name: Get the pinned Sparkle signing tool
         run: |
           cd "$RUNNER_TEMP"
-          curl -fsSL --retry 3 -o sparkle.tar.xz https://github.com/sparkle-project/Sparkle/releases/download/2.10.0/Sparkle-2.10.0.tar.xz
+          curl -fsSL --retry 3 --retry-all-errors --connect-timeout 12 --max-time 120 \
+            -o sparkle.tar.xz https://github.com/sparkle-project/Sparkle/releases/download/2.10.0/Sparkle-2.10.0.tar.xz
           echo 'c2bf58aa8387266ac179357b1415d6f2635f044da8be41042af32425dae6da0c  sparkle.tar.xz' | shasum -a 256 -c -
           tar -xJf sparkle.tar.xz
       - name: Sign and verify archive and update feed
@@ -139,12 +153,7 @@ jobs:
       - name: Publish complete update to the fork
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          cd "$RUNNER_TEMP"
-          version="1.0.$MAX_BUILD_NUMBER"
-          gh release create "max-v$version" dist/Oru.zip dist/appcast.xml dist/SHA256SUMS.txt \
-            --repo byte92/cra --target "$MAX_SHA" --title "Oru $version" --latest \
-            --notes "Apple Silicon · macOS 14+ · Max 自定义 OpenAI 兼容接口。首次安装请解压 Oru.zip，此后由浏览器检查签名更新。个人构建使用本地签名，未经 Apple 公证。源代码 $MAX_SHA"
+        run: python3 -I max-publisher/scripts/max-update/publish.py "$RUNNER_TEMP/dist"
 
       - name: Remove the published staging copy
         env:
@@ -166,7 +175,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MAX_SHA: ${{ needs.plan.outputs.sha }}
-          RESULT: ${{ needs.publish.result == 'success' && 'success' || needs.build.outputs.ready != 'true' && 'error' || 'failure' }}
+          RESULT: ${{ needs.publish.result == 'success' && 'success' || (needs.build.outputs.ready != 'true' || needs.build.outputs.unavailable == 'true') && 'error' || 'failure' }}
         run: |
           gh api "repos/byte92/cra/statuses/$MAX_SHA" -f state="$RESULT" -f context='Max / release' \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

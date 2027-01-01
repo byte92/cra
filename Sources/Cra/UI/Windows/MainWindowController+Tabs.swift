@@ -757,8 +757,7 @@ extension MainWindowController {
         PageCommands.capturePortrait(self)
     }
 
-    /// The toast's Save: Arc's "Save Capture Image" panel, in Downloads.
-    /// The capture menu's Save…: the save panel as a sheet on `sourceWindow` (the capture's, which stays up), `done` once
+    /// The capture menu's Save… and the toast's Save: Arc's "Save Capture Image" panel as a sheet on `sourceWindow` (the capture's, which stays up), `done` once
     /// it has gone (#2154).
     func saveCapture(_ png: Data, over sourceWindow: NSWindow? = nil, done: @escaping () -> Void = {}) {
         guard let window = sourceWindow ?? window else { return done() }

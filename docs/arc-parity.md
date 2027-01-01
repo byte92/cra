@@ -740,7 +740,8 @@ Read from a 2x still of the menu beside a capture, with two easels ("Test", "Mov
   each easel by name with the easel squiggle. An easel is picked in the menu itself: there is no
   "Send To…" row opening a second list, which is what Cra had.
 - Cra: the same field and rows. Save to Library (#2154) keeps the capture in a folder of Cra's own that Library ▸
-  Media shows as Cra Captures; clicked again, the row takes it out. Typing narrows
+  Media shows as Cra Captures; clicked again, the row takes it out. Save...'s panel gets no folder, as in Arc 1.178.2
+  (from the binary), so macOS opens it in the one used last (#3259). Typing narrows
   every row by its title, Return runs the picked row or the first one left, ↑ ↓ move, Escape ends the
   mode. At most eight easels are listed, the latest edited first; typing reaches the others. What the
   field does in Arc wasn't tried (Arc can only be looked at here), so the narrowing is Cra's reading

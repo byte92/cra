@@ -72,6 +72,11 @@ extension AppDelegate {
         // captureState=<label> (#2154): "capture state <label>: open=<0|1> away=<0|1>", whether the capture is still up after a
         // menu row, and whether a row's sheet or window holds its keys.
         if let label = dict["captureState"] { CraLog.note("capture state \(label): \(main.debugCaptureState)"); return true }
+        // captureSaveFolder=<label> (#3259): "capture save folder <label>: <system|own|no panel>", whether Save…'s panel opened in the
+        // folder macOS gives any save panel (the one used last) or in one Cra chose.
+        if let label = dict["captureSaveFolder"] {
+            CraLog.note("capture save folder \(label): \(main.debugCaptureSaveFolder)"); return true
+        }
         // captureEditor=<label>|type:<text>|done (#2154): the capture's editor (CaptureEditorView.debug), "capture editor <label>: closed"
         // when it isn't open.
         if let what = dict["captureEditor"] { CraLog.note("capture editor \(what): \(main.debugCaptureEditor(what))"); return true }

@@ -30,7 +30,8 @@ public enum CleanURL {
     /// The address without tracking parameters (the families, click ids and site keys above). Anything that isn't
     /// an http(s) URL with such a parameter comes back unchanged, byte for byte.
     public static func withoutTrackers(_ url: String) -> String {
-        guard url.hasPrefix("http://") || url.hasPrefix("https://") else { return url }
+        let start = url.prefix(8).lowercased()
+        guard start.hasPrefix("http://") || start == "https://" else { return url }
         let hash = url.firstIndex(of: "#") ?? url.endIndex
         guard let q = url[..<hash].firstIndex(of: "?") else { return url }
         let pairs = url[url.index(after: q)..<hash].split(separator: "&", omittingEmptySubsequences: false)

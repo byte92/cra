@@ -50,6 +50,17 @@ struct CleanURLTests {
         }
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3263"))
+    func copyRecognizesWebSchemesInAnyCase() {
+        let mixed = "hTtPs://Example.test/News?utm_source=share&view=A%2fb#Part"
+        #expect(CleanURL.withoutTrackers(mixed) == "hTtPs://Example.test/News?view=A%2fb#Part")
+        #expect(CleanURL.withoutTrackers("HTTP://Example.test/?%75tm_source=ad") == "HTTP://Example.test/")
+        #expect(CleanURL.withoutTrackers("HTTPS://WWW.REDDIT.COM/r/a?share_id=one&sort=new") == "HTTPS://WWW.REDDIT.COM/r/a?sort=new")
+        for address in ["NOTHTTPS://host/?utm_term=a", "file:///tmp/x?utm_source=b", "HTTPs://Host/A#?utm_source=c"] {
+            #expect(CleanURL.withoutTrackers(address) == address)
+        }
+    }
+
     @Test func dropsTrackingParameters() {
         #expect(CleanURL.withoutTrackers("https://example.com/a?utm_source=x&utm_medium=y&id=4&fbclid=abc")
             == "https://example.com/a?id=4")

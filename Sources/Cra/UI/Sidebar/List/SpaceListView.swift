@@ -23,7 +23,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         case placeholder
         case divider
         case newTab
-        /// Dia's gap where a drag on Open folders on cards will land (SidebarDragGap).
+        /// The gap where a dragged row will land (SidebarDragGap).
         case gap
     }
 
@@ -801,12 +801,8 @@ final class SpaceListView: NSView, NSDraggingSource {
         var out: [Row] = []
         // The window's open tab, once: `isSelected` per row looked the window up again for each of 5,000 (#618).
         let openTab = store.openTabID(window: window)
-        // On cards a row's drag opens Dia's gap where it lands (SidebarDragGap): no line, no nudge, and a folder takes the
-        // drop with its box, not a badge. Off cards, and for a link from a page, the rows stay in place under Arc's line.
-        // With Cards in Today only the section the drag is over decides.
-        let gapping = drop.map { d in
-            SidebarDragGap.look(count: picks.count > 1 && picks.contains(d.draggedID) ? picks.count : 1, cards: store.cards(for: d.place), link: d.isLink).gap
-        } == true
+        // Oru previews every row move independently of folder styling. External links keep the line.
+        let gapping = drop?.isLink == false
 
         let springLit = ui.springLit
         func decor(_ id: UUID) -> DropDecor {
@@ -820,7 +816,7 @@ final class SpaceListView: NSView, NSDraggingSource {
             switch drop.target {
             case .into(let t)? where t == id:
                 let folder = store.item(id)?.isFolder == true
-                guard !(folder && gapping) else { break }
+                guard !(folder && gapping && store.cards(for: id)) else { break }
                 d.badge = folder ? .init(symbol: "folder", label: L10n.tr("Move to Folder")) : .init(symbol: "rectangle.split.3x1", label: L10n.tr("Add to Split"))
             case .split(let t, let leading)? where t == id:
                 d.splitLeading = leading
@@ -1066,8 +1062,8 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// the drag neither lifts a row from this list nor lands in it. `starts`: the row where each section's first child
     /// goes, where an empty section opens the gap, or where an empty Pinned's Drop to Pin box takes the drop with none.
     private func gapPlan(_ drop: SidebarListDrop, rows: [Row], starts: [UUID: Int]) -> GapPlan? {
-        let list = rows.map { SidebarDragGap.Row(item: $0.itemID, depth: $0.itemID != nil || $0.kind == .liveStatus ? $0.depth : nil,
-                                                 box: $0.kind == .placeholder) }
+        let projection = OruGapRows(rows, cards: store.settings.folderCards)
+        let list = projection.list
         let dragged = ui.group(for: drop.draggedID, in: store)
         let lifted = SidebarDragGap.lifted(Set(dragged), rows: list)
         var place: SidebarDragGap.Place?
@@ -1076,11 +1072,15 @@ final class SpaceListView: NSView, NSDraggingSource {
             place = SidebarDragGap.place(insertAt: index, children: store.item(parent)?.children ?? [], parent: parent, rows: list,
                                          start: starts[parent])
         case .into(let id)? where store.item(id)?.isFolder == true:
-            place = SidebarDragGap.place(into: id, open: store.isExpanded(id, window: ui.windowID), rows: list)
+            let open = store.isExpanded(id, window: ui.windowID)
+            if open || store.cards(for: id) {
+                place = SidebarDragGap.place(into: id, open: open, rows: list)
+            }
         default:
             break
         }
-        let own = SidebarDragGap.ownPlace(lifted: lifted, rows: list)
+        place = projection.drawn(place, parent: drop.place)
+        let own = projection.drawn(SidebarDragGap.ownPlace(lifted: lifted, rows: list), parent: lifted.first.flatMap { rows[$0].parent })
         return (place ?? own).map { GapPlan(lifted: lifted, place: $0, items: dragged.count, own: own) }
     }
 
@@ -2229,7 +2229,7 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// SidebarSplitHold's wait unless given, 0 for a pass that doesn't stop, #942). Returns the ticks that
     /// played and each place it ended on ("none" over its own place), or nil when the row isn't shown.
     /// `apply`: the last place is then dropped on, as `performDrop` does. `keep`: the drag stays over the last place,
-    /// so the list draws it (Dia's gap on cards, the line off them) until `debugDropKept`. While Dia's gap moves the
+    /// so the list draws it until `debugDropKept`. While the gap moves the
     /// rows, a step's `f` is of the row at rest, where the drop is found; a step on the gap or on an empty Pinned's
     /// Drop to Pin row (`.gap`, `.placeholder`) is `f` of the way down that row as drawn, where a pointer that aims at it is.
     static func debugReorder(_ itemID: UUID, path: [(row: RowKey, f: CGFloat)], hold: TimeInterval = SidebarSplitHold.delay,
@@ -2261,7 +2261,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                 item.setDraggingFrame(l.document.convert(stacked.frame, from: dragged), unscaled: stacked.image)
                 lineDrag = LineDrag(item: item, stack: stacked, over: l)
             }
-            l.dragBegan(itemID, lifts: look.gap)
+            l.dragBegan(itemID)
             var places: [String] = []
             var clock = ProcessInfo.processInfo.systemUptime
             for step in path {
@@ -3028,13 +3028,6 @@ final class SpaceListView: NSView, NSDraggingSource {
         }
     }
 
-    /// The window shows a split and `id` isn't one of its panes: a press on it waits for the release, so a drag
-    /// from it can aim at the split (SidebarRowPress.selectsOnPress).
-    func outsideShownSplit(_ id: UUID) -> Bool {
-        guard let open = store.selectedTabID(window: ui.windowID), store.splitContaining(open) != nil else { return false }
-        return !store.paneTabIDs(for: open).contains(id)
-    }
-
     /// Close acts on every picked tab when this row is one of them.
     func closeGroup(for id: UUID) -> [UUID] {
         ui.multiSelection.contains(id) && ui.multiSelection.count > 1 ? Array(ui.multiSelection) : [id]
@@ -3074,13 +3067,11 @@ final class SpaceListView: NSView, NSDraggingSource {
 
     func beginDrag(_ id: UUID, from row: SidebarRowView, event: NSEvent) {
         // On cards, Dia's floating row, taken while the row still shows its hover's ✕. Off them, picked tabs float as
-        // Arc's stack with their count, and the rows stay in place.
+        // Arc's stack with their count. Both styles open the same gap.
         Self.floating = nil
         let look = SidebarDragGap.look(count: ui.group(for: id, in: store).count, cards: store.cards(for: id))
         let floating = look.gap ? floatingImage(of: row, press: row.convert(event.locationInWindow, from: nil)) : nil
         let stacked = look.gap || !look.stack ? nil : lineStack(of: row)
-        hoverAt(nil)
-        dragBegan(id, lifts: look.gap)
         let pb = NSPasteboardItem()
         if let data = try? JSONEncoder().encode(SidebarDragItem(id: id)) { pb.setData(data, forType: .craSidebarItem) }
         let item = NSDraggingItem(pasteboardWriter: pb)
@@ -3092,21 +3083,24 @@ final class SpaceListView: NSView, NSDraggingSource {
         } else {
             item.setDraggingFrame(row.bounds, unscaled: dragImage(of: row))
         }
+        hoverAt(nil)
+        // Capture the plain row too before sync() hides every lifted view.
+        dragBegan(id)
         let session = row.beginDraggingSession(with: [item], event: event, source: self)
         Self.floating?.session = session
         edgePager.start()
     }
 
     /// A row's drag begins, from the pointer (beginDrag) or a scenario (debugReorder). A folder's preview goes at once,
-    /// not with its fade, which a busy main thread kept over the floating row into the drag. On cards (`lifts`) the row
+    /// not with its fade, which a busy main thread kept over the floating row into the drag. The row
     /// leaves the list now, in the pass that floats it, as Dia's does: it left at the first dragUpdated, and the row
     /// showed twice until then, in the list and floating. A scenario's kept drag of the same row goes on where it is.
-    private func dragBegan(_ id: UUID, lifts: Bool) {
+    private func dragBegan(_ id: UUID) {
         FolderPreviewController.shared.close(restoreFocus: false, animated: false)
         ui.draggingID = id
         reorderHaptics = .init()
         splitHold = .init()
-        guard lifts, ui.listDrop?.draggedID != id else { return }
+        guard ui.listDrop?.draggedID != id else { return }
         ui.listDrop = SidebarListDrop(draggedID: id)
         sync()
     }
@@ -3454,7 +3448,8 @@ final class SpaceListView: NSView, NSDraggingSource {
     }
 
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
-        dragEnded(ui.draggingID, at: screenPoint, operation: operation)
+        let cancelled = operation.isEmpty && Self.oruDragCancelled
+        dragEnded(cancelled ? nil : ui.draggingID, at: screenPoint, operation: operation)
     }
 
     /// A row's drag is over (`cra://debug?dragEnd` ends one the same way).

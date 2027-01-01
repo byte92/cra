@@ -1,0 +1,17 @@
+# Drop a pane past the right window edge, within the display. Only the dragged page
+# moves to a new window. Its live document travels with it.
+pace 0.5
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+cra://debug?mainFrame=20,60,900,660
+cra://open?url=${PAGE}?n=stays
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://action/addSplitView
+cra://navigate?url=${PAGE}?n=torn
+wait 2
+cra://debug?paneDrag=outside&pane=n=torn&at=1.12,0.5
+expect-log pane move: landed window
+until-log cra://debug?browserWindows=torn Cra browser windows torn: kind=blank .*tabs=\[\S*n=torn\] open=\S*n=torn page=1
+expect-log Cra browser windows torn: kind=normal .*tabs=\[\S*n=stays\] open=\S*n=stays page=1
+expect-log (moves its page in from|takes over) another window
+cra://debug?checkStore=1
+reject-log fault:

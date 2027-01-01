@@ -34,13 +34,13 @@ drag row B0000000-0000-0000-0000-000000000101 B0000000-0000-0000-0000-0000000001
 wait 1.5
 cra://debug?todayOrder=dragged
 expect-log today order dragged: \S*n=two \| \S*n=three \| \S*n=four \| \S*n=one$
-# The press that started the drag opened One (a tab opens on the press, as in Arc): it takes the fill, Two lets it go.
+# The drag never opened One. Two stays selected, with its fill and shadow, through the reorder.
 cra://debug?split=dragged
-expect-log split dragged: panes=none selected=\S*n=one 
+expect-log split dragged: panes=none selected=\S*n=two\b
 cra://debug?rowLook=B0000000-0000-0000-0000-000000000101&label=one-after-drag
-expect-log row look one-after-drag: fill=selected lifted=1 panel=floating$
+expect-log row look one-after-drag: fill=clear lifted=0 panel=floating$
 cra://debug?rowLook=B0000000-0000-0000-0000-000000000102&label=two-after-drag
-expect-log row look two-after-drag: fill=clear lifted=0 panel=floating$
+expect-log row look two-after-drag: fill=selected lifted=1 panel=floating$
 click row B0000000-0000-0000-0000-000000000103
 wait 1
 cra://debug?split=three

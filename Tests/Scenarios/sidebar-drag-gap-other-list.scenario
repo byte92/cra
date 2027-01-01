@@ -7,7 +7,7 @@
 # that level: 48 pt in from the list's left, 16 pt from its right (dragItem=, the frame the drag's item was given). Home
 # has no folder, so that width is drawn only because the drag draws the row at the widths of every list. Over Delta it
 # takes Work's top level. Then the drag goes on over a second window's sidebar, which shows Work too: over Deep there,
-# the second window's list gives the item its level. The drop lands where the gap was. Off, no floating tab: Arc's line.
+# the second window's list gives the item its level. The drop lands where the gap was in both styles.
 budget rss=900 stalls50=20
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "autoArchiveEnabled": false, "folderCards": true}
 seed windows.json {"expandedFolders":["F0000000-0000-0000-0000-000000000001","F0000000-0000-0000-0000-000000000002"]}
@@ -61,14 +61,14 @@ cra://debug?dragGap=dropped
 expect-log drag gap dropped: none line=none$
 cra://debug?dragItem=dropped
 expect-log drag item dropped: none$
-# Off, the drag is Arc's: the line, no gap and no floating tab.
+# Off cards, the row keeps its own image and the destination still opens a slot.
 cra://debug?folderCardsOn=0
 wait 1
 cra://debug?reorder=off&drag=E0000000-0000-0000-0000-000000000005&path=E0000000-0000-0000-0000-000000000004:0.1&hold=0&keep=1
 expect-log reorder off: ticks=[0-9]+ places=insert 0$
 wait 0.5
 cra://debug?dragGap=off
-expect-log drag gap off: none line=shown$
+expect-log drag gap off: gap 41 d0 after top before Delta moved=Delta\+41,.*line=none$
 cra://debug?dragItem=off
 expect-log drag item off: none$
 cra://debug?dragDrop=off

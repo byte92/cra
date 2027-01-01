@@ -1,0 +1,29 @@
+# An open page also belongs to the initial picks. It stays where it is while two other
+# tabs join on the right in sidebar order. One ⌘Z puts all three back and restores focus.
+pace 0.4
+budget rss=950 stalls50=45
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"autoArchiveEnabled":false,"splitStacks":true}
+seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-000000000001"],"spaces":[{"id":"A0000000-0000-0000-0000-000000000001","title":"Home","emoji":"\ud83c\udfe0","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000011","pinnedContainerID":"C0000000-0000-0000-0000-000000000012","todayContainerID":"C0000000-0000-0000-0000-000000000013","createdAt":"2026-11-28T09:00:00Z"}],"items":[{"id":"C0000000-0000-0000-0000-000000000011","children":[],"isUnread":false,"createdAt":"2026-11-28T09:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000012","children":[],"isUnread":false,"createdAt":"2026-11-28T09:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000013","children":["B0000000-0000-0000-0000-000000000101","B0000000-0000-0000-0000-000000000102","B0000000-0000-0000-0000-000000000103"],"isUnread":false,"createdAt":"2026-11-28T09:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"B0000000-0000-0000-0000-000000000101","parentID":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-11-28T09:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1/page.html?n=alpha","savedURL":"http://127.0.0.1/page.html?n=alpha","savedTitle":"Alpha"}}}},{"id":"B0000000-0000-0000-0000-000000000102","parentID":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-11-28T09:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1/page.html?n=beta","savedURL":"http://127.0.0.1/page.html?n=beta","savedTitle":"Beta"}}}},{"id":"B0000000-0000-0000-0000-000000000103","parentID":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-11-28T09:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1/page.html?n=gamma","savedURL":"http://127.0.0.1/page.html?n=gamma","savedTitle":"Gamma"}}}}]}
+wait 2
+cra://debug?windowSize=1200x800
+cra://debug?clickRow=B0000000-0000-0000-0000-000000000101
+cra://debug?clickRow=B0000000-0000-0000-0000-000000000103&mods=1048576
+cra://debug?clickRow=B0000000-0000-0000-0000-000000000102&mods=1048576
+cra://debug?dropSplit=n=gamma&x=0.95&y=0.5&held=1
+wait 1
+until-log cra://debug?todayOrder=hover today order hover: \S+n=alpha \| \S+n=beta \| \S+n=gamma$
+cra://debug?dropSplit=n=gamma&x=0.95&y=0.5
+expect-log dropSplit: split horizontal n=alpha \| n=beta \| n=gamma open=n=gamma .* stacks=n=alpha \| n=beta\+n=gamma$
+until-log cra://debug?todayOrder=grouped today order grouped: \[\S+n=alpha \+ \S+n=beta \+ \S+n=gamma\]$
+cra://debug?key=z,6,1048576
+until-log cra://debug?todayOrder=back today order back: \S+n=alpha \| \S+n=beta \| \S+n=gamma$
+
+# Dropping a fresh tab in the centre keeps the page underneath.
+cra://debug?dropSplit=n=beta&x=0.95&y=0.5
+expect-log dropSplit: split horizontal n=alpha \| n=beta open=n=beta
+cra://debug?dropSplit=n=gamma&x=0.26&y=0.5
+expect-log dropSplit: split horizontal n=alpha \| n=gamma \| n=beta open=n=gamma
+cra://debug?key=z,6,1048576
+until-log cra://debug?todayOrder=two today order two: \[\S+n=alpha \+ \S+n=beta\] \| \S+n=gamma$
+cra://debug?checkStore=1
+reject-log fault:

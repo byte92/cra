@@ -243,10 +243,10 @@ final class SidebarStore {
     /// `linkGroupSource`.
     private var linkTabsWaitingForASecond: [UUID: UUID] = [:]
 
-    /// What ⌘Z takes back right after New Group with Tab or New Group with N Tabs (TabGroupEdits.MadeGroup), when the group
-    /// was made, and the space whose collapsed Pinned it opened. Until a tab closes, a tidy runs or a favorite is removed,
-    /// each of which ⌘Z takes back first, as for lastTidy. In memory only.
-    @ObservationIgnored private var lastMadeGroup: (made: TabGroupEdits.MadeGroup, at: Date, collapsedPinned: UUID?)?
+    /// In-memory undo, including the Pinned section a new group opened. A group, close, tidy
+    /// or favorite removal supersedes the last drag, following lastMadeGroup's existing lifetime.
+    @ObservationIgnored private var lastMadeGroup: (made: TabGroupEdits.MadeGroup, at: Date, collapsedPinned: UUID?)? { didSet { lastSplitDrag = nil } }
+    @ObservationIgnored private var lastSplitDrag: OruDragUndo?
 
     // MARK: Archive
 
@@ -847,15 +847,16 @@ extension SidebarStore {
 
     /// Runs `steps` as one change to the sidebar, as archiveTabs is one for its lot (#614): the revision, the save and the
     /// change notice come once, at the end, when a step changed something. A nested call joins the outer one.
-    private func asOneChange(_ steps: () -> Void) {
+    private func asOneChange<Result>(_ steps: () -> Result) -> Result {
         guard !holdingChange else { return steps() }
         holdingChange = true
-        steps()
+        let result = steps()
         holdingChange = false
         if changeHeld {
             changeHeld = false
             touch()
         }
+        return result
     }
 
     private func changedHere() { for f in onChange { f() } }
@@ -2402,6 +2403,35 @@ extension SidebarStore {
     private func rootContainerKind(_ id: UUID) -> ContainerKind? { rootContainer(of: id) }
 
     // MARK: Split view (Arc: SidebarSplitViewData + WindowAction.SplitViewAction)
+
+    /// Wrap only the committed drop. Previews, cancellations and external links never enter the undo history.
+    @discardableResult
+    func withSplitDragUndo<Result>(_ rows: [UUID], window: UUID? = nil, _ drop: () -> Result) -> Result {
+        let w = self.window(window).id, sid = focusedSpaceID(window: w)
+        var step = rows.allSatisfy { isInSpace($0, sid) }
+            ? OruDragUndo(rows: rows, in: items, window: w, space: sid, selection: selectedTabID(window: w), at: clock.now) : nil
+        let prior = items.changeCount
+        let result = asOneChange(drop)
+        if prior != items.changeCount {
+            lastSplitDrag = step?.finish(in: items, selected: selectedTabID(window: w)) == true ? step : nil
+        }
+        return result
+    }
+
+    func undoSplitDrag(in window: UUID? = nil, peek: ReopenClosedTab.ClosedPeek? = nil) -> Bool {
+        guard let step = lastSplitDrag, step.window == self.window(window).id, step.space == focusedSpaceID(window: window),
+              !isLocked(space: step.space), peek.map({ $0.closedAt.isAtOrBefore(step.at) }) ?? true else { return false }
+        lastSplitDrag = nil
+        guard step.restore(in: items, inSpace: { self.isInSpace($0, step.space) }) else { return false }
+        asOneChange {
+            if let selected = step.selection, selected != step.selectionAfter, selectedTabID(window: window) == step.selectionAfter,
+               isInSpace(selected, step.space), items[selected]?.isTab == true {
+                selectTab(selected, in: step.space, window: step.window)
+            }
+            touch()
+        }
+        return true
+    }
 
     /// The split item a tab is a pane of, if any.
     func splitContaining(_ tabID: UUID) -> SidebarItem? {

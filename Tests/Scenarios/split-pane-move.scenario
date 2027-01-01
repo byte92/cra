@@ -1,6 +1,8 @@
 # A split's pane dragged by its bar lifts out, and the window shows the split as it would be with the pane let go where
 # the pointer is, its empty place saying where that is ("Add Bottom Split") as a dragged tab's does: turned the other way at the top or bottom of two panes, stacked at the top or bottom of one of three,
 # with a column of its own at the side of a stack. Nothing is stored until it is let go, and Escape puts it back.
+arg -AppleLanguages
+arg (en)
 pace 0.5
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 
@@ -49,9 +51,10 @@ expect-log pane move: landed stack under n=[ac]$
 expect-log pane slide stack: .* settled=1$
 cra://debug?paneFrames=stacked
 
-# Let go outside the panes: nothing changes.
-cra://debug?paneDrag=outside&pane=n=b&at=0.5,1.4
-expect-log pane held label outside: none$
+# Escape outside the panes: don't tear off, even if there is room on screen for a new window.
+cra://debug?paneDrag=outside&pane=n=b&at=0.5,1.4&esc=1
+expect-log pane held label outside: (none|New Window whole in \d+x\d+)$
+expect-log pane move: cancelled$
 expect-log pane slide outside: .* settled=1$
 # Out of the stack, to a column of its own at the left.
 cra://debug?paneDrag=column&pane=n=b&at=0.02,0.5

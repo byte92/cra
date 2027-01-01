@@ -18,9 +18,10 @@ final class PageSplitDrop: PageDropTarget {
     private var current: SplitDropProposal.Target?
     /// The drag is a link over a window with no page, which opens it in a new tab there (#1296).
     private var opensNewTab = false
-    /// The dragged tab the press switched to, while the window shows the tab from before the
-    /// press in its place (Arc does: the split is made with the page you were on).
-    private var swapped: (dragged: UUID, shown: UUID)?
+    private var tabDrop: OruPageDrop?
+    private let batchPreview = OruDropPreview()
+    private var selection: (sequence: Int, picks: [UUID])?
+    private var refusedSequence: Int?
     private var exitPending = 0
     /// The drag image before Cra's card replaced it, given back when the drag leaves.
     private var savedImages: [Int: [NSDraggingImageComponent]] = [:]
@@ -50,31 +51,38 @@ final class PageSplitDrop: PageDropTarget {
             return .copy
         }
         opensNewTab = false
-        // The press switched to the dragged tab: where the drag offers a split, Arc shows the
-        // tab from before the press again and splits with it.
-        var swapTo: (dragged: UUID, shown: UUID)?
-        if case .tab(let id) = payload {
-            guard store.item(id)?.isTab == true else { return clear(info) }
-            if swapped == nil, shell.dropLayout.ids.contains(id) {
-                guard let before = owner.sidebarUI.tabBeforePress, before != id, store.item(before)?.isTab == true,
-                      !store.paneTabIDs(for: before).contains(id), shell.dropLayout.ids == [id] else { return clear(info) }
-                swapTo = (id, before)
-            }
-        }
+        let replace = !payload.isLink && NSEvent.modifierFlags.contains(.shift)
         guard let proposal = SplitDropProposal.propose(at: point, ids: layout.ids, frames: shell.dropBaseFrames, orientation: layout.orientation,
-                                                       area: layout.area, region: layout.frames[ShellView.dropRegionID], current: current,
+                                                       area: layout.area, region: layout.frames[ShellView.dropRegionID], current: replace ? nil : current,
                                                        sidebarSide: owner.sidebarDocked, sidebarOn: shell.sidebarSide, link: payload.isLink,
                                                        paneLimit: store.splitPaneLimit, stacking: Self.stacking(store: store, shell: shell),
                                                        lines: shell.shownStackLines) else { return clear(info) }
-        if let swapTo {
-            swapped = swapTo
-            store.selectTab(swapTo.shown, window: owner.windowID)
-            owner.refresh()
-            // The panes changed under the drag; the next update proposes against them, unless
-            // they are one page as before.
-            guard owner.shell.dropLayout.ids.count == 1 else { showCard(info, for: payload); return .move }
+        if case .tab(let id) = payload {
+            if selection?.sequence != info.draggingSequenceNumber {
+                let source = (info.draggingSource as? SpaceListView)?.ui
+                selection = (info.draggingSequenceNumber, source?.group(for: id, in: store) ?? [id])
+            }
+            let picks = selection?.picks ?? [id]
+            guard let drop = OruPageDrop(dragged: id, picks: picks, panes: layout.ids, proposed: proposal, replace: replace, owner: owner) else {
+                let additions = OruSplitDrop.additions(picks, to: layout.ids)
+                if refusedSequence != info.draggingSequenceNumber, additions.count + layout.ids.count > store.splitPaneLimit {
+                    refusedSequence = info.draggingSequenceNumber
+                    owner.showToast(L10n.tr("Cannot Add New Pane"))
+                }
+                return clear(info)
+            }
+            tabDrop = drop
+            if drop.batch != nil {
+                current = drop.target
+                shell.setDropPreview(nil, animated: false)
+                shell.dropReplaceID = nil
+                batchPreview.show(drop, in: owner)
+            } else {
+                show(drop.target)
+            }
+        } else {
+            show(proposal)
         }
-        show(proposal)
         showCard(info, for: payload)
         if case .tab = payload { return .move }
         return .copy
@@ -94,7 +102,7 @@ final class PageSplitDrop: PageDropTarget {
 
     func pageDragPerform(_ info: NSDraggingInfo) -> Bool {
         CraLog.note("splitDrop: perform \(current.map(Self.describe) ?? "nothing")")
-        defer { savedImages = [:]; savedFrames = [:]; cardDrag = nil; opensNewTab = false }
+        defer { savedImages = [:]; savedFrames = [:]; cardDrag = nil; opensNewTab = false; tabDrop = nil; selection = nil; batchPreview.clear() }
         if opensNewTab, let owner, case .link(let link)? = Self.payload(on: info.draggingPasteboard) {
             Self.openInNewTab(link, store: owner.store, window: owner.windowID)
             owner.refresh()
@@ -109,19 +117,12 @@ final class PageSplitDrop: PageDropTarget {
         guard let owner, let target = current, let payload = Self.payload(on: info.draggingPasteboard) else { return false }
         let layout = owner.shell.dropLayout
         let orientation = owner.shell.splitOrientation
-        swapped = nil
         current = nil
         owner.shell.setDropPreview(nil, animated: false)
         owner.shell.dropReplaceID = nil
-        // A tab of another space, on another profile, loads its page anew here: asked first, as a move to a space is.
-        let space = owner.store.focusedSpaceID(window: owner.windowID)
-        if case .tab(let id) = payload, owner.store.profileMove([id], toSpace: space) != nil {
-            ProfileMoveDialog.ask([id], toSpace: space, in: owner.store, over: owner.window) { [weak owner] in
-                guard let owner else { return }
-                _ = Self.drop(payload, at: target, panes: layout.ids, splitOrientation: orientation, store: owner.store, window: owner.windowID)
-                owner.refresh()
-            }
-            return true
+        if case .tab = payload {
+            guard selection?.sequence == info.draggingSequenceNumber, tabDrop?.target == target else { return false }
+            return tabDrop?.perform(in: owner, source: (info.draggingSource as? SpaceListView)?.ui) ?? false
         }
         guard Self.drop(payload, at: target, panes: layout.ids, splitOrientation: orientation, store: owner.store, window: owner.windowID) != nil else { return false }
         owner.refresh()
@@ -254,7 +255,7 @@ final class PageSplitDrop: PageDropTarget {
     /// to `text`) let go at a point of the panes, `x` and `y` as fractions from their top left.
     /// It goes through the live proposal, the drop region's layout and the drop itself, and logs
     /// each: the proposal, the region's share and side, then the split the window shows.
-    func test(_ text: String, link: Bool, name: String?, x: Double, y: Double, hover: Bool = false) {
+    func test(_ text: String, link: Bool, name: String?, x: Double, y: Double, hover: Bool = false, replace: Bool = false) {
         guard let owner, let shell = owner.shell else { return }
         let store = owner.store
         let payload: Payload
@@ -286,17 +287,24 @@ final class PageSplitDrop: PageDropTarget {
             CraLog.note("dropSplit: new tab \(tab.tab?.url.split(separator: "?").last.map(String.init) ?? "-") open=\(shown) today=\(today)")
             return
         }
-        let onScreen: Bool = { if case .tab(let id) = payload { return layout.ids.contains(id) } else { return false } }()
-        let proposal = onScreen ? nil : SplitDropProposal.propose(at: point, ids: layout.ids, frames: shell.dropBaseFrames, orientation: layout.orientation,
+        let proposal = SplitDropProposal.propose(at: point, ids: layout.ids, frames: shell.dropBaseFrames, orientation: layout.orientation,
                                                                     area: layout.area, region: nil, current: nil, sidebarSide: owner.sidebarDocked, sidebarOn: shell.sidebarSide, link: payload.isLink,
                                                                     paneLimit: store.splitPaneLimit, stacking: Self.stacking(store: store, shell: shell),
                                                                     lines: shell.shownStackLines)
-        guard let proposal else { CraLog.note("dropSplit: none"); return }
+        var testDrop: OruPageDrop?
+        if case .tab(let id) = payload, let proposal {
+            testDrop = OruPageDrop(dragged: id, picks: owner.sidebarUI.group(for: id, in: store), panes: layout.ids,
+                                   proposed: proposal, replace: replace, owner: owner)
+        }
+        guard let proposal = payload.isLink ? proposal : testDrop?.target else { CraLog.note("dropSplit: none"); return }
         if let label = Self.label(proposal, store: store, shell: shell) { CraLog.note("dropSplit: label \(label)") }
         if hover {
             // As a drag over the page shows it, through the live path: the room slides open, and slides shut as the
             // drag leaves. Halfway (0.1 s) the room is part open, as in Arc's recording (#1828).
-            show(proposal)
+            if let testDrop, testDrop.batch != nil {
+                current = proposal
+                batchPreview.show(testDrop, in: owner)
+            } else { show(proposal) }
             CraLog.note(String(format: "dropSplit: hover open slid=%.2f", shell.lastDropSlotMotion))
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                 let model = shell.dropRegion.frame.width, shown = shell.dropRegion.layer?.presentation()?.bounds.width ?? model
@@ -339,7 +347,10 @@ final class PageSplitDrop: PageDropTarget {
             }
             shell.setDropPreview(nil, animated: false)
         }
-        guard let pane = Self.drop(payload, at: proposal, panes: layout.ids, splitOrientation: shell.splitOrientation, store: store, window: owner.windowID),
+        let dropped = payload.isLink
+            ? Self.drop(payload, at: proposal, panes: layout.ids, splitOrientation: shell.splitOrientation, store: store, window: owner.windowID)
+            : testDrop?.commit(in: owner, source: owner.sidebarUI)
+        guard let pane = dropped,
               let split = store.splitContaining(pane) else { CraLog.note("dropSplit: refused"); return }
         owner.refresh()
         let urls = split.children.compactMap { store.item($0)?.tab?.url }.map { $0.split(separator: "?").last.map(String.init) ?? $0 }
@@ -353,7 +364,7 @@ final class PageSplitDrop: PageDropTarget {
 
     // MARK: Leaving
 
-    /// Takes the region and the card away and shows the dragged tab again; nil, for the page.
+    /// Takes the region and the card away. The current tab never changed.
     @discardableResult
     private func clear(_ info: NSDraggingInfo?) -> NSDragOperation? {
         opensNewTab = false
@@ -363,13 +374,8 @@ final class PageSplitDrop: PageDropTarget {
             owner.shell.setDropPreview(nil)
             owner.shell.dropReplaceID = nil
         }
-        if let s = swapped {
-            swapped = nil
-            if owner.store.item(s.dragged) != nil {
-                owner.store.selectTab(s.dragged, window: owner.windowID)
-                owner.refresh()
-            }
-        }
+        batchPreview.clear()
+        tabDrop = nil
         if let info { restoreCard(info) }
         return nil
     }
@@ -390,7 +396,8 @@ final class PageSplitDrop: PageDropTarget {
         switch payload {
         case .tab(let id):
             let item = owner.store.item(id)
-            title = item?.displayTitle ?? ""
+            let count = tabDrop?.tabs.count ?? 1
+            title = count > 1 ? L10n.plural("%lld Tabs", count) : item?.displayTitle ?? ""
             icon = item?.tab.flatMap { owner.app.favicons.image(for: $0.url) }
         case .link(let link):
             title = link.title.isEmpty ? (URL(string: link.url)?.host ?? link.url) : link.title

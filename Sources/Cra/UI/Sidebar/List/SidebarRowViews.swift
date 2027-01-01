@@ -2042,7 +2042,7 @@ class SidebarRowView: NSView {
         springPress(down, scale: SidebarRowPress.scale(pressRow))
     }
 
-    /// Whether the press already did what the click would (a tab switches on the press, as in Arc).
+    /// Whether the press already did what the click would.
     private var actedOnPress = false
     /// When this row last accepted a single click (its release, once there is one), so orphaned `NSEvent.clickCount >= 2` events
     /// from another row, a dismissed popover or an ignored activation click downgrade to 1.
@@ -2053,8 +2053,8 @@ class SidebarRowView: NSView {
     /// A row that acts on the press does so here and returns true; the release then does nothing.
     func pressDown(_ event: NSEvent, at point: NSPoint, clickCount: Int) -> Bool { false }
 
-    // Clicks act on release (SwiftUI's tap), a tab's switch on the press (pressDown); a press that
-    // moves 3 pt starts the row's drag.
+    // Oru leaves tab selection to click() on release. Crossing the drag threshold
+    // clears the pending click, keeping the current page and any picks intact.
     override func mouseDown(with event: NSEvent) {
         // A pinned tab's Previews card goes at once, as a favorite's does.
         FavoritePreviewCard.shared.cancel(self)
@@ -3164,27 +3164,11 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     override var isEditingTitle: Bool { model?.editing == true || renameField != nil }
     override func dragItemID(at point: NSPoint) -> UUID? { model?.editing == true ? nil : model?.id }
 
-    /// Arc switches tabs on the press (SidebarRowPress.selectsOnPress): a plain single press on the
-    /// row, not on a pinned tab's icon away from home (that one goes back or separates on release).
-    override func pressDown(_ event: NSEvent, at point: NSPoint, clickCount: Int) -> Bool {
-        guard let m = model, let list, !m.editing, !m.opensInToday,
-              SidebarRowPress.selectsOnPress(pressRow, clickCount: clickCount,
-                                             modified: !event.modifierFlags.intersection([.command, .shift, .control, .option]).isEmpty,
-                                             inPicks: list.closeGroup(for: m.id).count > 1,
-                                             outsideShownSplit: list.outsideShownSplit(m.id)),
-              !(canReset && iconRegion.contains(point)) else { return false }
-        list.ui.iconWentBack = nil
-        list.ui.tabBeforePress = list.store.selectedTabID(window: list.ui.windowID)
-        list.clickTab(m.id, event: event, clickCount: clickCount)
-        return true
-    }
-
     /// VoiceOver's press opens the tab, as a plain click on its name does; the keys VoiceOver holds down for it pick nothing.
     /// macOS 26 gives a row that only takes clicks no press of its own.
     override func accessibilityPerformPress() -> Bool {
         guard let m = model, !m.editing, let list else { return false }
         list.ui.iconWentBack = nil
-        list.ui.tabBeforePress = list.store.selectedTabID(window: list.ui.windowID)
         list.clickTab(m.id, flags: [], clickCount: 1)
         return true
     }

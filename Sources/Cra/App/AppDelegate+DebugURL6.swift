@@ -1415,7 +1415,7 @@ extension AppDelegate {
         // held=1 it's only held there and taken away again: how the room for it slides open and shut (#1828).
         if let text = dict["dropSplit"] {
             main.splitDrop.test(text, link: dict["link"] != nil, name: dict["name"],
-                                x: Double(dict["x"] ?? "") ?? 0.5, y: Double(dict["y"] ?? "") ?? 0.5, hover: dict["held"] == "1")
+                                x: Double(dict["x"] ?? "") ?? 0.5, y: Double(dict["y"] ?? "") ?? 0.5, hover: dict["held"] == "1", replace: dict["replace"] == "1")
             return true
         }
         // agentDownloadCancelEarly=<label>&url=<page>&file=<address>: an agent page (MCP's windowless tab) starts a

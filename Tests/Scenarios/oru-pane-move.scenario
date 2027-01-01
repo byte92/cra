@@ -1,0 +1,38 @@
+# Oru keeps three distinct gestures on one toolbar. A centre trades only two panes,
+# an edge shifts the intervening slots, and the sidebar takes a tab out without closing it.
+arg -AppleLanguages
+arg (en)
+pace 0.5
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+cra://debug?windowSize=1200x800
+cra://open?url=${PAGE}?n=a
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+cra://action/addSplitView
+cra://navigate?url=${PAGE}?n=b
+wait 2
+cra://action/addSplitView
+cra://navigate?url=${PAGE}?n=c
+wait 2
+
+cra://debug?paneDrag=trade&pane=n=a&to=n=c
+expect-log pane held trade: n=c,n=b,n=a stored=n=a,n=b,n=c lifted=1$
+expect-log pane held label trade: Swap Panes whole in
+expect-log pane drag trade: n=c,n=b,n=a focused=n=a
+wait 1
+
+# Move c from first to last, with b and a sliding over by one place.
+cra://debug?paneDrag=shift&pane=n=c&at=0.98,0.5
+expect-log pane held shift: n=b,n=a,n=c stored=n=c,n=b,n=a lifted=1$
+expect-log pane drag shift: n=b,n=a,n=c focused=n=c
+wait 1
+
+cra://debug?paneDrag=takeout&pane=n=c&at=-0.1,0.5
+expect-log pane held label takeout: Separate Tab from Split whole in
+expect-log pane move: landed sidebar$
+expect-log pane drag takeout: n=b,n=a focused=n=a
+until-log cra://debug?todayOrder=apart today order apart: \[\S+n=b \+ \S+n=a\] \| \S+n=c$
+cra://debug?key=z,6,1048576
+until-log cra://debug?todayOrder=back today order back: \[\S+n=b \+ \S+n=a \+ \S+n=c\]$
+reject-log fault:
+cra://debug?checkStore=1

@@ -71,7 +71,7 @@ jobs:
       - name: Test Max, the updater and packaging
         working-directory: max-source
         run: |
-          swift test --package-path Packages/CraCore -j "$CRA_SWIFT_JOBS" --filter 'Max|UpdateChannel|UpdateSource|BoostTests|FolderShareLink'
+          swift test --package-path Packages/CraCore -j "$CRA_SWIFT_JOBS" --filter 'Max|Oru|UpdateChannel|UpdateSource|BoostTests|FolderShareLink'
           scripts/test-max-remote.sh
           scripts/test-max-remote-actions.sh
           scripts/test-ask-on-page-lifecycle.sh

@@ -36,15 +36,22 @@ extension SpaceListView {
             let group = ui.group(for: id, in: store)
             switch drop.target {
             case .insert(let parent, let index)?:
-                store.moveItems(group, to: parent, index: index)
+                if group.allSatisfy({ store.item($0)?.parentID == parent }) {
+                    store.withSplitDragUndo(group, window: ui.windowID) { store.moveItems(group, to: parent, index: index) }
+                } else {
+                    store.moveItems(group, to: parent, index: index)
+                }
             case .split(let tab, let leading)?:
-                // Arc opens the tab a drag picks up, so the new split ends up open on its pane (#180).
-                if store.combineIntoSplit(id, picks: group, onto: tab, leading: leading) != nil { store.selectTab(id, window: ui.windowID) }
+                store.withSplitDragUndo(group + [tab], window: ui.windowID) {
+                    if store.combineIntoSplit(id, picks: group, onto: tab, leading: leading) != nil { store.selectTab(id, window: ui.windowID) }
+                }
             case .into(let target)?:
                 if store.item(target)?.isFolder == true {
                     store.dropIntoFolder(group, folder: target)
                 } else {
-                    for t in group { store.moveItem(t, to: target, index: nil) }
+                    store.withSplitDragUndo(group + [target], window: ui.windowID) {
+                        for t in group { store.moveItem(t, to: target, index: nil) }
+                    }
                 }
             case nil:
                 break

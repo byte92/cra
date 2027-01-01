@@ -246,6 +246,7 @@ enum StoreTests {
             { commandZTakesBackANewGroup() },
             { pinHook() },
             { dropOnPinnedTabSplits() },
+            { undoOruDrags() },
             { reopenClosedTabs() },
             { reopenClosedPinnedTabs() },
             { reopenClosedTabInThisSpaceOnly() },
@@ -8343,6 +8344,57 @@ enum StoreTests {
                "two pinned tabs combine in the target's folder, with no new folder and no copy")
         expect(store.children(of: space.pinnedContainerID).map(\.id) == [first.id, split.id, folder.id], "the dropped tab left its slot")
         expect(store.integrityProblems().isEmpty, "and the sidebar stays sound")
+    }
+
+    @MainActor
+    private static func undoOruDrags() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        let space = store.createSpace(title: "Drag undo", emoji: "↩️")
+        let tabs = (0..<4).map { store.createTab(url: "https://example.com/\($0)", in: space.id, select: false).id }
+        let a = tabs[0], b = tabs[1], c = tabs[2], d = tabs[3]
+        store.selectTab(a)
+        let today = space.todayContainerID
+        let previous = store.item(today)?.children
+        store.withSplitDragUndo([a, b, c]) {
+            store.createSplit(with: [a, b, c])
+            store.selectTab(c)
+        }
+        store.updateTab(b, url: "https://example.com/navigated")
+        expect(store.undoSplitDrag() && store.item(today)?.children == previous && store.selectedTabID == a,
+               "one undo restores all dragged tabs in order and the original selection")
+        expect(store.item(b)?.tab?.url == "https://example.com/navigated" && !store.undoSplitDrag(),
+               "no navigation rollback, no duplicate undo")
+
+        guard let split = store.createSplit(with: [a, b]) else { return expect(false, "two pages combined") }
+        store.setSplitWidthFactors(split.id, [a: 0.65, b: 0.35])
+        store.withSplitDragUndo([a, b]) { store.swapSplitPanes(a, b) }
+        expect(store.undoSplitDrag() && store.item(split.id)?.children == [a, b]
+               && store.item(split.id)?.split?.widthFactors[a] == 0.65, "exchange restores both sizes")
+        store.withSplitDragUndo([b]) { store.separateFromSplit(b) }
+        expect(store.item(split.id) == nil && store.undoSplitDrag() && store.splitContaining(b)?.id == split.id,
+               "a dissolved two-pane split comes back in place")
+        let revision = store.revision
+        store.withSplitDragUndo([a, c, d]) {
+            for id in [c, d] { store.addToSplit(split.id, tabID: id, at: nil) }
+        }
+        expect(store.revision == revision + 1, "a multi-drop publishes only the final sidebar layout")
+        expect(store.undoSplitDrag() && store.item(split.id)?.children == [a, b], "undo a multi-drop into an existing split")
+
+        let order = store.item(today)?.children
+        store.withSplitDragUndo([c]) { store.moveItem(c, to: today, index: order?.first == c ? nil : 0) }
+        store.selectTab(b)
+        expect(store.item(today)?.children != order && store.undoSplitDrag() && store.item(today)?.children == order
+               && store.selectedTabID == b, "undo a sidebar reorder without switching away from a later selection")
+        store.withSplitDragUndo([a, b]) { store.swapSplitPanes(a, b) }
+        store.flipSplitOrientation(split.id)
+        expect(!store.undoSplitDrag() && store.item(split.id)?.children == [b, a], "a newer layout wins")
+        store.withSplitDragUndo([a, b]) { store.swapSplitPanes(a, b) }
+        store.archiveTab(d, reason: .manual)
+        expect(!store.undoSplitDrag(), "closing even an unrelated tab takes priority over the drag")
+        let pin = store.createTab(url: "https://example.com/pin", in: space.id, pinned: true, select: false)
+        store.withSplitDragUndo([a, pin.id]) { store.addToSplit(split.id, tabID: pin.id, at: nil) }
+        expect(!store.undoSplitDrag() && store.item(split.id)?.children.count == 3, "never discard a new pinned copy")
+        expect(store.integrityProblems().isEmpty, "undo preserves the sidebar tree")
     }
 
     // promise: #21

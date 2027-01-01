@@ -8,8 +8,7 @@
 # level, 28 pt and 12 pt on Reading's card, and 24 pt and 8 pt in Archive. At each level it shows the open tab's fill
 # (fill=selected), which its row's title, drawn over it, once cleared. At another level than where it began it keeps
 # its size (key=row), where AppKit's icon component shrank it to 200 pt. An open group floats as its whole card, its
-# fill under its rows as well as between them. The drop lands where the gap was. Off, the drag is Arc's: the line, no
-# gap.
+# fill under its rows as well as between them. The drop lands where the gap was, with or without cards.
 budget rss=900 stalls50=20
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "autoArchiveEnabled": false, "folderCards": true}
 seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-000000000001"],"spaces":[{"id":"A0000000-0000-0000-0000-000000000001","title":"Home","emoji":"🏠","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000011","pinnedContainerID":"C0000000-0000-0000-0000-000000000012","todayContainerID":"C0000000-0000-0000-0000-000000000013","createdAt":"2026-11-06T08:00:00Z"}],"items":[{"id":"C0000000-0000-0000-0000-000000000011","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000012","children":["E0000000-0000-0000-0000-000000000009"],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000013","children":["E0000000-0000-0000-0000-000000000001","E0000000-0000-0000-0000-000000000002","E0000000-0000-0000-0000-000000000003","F0000000-0000-0000-0000-000000000001","F0000000-0000-0000-0000-000000000002","E0000000-0000-0000-0000-000000000007"],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"E0000000-0000-0000-0000-000000000009","parentID":"C0000000-0000-0000-0000-000000000012","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=pinned","savedURL":"http://127.0.0.1:9/?n=pinned","savedTitle":"Pinned"}}}},{"id":"E0000000-0000-0000-0000-000000000001","parentID":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=alpha","savedTitle":"Alpha"}}}},{"id":"E0000000-0000-0000-0000-000000000002","parentID":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=beta","savedTitle":"Beta"}}}},{"id":"E0000000-0000-0000-0000-000000000003","parentID":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=gamma","savedTitle":"Gamma"}}}},{"id":"F0000000-0000-0000-0000-000000000001","parentID":"C0000000-0000-0000-0000-000000000013","title":"Reading","children":["E0000000-0000-0000-0000-000000000004","E0000000-0000-0000-0000-000000000005"],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"folder":{}},"tabGroup":true},{"id":"E0000000-0000-0000-0000-000000000004","parentID":"F0000000-0000-0000-0000-000000000001","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=wiki","savedTitle":"Wiki"}}}},{"id":"E0000000-0000-0000-0000-000000000005","parentID":"F0000000-0000-0000-0000-000000000001","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=docs","savedTitle":"Docs"}}}},{"id":"F0000000-0000-0000-0000-000000000002","parentID":"C0000000-0000-0000-0000-000000000013","title":"Archive","children":["E0000000-0000-0000-0000-000000000006"],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"folder":{}},"groupColor":"orange"},{"id":"E0000000-0000-0000-0000-000000000006","parentID":"F0000000-0000-0000-0000-000000000002","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=old","savedTitle":"Old"}}}},{"id":"E0000000-0000-0000-0000-000000000007","parentID":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=delta","savedTitle":"Delta"}}}}]}
@@ -93,13 +92,21 @@ expect-log drag drop last: insert 2$
 wait 0.5
 cra://debug?groupRows=last
 expect-log group rows last: Pinned d0, Alpha d0, Reading d0 glyph=[^,]+, Wiki d1, Docs d1, Gamma d1, Archive d0
-# Off, the drag is Arc's: the insertion line, and no row moves out of the way.
+# Off cards, a Tidy Tabs group lifts as one block even though its tabs have no visual indent.
 cra://debug?folderCardsOn=0
 wait 1
+cra://debug?reorder=flat&drag=F0000000-0000-0000-0000-000000000001&path=F0000000-0000-0000-0000-000000000001:0.5&hold=0&keep=1
+until-log cra://debug?dragGap=flat drag gap flat: gap 164 d0 after Alpha before Archive moved=none .*line=none$
+cra://debug?dragDrop=flat
+expect-log drag drop flat: none$
+wait 0.5
+# Inserting before Wiki stays at the header's visual depth.
+cra://debug?reorder=flat-child&drag=E0000000-0000-0000-0000-000000000001&path=E0000000-0000-0000-0000-000000000004:0.1&hold=0&keep=1
+until-log cra://debug?dragGap=flat-child drag gap flat-child: gap 41 d0 after Reading before Wiki moved=Reading-41 .*line=none$
 cra://debug?reorder=off&drag=E0000000-0000-0000-0000-000000000001&path=E0000000-0000-0000-0000-000000000007:0.9&hold=0&keep=1
 expect-log reorder off: ticks=1 places=insert
 wait 0.5
 cra://debug?dragGap=off
-expect-log drag gap off: none line=shown$
+expect-log drag gap off: gap 41 d0 after Delta before end moved=Reading-41,Wiki-41,Docs-41,Gamma-41,Archive-41,.*line=none$
 cra://debug?dragDrop=off
 expect-log drag drop off: insert

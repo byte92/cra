@@ -1,11 +1,14 @@
 # promise: #2536
 # Settings ▸ Design ▸ Sidebar ▸ Folders ▸ Open folders on cards ▸ Cards in Today only (Discussion #2536): the groups in Today sit on
 # colored cards, and pinned folders are as with cards off: no card, no color, Arc's folder and Arc's menu, and a pinned
-# tab's menu has Move to Folder ▸. A drag is the section's it is over: Arc's line in Pinned, Dia's gap in Today. A pinned
+# tab's menu has Move to Folder ▸. A drag opens a slot in Pinned and in Today, independently of the card style. A pinned
 # folder dragged into Today becomes a card, still a folder with its tabs, and a group dragged or pinned into Pinned goes
 # off its card, open as it was. Close Group and New Group with Tab work on Today's tabs, New Folder makes a pinned folder,
 # and the choice shows in Settings only while cards are on. The rule is CraCore's (AppSettings.cards(inToday:),
 # TabGroupCardsTests), the store's part todayOnlyTakesPinnedFoldersOffCards.
+# Keep menu and settings labels deterministic on non-English Macs.
+arg -AppleLanguages
+arg (en)
 budget rss=900 stalls50=30
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "autoArchiveEnabled": false, "tabHeight": 32, "tabTextSize": 12, "folderCards": true, "folderCardsTodayOnly": true}
 seed windows.json {"expandedFolders":["F0000000-0000-0000-0000-000000000001","F0000000-0000-0000-0000-000000000003"]}
@@ -46,19 +49,19 @@ cra://debug?folderPreview=close
 cra://debug?listMenu=space
 expect-log list menu space: .*\|New Folder\|.*\|Export “Home” into Folder ▸\|
 
-# Loose, from Today, held over the pinned Mail: the line, no gap. Back over Other: the gap.
+# Loose, from Today, held over the pinned Mail and then back over Other. Both sections open a slot.
 cra://debug?reorder=up&drag=E0000000-0000-0000-0000-000000000007&path=E0000000-0000-0000-0000-000000000004:0.1&hold=0&keep=1
 expect-log reorder up: ticks=1 places=insert 2$
-until-log cra://debug?dragGap=up drag gap up: none line=shown$
+until-log cra://debug?dragGap=up drag gap up: gap 33 d0 after Docs before Mail .*line=none$
 cra://debug?reorder=down&drag=E0000000-0000-0000-0000-000000000007&path=E0000000-0000-0000-0000-000000000008:0.9&hold=0&keep=1
 expect-log reorder down: ticks=1 places=insert 3$
 until-log cra://debug?dragGap=down drag gap down: gap 33 d0 after Other before end .*line=none$
 cra://debug?dragDrop=down
 expect-log drag drop down: insert 3$
-# Mail, pinned, over the pinned Project: the line. Over Trip's first tab: the gap opens in its card.
+# Mail, pinned, over the pinned Project and then over Trip's first tab inside its card.
 cra://debug?reorder=still&drag=E0000000-0000-0000-0000-000000000004&path=F0000000-0000-0000-0000-000000000001:0.1&hold=0&keep=1
 expect-log reorder still: ticks=1 places=insert 0$
-until-log cra://debug?dragGap=still drag gap still: none line=shown$
+until-log cra://debug?dragGap=still drag gap still: gap 33 d0 after top before Project .*line=none$
 cra://debug?reorder=into&drag=E0000000-0000-0000-0000-000000000004&path=E0000000-0000-0000-0000-000000000005:0.1&hold=0&keep=1
 expect-log reorder into: ticks=1 places=insert 0$
 until-log cra://debug?dragGap=into drag gap into: gap 33 d1 after Trip before Alpha .*line=none$

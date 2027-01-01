@@ -9,10 +9,12 @@
 # behind it, the item is 52 pt high, and the row names the first and counts the rest, title="B and 4 more". Before,
 # the row showed the pressed tab's title alone. B has a name, so its page's error title does not rename it. Folded,
 # the drop is found on the list as folded: a pointer on the row drawn under the gap is on that row (`gap:1.9`), not
-# on a picked row it hid. Off "Open folders on cards" the sidebar is Arc's list, and the drag is Arc 1.177's: the same
-# stack with its count and words floats (dragItem= reads it), the rows stay in place, no gap opens, and Arc's line
-# shows where they land (dragGap= "none line=shown"). Before, off cards the pressed tab's row floated alone.
+# on a picked row it hid. Off "Open folders on cards" the stack keeps its count and words (dragItem= reads it)
+# and the list opens the same slot at the destination.
 budget rss=900 stalls50=20
+# The folded stack's title includes the localized count.
+arg -AppleLanguages
+arg (en)
 # No scroll bar that takes its width from the rows, as on a Mac with a trackpad: GitHub's Macs have none and show it always.
 # sidebar-drag-picked-stack-scroll-bar has the drag with one.
 arg -AppleShowScrollBars
@@ -101,12 +103,12 @@ cra://debug?clickRow=E0000000-0000-0000-0000-000000000003&mods=1048576
 wait 0.5
 cra://debug?clickRow=E0000000-0000-0000-0000-000000000004&mods=1048576
 wait 0.5
-# Over E's lower part: Arc's line after E, the rows in place, and no gap.
+# Over E's lower part: the slot after E moves F and I down by three pitches.
 cra://debug?reorder=off-three&drag=E0000000-0000-0000-0000-000000000004&path=E0000000-0000-0000-0000-000000000005:0.9&hold=0&keep=1
 expect-log reorder off-three: ticks=[0-9]+ places=insert 2$
 wait 0.5
 cra://debug?dragGap=off-three
-expect-log drag gap off-three: none line=shown$
+expect-log drag gap off-three: gap 123 d0 after E before F moved=F\+123,I\+123 .*line=none$
 cra://debug?dragItem=off-three
 expect-log drag item off-three: l8 r2 h50 key=row space=Home window=this stack=3 cards=1 badge=red title="B, C, D"$
 cra://debug?dragDrop=off-three
@@ -114,7 +116,7 @@ expect-log drag drop off-three: insert 2$
 wait 0.5
 cra://debug?todayOrder=off-three
 expect-log today order off-three: \S*n=a \| \S*n=e \| \S*n=b \| \S*n=c \| \S*n=d \| \S*n=f \| \S*n=i \| \S*n=g \| \S*n=h \| \S*n=j$
-# 5 picked off cards, B, C, D, G and H: the folded stack with "5", "B and 4 more", and still no gap.
+# 5 picked off cards, B, C, D, G and H: the folded stack with "5", "B and 4 more", and one pitch.
 cra://debug?clickRow=E0000000-0000-0000-0000-000000000002
 wait 1
 cra://debug?clickRow=E0000000-0000-0000-0000-000000000003&mods=1048576
@@ -129,7 +131,7 @@ cra://debug?reorder=off-five&drag=E0000000-0000-0000-0000-000000000004&path=E000
 expect-log reorder off-five: ticks=[0-9]+ places=insert 10$
 wait 0.5
 cra://debug?dragGap=off-five
-expect-log drag gap off-five: none line=shown$
+expect-log drag gap off-five: gap 41 d0 after J before end moved=F-41,I-41,J-41 .*line=none$
 cra://debug?dragItem=off-five
 expect-log drag item off-five: l8 r0 h54 key=row space=Home window=this stack=5 cards=2 badge=red title="B and 4 more"$
 cra://debug?dragDrop=off-five

@@ -1,9 +1,11 @@
 # Links ▸ Split View ▸ "Stack panes in a split" (not in Arc, on by default since 8 Dec 2026; after a split Joyce sent on X,
 # 7 Dec 2026): a tab dropped on a split pane's bottom quarter goes below that pane in its column, half each, and
 # the other pane keeps the full height. A side of a stacked pane opens a column beside the whole stack. Flip Split
-# View Orientation makes the stacks rows; the switch off puts the panes back in Arc's row, and a pane's bottom is
+# View Orientation makes the stacks rows; the switch off puts the panes back in Arc's row, and a pane's bottom with Shift is
 # replaced again. The layout and the drop's decision are CraCore's (SplitStackLayoutTests, SplitStackDropTests).
 budget stalls50=20
+arg -AppleLanguages
+arg (en)
 pace 0.5
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "splitStacks": true}
 
@@ -60,7 +62,7 @@ cra://debug?paneFrames=on
 expect-log pane frames on: stacks 0,0,(\d+)x\d+ \| 0,\d+,\1x
 cra://debug?splitStacks=off
 wait 1
-cra://debug?dropSplit=n=spare&x=0.1&y=0.95
+cra://debug?dropSplit=n=spare&replace=1&x=0.1&y=0.95
 expect-log dropSplit: proposed replace 0 \(n=shown\)$
 # The new page keeps the replaced pane's place in its stack, for when the switch is on again.
 expect-log dropSplit: split horizontal n=spare \| n=third \| n=fourth \| n=other open=n=spare .* stacks=n=spare\+n=third \| n=fourth \| n=other$

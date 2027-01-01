@@ -2,11 +2,13 @@ import AppKit
 
 /// A split's pane dragged by its bar. The pane lifts out as the dark card a tab dragged from the sidebar has, its place
 /// shows empty, and the window lays the split out as it would be with the pane let go there (CraCore SplitPaneMove).
-/// The store changes only when it is let go; Escape, or letting go away from the panes, puts it back.
+/// The store changes only when it is let go. Oru also lets a pane land in the sidebar or in a new window.
 @MainActor
 final class PaneMoveDrag {
     weak var owner: MainWindowController?
-    private var move: SplitPaneMove?
+    private var move: OruPaneMove?
+    private var lastScreen = NSPoint.zero
+    private var resignObserver: NSObjectProtocol?
     private var splitID: UUID?
     private var card: NSImageView?
     private var escapeMonitor: Any?
@@ -37,7 +39,7 @@ final class PaneMoveDrag {
     /// A new drag. One whose bar went with its pane never said it ended.
     func begin() {
         cancel()
-        cancelled = false
+        cancelled = NSEvent.modifierFlags.contains(.option)
     }
 
     func move(_ id: UUID, toScreen screen: NSPoint) {
@@ -46,36 +48,41 @@ final class PaneMoveDrag {
         let point = shell.contentContainer.convert(inWindow, from: nil)
         if move == nil {
             guard let split = owner.store.splitContaining(id), let data = split.split,
-                  let begun = SplitPaneMove(pane: id, children: split.children, data: data, frames: shell.dropBaseFrames, area: shell.paneMoveArea,
+                  let begun = OruPaneMove(pane: id, children: split.children, data: data, frames: shell.dropBaseFrames, area: shell.paneMoveArea,
                                             stacking: owner.store.settings.splitStacks, grid: shell.showsGrid, start: point) else { return }
             move = begun
             splitID = split.id
             shell.liftPane(id)
             showCard(for: id, in: shell, at: shell.convert(inWindow, from: nil))
-            escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                guard event.keyCode == 53, let self, self.isActive else { return event }
+            resignObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.cancel() }
+            }
+            escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
+                let escape = event.type == .keyDown && event.keyCode == 53
+                guard escape || event.modifierFlags.contains(.option), let self, self.isActive else { return event }
                 self.cancel()
-                return nil
+                return escape ? nil : event
             }
         }
+        lastScreen = screen
         place(card, at: shell.convert(inWindow, from: nil))
-        guard move?.move(to: point) == true else { return }
+        guard move?.move(to: point, exit: owner.oruPaneExit(id, at: screen)) == true else { return }
         CraLog.note("pane move: \(describe())")
-        // As the room a dragged tab opens says it, with Links ▸ "Stack panes in a split" on.
-        shell.dropRegion.label = owner.store.settings.splitStacks
-            ? splitID.flatMap { owner.store.item($0)?.split }.flatMap { move?.label(from: $0) } : nil
+        shell.dropRegion.label = splitID.flatMap { owner.store.item($0)?.split }.flatMap { move?.label(from: $0) }
         show()
     }
 
     /// The pane was let go: it lands where it shows.
     func end() {
         defer { cancelled = false }
-        guard let move, let owner, let splitID else { return }
-        if let data = owner.store.item(splitID)?.split, let result = move.result(from: data) {
-            owner.store.rearrangeSplit(splitID, children: result.children, layout: result.data)
-            CraLog.note("pane move: landed \(describe())")
+        if let id = move?.pane, let up = NSApp.currentEvent, up.type == .leftMouseUp, let screen = PaneMoveGesture.screenPoint(up) {
+            if up.modifierFlags.contains(.option) { cancel(); return }
+            self.move(id, toScreen: screen)
         }
+        guard let move, let owner, let splitID else { return }
+        let description = describe()
         finish()
+        if owner.landOruPane(move, in: splitID, at: lastScreen) { CraLog.note("pane move: landed \(description)") }
         show()
     }
 
@@ -99,6 +106,8 @@ final class PaneMoveDrag {
         splitID = nil
         if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
         escapeMonitor = nil
+        if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
+        resignObserver = nil
         owner?.shell?.liftPane(nil)
         dropCard()
     }
@@ -162,6 +171,7 @@ final class PaneMoveDrag {
             guard debugNamesPanes else { return "-" }
             return owner?.store.item(id)?.tab.flatMap { URL(string: $0.url)?.query } ?? "-"
         }
+        if let exit = move?.exit { return String(describing: exit) }
         return switch move?.target {
         case .home, nil: "home"
         case .place(let p): "place \(name(p))"

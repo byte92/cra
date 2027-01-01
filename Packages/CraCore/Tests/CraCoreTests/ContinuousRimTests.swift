@@ -55,6 +55,17 @@ struct ContinuousRimTests {
         #expect(none.start == 0 && none.width == 0)
     }
 
+    /// Lines that only touch showed the bar between them where a side turns into a corner (ikoshura, #3293).
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3240"))
+    func theDarkBarsInnerLineRunsOnUnderTheBlackOne() throws {
+        let rim = try #require(CommandBarTones.rim(dark: true, centred: true, glass: false))
+        #expect(rim.innerOverlap == 0.1)
+        let band = ContinuousRim.band(along: Self.eased, inset: rim.outerWidth - rim.innerOverlap, width: rim.innerWidth + rim.innerOverlap, bulge: rim.innerBulge)
+        expect(band, at: Self.sides, start: 0.4, width: 1.1)
+        expect(band, at: Self.corners, start: 0.4, width: 1.3)
+        #expect(try #require(CommandBarTones.rim(dark: false, centred: true, glass: false)).innerOverlap == 0)
+    }
+
     @Test(.bug("https://github.com/crabrowser/cra/issues/3240"))
     func onlyTheDarkBarsInnerLineBulges() throws {
         #expect(try #require(CommandBarTones.rim(dark: true, centred: true, glass: false)).innerBulge == 0.2)

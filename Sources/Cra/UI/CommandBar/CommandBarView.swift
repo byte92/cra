@@ -170,8 +170,8 @@ final class CommandBarView: NSView {
             + " carried=\(edgeArcs.filter { $0.superlayer != nil }.count) inner=\(inner)"
     }
 
-    /// cra://debug?commandBarLines= (#3293): where the inner line starts and how wide it is, as drawn, along a side and where
-    /// a corner is at 45 degrees.
+    /// cra://debug?commandBarLines= (#3293): where the inner line starts and how wide it is, as far as the black one leaves it
+    /// to be seen, along a side and where a corner is at 45 degrees.
     var linesReadout: String {
         layoutSubtreeIfNeeded()
         return innerBorder.isHidden ? "one" : "side=\(measuredInner(corner: false)) corner=\(measuredInner(corner: true))"
@@ -179,12 +179,20 @@ final class CommandBarView: NSView {
     private func measuredInner(corner: Bool) -> String {
         guard let band = innerBorder.path else { return "none" }
         let m = ContinuousRim.measured(band, in: outline, from: CGPoint(x: 0, y: corner ? 0 : bounds.midY), towards: CGVector(dx: 1, dy: corner ? 1 : 0))
-        return String(format: "%.1f+%.1f", m.start, m.width)
+        let seen = max(m.start, Double(layer?.borderWidth ?? 0))
+        return String(format: "%.1f+%.1f", seen, m.start + m.width - seen)
+    }
+    /// cra://debug?commandBarLineOverlap= (#3293): how far the inner line runs on under the black one, as drawn.
+    var overlapReadout: String {
+        layoutSubtreeIfNeeded()
+        guard !innerBorder.isHidden, let band = innerBorder.path, let layer else { return "none" }
+        let m = ContinuousRim.measured(band, in: outline, from: CGPoint(x: 0, y: bounds.midY), towards: CGVector(dx: 1, dy: 0))
+        return String(format: "%.1f", Double(layer.borderWidth) - m.start)
     }
     /// The centred bar's own shape, and the line inside it.
     private var outline: CGPath { Path(roundedRect: bounds, cornerRadius: Self.centredRadius, style: .continuous).cgPath }
     private var innerLine: CGPath? {
-        innerRim.map { ContinuousRim.band(along: outline, inset: $0.outerWidth, width: $0.innerWidth, bulge: $0.innerBulge) }
+        innerRim.map { ContinuousRim.band(along: outline, inset: $0.outerWidth - $0.innerOverlap, width: $0.innerWidth + $0.innerOverlap, bulge: $0.innerBulge) }
     }
 
     init(controller: CommandBarController, favicons: FaviconCache) {

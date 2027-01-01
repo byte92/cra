@@ -345,6 +345,7 @@ extension MainWindowController {
         return commandBar.isOpen ? commandHost.outlineReadout : "closed"
     }
     var debugCommandBarLines: String { commandPanel.isVisible ? commandHost?.linesReadout ?? "none" : "closed" }
+    var debugCommandBarLineOverlap: String { commandPanel.isVisible ? commandHost?.overlapReadout ?? "none" : "closed" }
     var debugCommandBarEdge: String { commandPanel.isVisible ? commandHost?.edgeReadout ?? "none" : "closed" }
     var debugCommandBarShadow: String? { commandPanel.isVisible ? commandHost?.shadowReadout : nil }
     /// cra://debug?commandBarBounce (#1302): what the open bar's last bounce dipped with it.

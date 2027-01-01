@@ -48,7 +48,9 @@ public struct CustomSearchEngine: Codable, Equatable, Identifiable, Sendable {
     public static func parse(_ text: String, existing: [CustomSearchEngine], others: [ChromiumSearchEngine] = [])
         -> Result<CustomSearchEngine, Problem> {
         var address = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !address.contains("://") { address = "https://" + address }
+        if address.range(of: #"^[a-zA-Z][a-zA-Z0-9+.\-]*://"#, options: .regularExpression) == nil {
+            address = "https://" + address
+        }
         guard let host = host(of: address) else { return .failure(.notAnAddress) }
         guard address.contains("%s") else { return .failure(.noQuery) }
         let key = addressKey(address)

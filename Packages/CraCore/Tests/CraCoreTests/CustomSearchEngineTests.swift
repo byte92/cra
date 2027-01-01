@@ -25,6 +25,17 @@ struct CustomSearchEngineTests {
         #expect(try added("http://127.0.0.1:8080/?q=%s").name == "127.0.0.1")
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3268"))
+    func aURLInsideTheSearchDoesNotSupplyItsScheme() throws {
+        let address = "docs.test/find?q=%s&site=https://example.org/news"
+        let engine = try added(address)
+        #expect(engine.address == "https://" + address)
+        #expect(engine.chromium.searchURL("tram plan") == "https://docs.test/find?q=tram%20plan&site=https://example.org/news")
+        #expect(try added("docs.test:8080/?site=http://news.test&q=%s").keyword == "docs.test")
+        #expect(try added("http://" + address).address == "http://" + address)
+        #expect(CustomSearchEngine.parse("ftp://" + address, existing: []) == .failure(.notAnAddress))
+    }
+
     @Test func theFieldTakesOnlyAWebAddressWithPercentS() {
         #expect(CustomSearchEngine.parse("https://example.com/search?q=", existing: []) == .failure(.noQuery))
         #expect(CustomSearchEngine.parse("not an address %s", existing: []) == .failure(.notAnAddress))

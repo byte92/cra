@@ -537,7 +537,7 @@ PullRequestPreview.swift	PullRequestChecksCache.begin(_:)	PullRequestChecksCache
 PullRequestPreview.swift	PullRequestChecksCache.finish(_:checks:)	PullRequestChecksCache shows none of what it holds
 PullRequestPreview.swift	PullRequestPreview.Card.showsStatusRow(reservingChecks:)	PullRequestPreview.Card has no public initializer
 PullRequestPreview.swift	PullRequestPreview.Label.textColor	PullRequestPreview.Label has no public initializer
-QuickActionScript.swift	QuickActionInvocation.resolve(executable:timeout:)	QuickActionInvocation has no public initializer
+QuickActionScript.swift	QuickActionInvocation.resolve(executable:timeout:starting:)	QuickActionInvocation has no public initializer
 RecentPagesPreview.swift	RecentPagesPreview.pages(for:history:rules:limit:)	TidyTitleRules.Site has no public initializer
 RefreshButton.swift	RefreshButton.Tracker.update(key:isLoading:ignoresCache:developerMode:now:)	RefreshButton.Tracker shows none of what it holds
 ResponsiveTitle.swift	ResponsiveTitleBoard.answered(_:with:)	part of a generic type

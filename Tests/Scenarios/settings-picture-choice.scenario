@@ -7,12 +7,8 @@ seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true,
 cra://open?url=${PAGE}
 wait 1
 cra://debug?settingsPane=general
-wait 1.5
-cra://debug?settingsPick=New%20tab%20opens%20▸%20Home%20Page
-expect-log settings pick New tab opens ▸ Home Page: picked$
+until-log cra://debug?settingsPick=New%20tab%20opens%20▸%20Home%20Page settings pick New tab opens ▸ Home Page: picked$
 wait 0.5
 cra://action/newTab
-wait 1.5
-cra://debug?homePage=picked
-expect-log home page picked: shown=1
+until-log cra://debug?homePage=picked home page picked: shown=1
 reject-log fault:

@@ -93,6 +93,8 @@ extension AppDelegate {
             CraLog.note("command bar open \(how): \(main.debugCommandBarOpen(fromSidebarAddress: how == "sidebar"))")
             return true
         }
+        // commandBarLines=<label> (#3293): the line inside the open bar's edge, as drawn (CommandBarView.linesReadout).
+        if let label = dict["commandBarLines"] { CraLog.note("command bar lines \(label): \(main.debugCommandBarLines)"); return true }
         // commandBarEdge=<label> (#3254): the open bar's corners and the lines round it (CommandBarView.edgeReadout).
         if let label = dict["commandBarEdge"] { CraLog.note("command bar edge \(label): \(main.debugCommandBarEdge)"); return true }
         // commandBarShadow=<label> (#1049): the open bar's shadow panel (room round the bar, opacity, blur, drop).

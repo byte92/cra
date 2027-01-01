@@ -19,11 +19,12 @@ final class CommandBarView: NSView {
     private let tint = NSView()
     /// Arc's light line inside the dark bar's edge (CommandBarTones.rim, #3240); hidden where the bar has one line.
     /// The outer line is the view layer's own native border, as on the floating sidebar: one continuous clip,
-    /// one continuous border, no overlapping shape-layer masks.
-    private let innerBorder = CALayer()
+    /// one continuous border, no overlapping shape-layer masks. This one is filled along the bar's outline: a border on a
+    /// frame inside the edge thins round continuous corners (#3293).
+    private let innerBorder = CAShapeLayer()
     /// The outer line round corners rounder than the others (the developer bar's and the card's bottom ones).
     private var edgeArcs: [CALayer] = []
-    private var innerInset: CGFloat = 0
+    private var innerRim: CommandBarTones.Rim?
     /// The centred bar's corners, its shadow's too.
     private static let centredRadius: CGFloat = 12
     /// For outlineReadout: Arc's "two" lines (dark) or "one" (light), or the faint "hairline" of the bars it wasn't read off.
@@ -120,7 +121,7 @@ final class CommandBarView: NSView {
     var outlineReadout: String {
         layoutSubtreeIfNeeded()
         let moving = (layer?.animationKeys()?.count ?? 0) + (innerBorder.animationKeys()?.count ?? 0)
-        let fits = layer?.bounds == bounds && innerBorder.frame.insetBy(dx: -innerInset, dy: -innerInset) == bounds
+        let fits = layer?.bounds == bounds && innerBorder.frame == bounds && (innerRim == nil || innerBorder.path == innerLine)
         return "drawn=\(compact ? "compact" : "centred") opened=\(controller.compact && card == nil ? "compact" : "centred") "
             + "moving=\(moving) fits=\(fits ? "yes" : "no") rim=\(edge)"
     }
@@ -163,10 +164,27 @@ final class CommandBarView: NSView {
         layoutSubtreeIfNeeded()
         guard let layer else { return "none" }
         let radii = edgeArcs.map(\.cornerRadius) + [layer.cornerRadius]
-        let inner = innerBorder.isHidden ? "none" : String(format: "%.1f+%.1f", innerBorder.frame.minX, innerBorder.borderWidth)
+        let inner = innerBorder.isHidden ? "none" : measuredInner(corner: false)
         return "curve=\(layer.cornerCurve.rawValue)/\(innerBorder.cornerCurve.rawValue) "
             + String(format: "corners=%.0f-%.0f outer=%.1f", radii.min() ?? 0, radii.max() ?? 0, layer.borderWidth)
             + " carried=\(edgeArcs.filter { $0.superlayer != nil }.count) inner=\(inner)"
+    }
+
+    /// cra://debug?commandBarLines= (#3293): where the inner line starts and how wide it is, as drawn, along a side and where
+    /// a corner is at 45 degrees.
+    var linesReadout: String {
+        layoutSubtreeIfNeeded()
+        return innerBorder.isHidden ? "one" : "side=\(measuredInner(corner: false)) corner=\(measuredInner(corner: true))"
+    }
+    private func measuredInner(corner: Bool) -> String {
+        guard let band = innerBorder.path else { return "none" }
+        let m = ContinuousRim.measured(band, in: outline, from: CGPoint(x: 0, y: corner ? 0 : bounds.midY), towards: CGVector(dx: 1, dy: corner ? 1 : 0))
+        return String(format: "%.1f+%.1f", m.start, m.width)
+    }
+    /// The centred bar's own shape, and the line inside it.
+    private var outline: CGPath { Path(roundedRect: bounds, cornerRadius: Self.centredRadius, style: .continuous).cgPath }
+    private var innerLine: CGPath? {
+        innerRim.map { ContinuousRim.band(along: outline, inset: $0.outerWidth, width: $0.innerWidth, bulge: $0.innerBulge) }
     }
 
     init(controller: CommandBarController, favicons: FaviconCache) {
@@ -178,6 +196,7 @@ final class CommandBarView: NSView {
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
         innerBorder.cornerCurve = .continuous
+        innerBorder.fillRule = .evenOdd
         material.blendingMode = .behindWindow
         material.state = .active
         tint.wantsLayer = true
@@ -597,11 +616,12 @@ final class CommandBarView: NSView {
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         innerBorder.isHidden = rim?.inner == nil
+        innerRim = rim?.inner == nil ? nil : rim
+        innerBorder.path = innerLine
         edge = rim.map { $0.inner == nil ? "one" : "two" } ?? "hairline"
         guard let rim else {
             layer?.borderColor = NSColor.labelColor.withAlphaComponent(dark ? 0.12 : 0.08).cgColor
             layer?.borderWidth = 0.5
-            innerInset = 0
             return
         }
         // The outer line is the view layer's native border, drawn inside its continuous clip like the
@@ -609,10 +629,7 @@ final class CommandBarView: NSView {
         layer?.borderColor = Self.ink(rim.outer.rgb, rim.outer.alpha).cgColor
         layer?.borderWidth = CGFloat(rim.outerWidth)
         guard let inner = rim.inner else { return }
-        innerBorder.borderColor = Self.ink(inner.rgb, inner.alpha).cgColor
-        innerBorder.borderWidth = CGFloat(rim.innerWidth)
-        // A layer's border runs inside its frame, and the rim gives the middle of the line: the two lines touch.
-        innerInset = CGFloat(rim.innerInset - rim.innerWidth / 2)
+        innerBorder.fillColor = Self.ink(inner.rgb, inner.alpha).cgColor
     }
 
     override func layout() {
@@ -640,8 +657,9 @@ final class CommandBarView: NSView {
             LayerCorners.traceBorder(layer, radii: radii, flipped: isFlipped, arcs: &edgeArcs)
         }
         // Only the centred bar has the inner line, and its corners are all alike.
-        innerBorder.frame = b.insetBy(dx: innerInset, dy: innerInset)
-        innerBorder.cornerRadius = max(0, top - innerInset)
+        innerBorder.frame = b
+        innerBorder.path = innerLine
+        innerBorder.contentsScale = window?.backingScaleFactor ?? 2
         // The magnifier and row favicons share a centre; input and result titles align.
         let fh = developer?.inputHeight ?? (compact ? CGFloat(SidebarAddressPanel.inputHeight) : Self.fieldHeight)
         // Arc's panel centres its glyph, address and ⓘ 24 pt down its 45 pt row (#663).

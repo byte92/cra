@@ -75,6 +75,8 @@ CommandBarRowWindow.swift	CommandBarRowWindow.noRecentRowsTitle	new: not looked 
 CommandBarTones.swift	CommandBarTones.Rim.innerInset	CommandBarTones.Rim has no public initializer
 CommandBarType.swift	CommandBarType.Arrow.path(centre:)	CGPath has no written form here
 ContainerRest.swift	ContainerRest.due(loaded:now:)	ContainerRest shows none of what it holds
+ContinuousRim.swift	ContinuousRim.band(along:inset:width:bulge:)	CGPath has no written form here
+ContinuousRim.swift	ContinuousRim.measured(_:in:from:towards:)	CGPath has no written form here
 CrashMemory.swift	CrashMemory.Session.read(_:)	CrashMemory.Session shows none of what it holds
 CrashMemory.swift	CrashMemory.of(crashBody:last:thisLaunch:)	CrashMemory.Session has no public initializer
 CustomSearchEngine.swift	AppSettings.addSearchEngine(_:others:)	Result has no written form here

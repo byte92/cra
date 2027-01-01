@@ -34,6 +34,9 @@ public struct CommandBarTones: Equatable, Sendable {
         /// nil on the light bar, which has the one line.
         public let inner: ArcThemeData.Color?
         public let innerWidth: Double
+        /// What the inner line gains where a corner is at 45 degrees (ikoshura, #3293). Arc's keeps its weight there; drawn
+        /// one point wide all the way it looks thinner. 0.2 came within 4 levels of Arc's across the line, without it 15.
+        public let innerBulge: Double
         /// How far inside the bar's edge the middle of the inner line runs.
         public var innerInset: Double { outerWidth + innerWidth / 2 }
     }
@@ -42,8 +45,8 @@ public struct CommandBarTones: Equatable, Sendable {
     /// address and a card's bar weren't measured, and Liquid Glass draws an edge of its own.
     public static func rim(dark: Bool, centred: Bool, glass: Bool) -> Rim? {
         guard centred, !glass else { return nil }
-        guard dark else { return Rim(outer: ArcThemeData.Color(.black, 0.42), outerWidth: 0.5, inner: nil, innerWidth: 0) }
-        return Rim(outer: ArcThemeData.Color(.black, 0.98), outerWidth: 0.5, inner: ArcThemeData.Color(.white, 0.2), innerWidth: 1)
+        guard dark else { return Rim(outer: ArcThemeData.Color(.black, 0.42), outerWidth: 0.5, inner: nil, innerWidth: 0, innerBulge: 0) }
+        return Rim(outer: ArcThemeData.Color(.black, 0.98), outerWidth: 0.5, inner: ArcThemeData.Color(.white, 0.2), innerWidth: 1, innerBulge: 0.2)
     }
 
     /// The panel's tint over Liquid Glass (Discussion #2011): the same colour, thin enough that the glass's refraction

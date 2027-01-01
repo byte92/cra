@@ -1,8 +1,12 @@
 #3240  Packages/CraCore/Tests/CraCoreTests/CommandBarTonesTests.swift::theDarkBarHasArcsTwoLines  27ac41ece88f
 #3240  Packages/CraCore/Tests/CraCoreTests/CommandBarTonesTests.swift::theLightBarHasArcsOneGreyLine  29bdc7bd81ee
 #3240  Packages/CraCore/Tests/CraCoreTests/CommandBarTonesTests.swift::theOtherBarsKeepTheirHairline  4d0338cd9713
+#3240  Packages/CraCore/Tests/CraCoreTests/ContinuousRimTests.swift::onlyTheDarkBarsInnerLineBulges  afec3a147dd1
+#3240  Packages/CraCore/Tests/CraCoreTests/ContinuousRimTests.swift::theBulgeWidensTheInnerSideOfTheCornersOnly  27aefbb3843c
+#3240  Packages/CraCore/Tests/CraCoreTests/ContinuousRimTests.swift::theLineIsAsWideRoundTheCornersAsAlongTheSides  4d9bbae09d8e
 #3240  Packages/CraCore/Tests/CraCoreTests/DismissingClickTests.swift::aSecondClickOnNewTabLeavesTheBarClosed  0c1c11ff2a64
 #3240  Packages/CraCore/Tests/CraCoreTests/DismissingClickTests.swift::newTabOverTheAddressBarOpensItsOwn  6cb1af9baba0
+#3240  Tests/Scenarios/command-bar-corner-lines.scenario  0c86fc8babd1
 #3240  Tests/Scenarios/command-bar-corners.scenario  a861f678f67c
 #3240  Tests/Scenarios/command-bar-rim.scenario  740434ac4385
 #3240  Tests/Scenarios/new-tab-row-ax-click-closes.scenario  bf86028c75e6

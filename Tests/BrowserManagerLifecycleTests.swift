@@ -2808,11 +2808,17 @@ enum BrowserManagerLifecycleTests {
         expect(!edited.browser.hasPending("Cra.getHistory") && !justHidden.browser.hasPending("Cra.getHistory"),
                "a recent edit still has time to reach the browser, even when the pane just left the screen")
         clock.advance(by: 0.3)
-        expect(edited.browser.hasPending("Cra.getHistory"), "the page waits only for the rest of the sync interval")
+        expect(edited.browser.hasPending(isolatedProbe) && !edited.browser.hasPending("Cra.getHistory"),
+               "then the page is asked once more: one busy with its own script sends the edit late")
+        edited.browser.reply(to: isolatedProbe, with: #"{"result":{"type":"number","value":1}}"#)
+        await drainMainQueue()
+        expect(edited.browser.hasPending("Cra.getHistory"), "its answer comes after the edit, so the history is read at once")
 
         late.browser.reply(to: isolatedProbe, with: #"{"result":{"type":"string","value":"10"}}"#)
         await drainMainQueue()
         clock.advance(by: 0.6)
+        expect(!silent.browser.hasPending("Cra.getHistory"), "a page that hasn't answered yet gets a second more")
+        clock.advance(by: 1)
         expect(silent.browser.hasPending("Cra.getHistory"), "a silent renderer falls back to the browser's history")
         expect(late.browser.hasPending("Cra.getHistory"), "a slow reply cannot push the read past the original deadline")
         for page in pages where !page.isIncognito { page.reply(to: "Cra.getHistory", with: nil) }

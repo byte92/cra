@@ -595,14 +595,14 @@ extension AppDelegate {
         // settingsRows=<label>&find=<title>|<title>…: "settings rows <label>: <title>=shown|hidden, …", whether the open
         // Settings pane holds a row by that title (SettingsShownRows; SettingsGate hides rows, 10 Dec 2026).
         if let label = dict["settingsRows"] {
-            let titles = (dict["find"] ?? "").split(separator: "|").map(String.init)
+            let titles = (dict["find"]?.removingPercentEncoding ?? "").split(separator: "|").map(String.init)
             CraLog.note("settings rows \(label): " + titles.map { "\($0)=\(SettingsShownRows.contains($0) ? "shown" : "hidden")" }.joined(separator: ", "))
             return true
         }
         // settingsPictures=<label>&find=<title>|<title>…: "settings pictures <label>: <title>=picture|none|hidden", whether
         // each shown row of the open Settings page carries a picture (Victor, 11 Dec 2026).
         if let label = dict["settingsPictures"] {
-            let titles = (dict["find"] ?? "").split(separator: "|").map(String.init)
+            let titles = (dict["find"]?.removingPercentEncoding ?? "").split(separator: "|").map(String.init)
             CraLog.note("settings pictures \(label): " + titles.map {
                 "\($0)=\(!SettingsShownRows.contains($0) ? "hidden" : SettingsShownRows.hasPicture($0) ? "picture" : "none")"
             }.joined(separator: ", "))

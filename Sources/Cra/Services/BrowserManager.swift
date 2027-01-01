@@ -1127,11 +1127,18 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
     }
 
     // Chromium's RenderFrameImpl batches visible-page state updates for a second. Allow for delivery
-    // of that update, then give the history reads their usual half second. All panes wait in parallel.
+    // of that update, give a page busy with its own script a second more to send it, then give the
+    // history reads their usual half second. All panes wait in parallel.
     private static let historySyncInterval: TimeInterval = 1.1
-    static let quitHistoryTimeout = historySyncInterval + 0.5
+    private static let busyPageTimeout = historySyncInterval + 1
+    static let quitHistoryTimeout = busyPageTimeout + 0.5
     private static let inputAge = evaluateParams(
         "window.__cra?.lastInput == null ? '' : String(performance.now() - window.__cra.lastInput)", userGesture: false)
+
+    /// Answers from a timer of the page's own: Chromium queues a due update only between two of the page's tasks, so a
+    /// plain answer can overtake it. A hidden page's timers run once a second, and its update isn't waited for.
+    private static let stateSentProbe = evaluateParams(
+        "document.hidden ? 1 : new Promise(done => setTimeout(() => done(1), 0))", userGesture: false, awaitPromise: true)
 
     /// Only ask when the last trusted edit happened. Chromium decides which fields belong in history.
     private func afterLastEdit(in browser: CraBrowser, then read: @escaping @MainActor () -> Void) {
@@ -1142,12 +1149,18 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
             read()
         }
         // A late or missing renderer reply must still leave time to read the browser's history.
-        clock.afterEvenInModalLoop(Self.historySyncInterval, readOnce)
+        clock.afterEvenInModalLoop(Self.busyPageTimeout, readOnce)
         browser.evaluate(inIsolatedWorld: PageScript.world, params: Self.inputAge, completion: Self.replyOnMain { [clock] result, _ in
             guard !started else { return }
             guard let ms = Self.stringResult(result).flatMap(Double.init), ms >= 0,
                   ms / 1000 < Self.historySyncInterval else { return readOnce() }
-            clock.afterEvenInModalLoop(Self.historySyncInterval - ms / 1000, readOnce)
+            clock.afterEvenInModalLoop(Self.historySyncInterval - ms / 1000) {
+                // The update is due, but a page whose script holds its main thread sends it late. Its answer to
+                // a question asked now comes after the update (Tests/Scenarios/quit-busy-page-draft.scenario).
+                guard !started else { return }
+                browser.evaluate(inIsolatedWorld: PageScript.world, params: Self.stateSentProbe,
+                                 completion: Self.replyOnMain { _, _ in readOnce() })
+            }
         })
     }
 
@@ -2984,8 +2997,8 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         String(data: try! JSONSerialization.data(withJSONObject: object), encoding: .utf8)!
     }
 
-    private static func evaluateParams(_ js: String, userGesture: Bool) -> String {
-        let params: [String: Any] = ["expression": js, "returnByValue": true, "userGesture": userGesture]
+    private static func evaluateParams(_ js: String, userGesture: Bool, awaitPromise: Bool = false) -> String {
+        let params: [String: Any] = ["expression": js, "returnByValue": true, "userGesture": userGesture, "awaitPromise": awaitPromise]
         return String(data: try! JSONSerialization.data(withJSONObject: params), encoding: .utf8)!
     }
 

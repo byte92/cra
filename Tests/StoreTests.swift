@@ -65,6 +65,7 @@ enum StoreTests {
             { try secondArcImportAddsNoPicks() },
             { try arcImportWithoutRankingFile() },
             { try ardiaImport() },
+            { asideSource() },
             { try phiImport() },
             { try phiImporterGuardsFolderCycles() },
             { try crestImport() },
@@ -2052,6 +2053,18 @@ enum StoreTests {
                "Work goes on a Cra profile of its own, Home and Reading stay on Default")
         expect(store.integrityProblems().isEmpty, "the imported sidebar is sound")
         for id in result.spaceIDs { store.deleteSpace(id) }
+    }
+
+    // promise: #3146
+    /// Aside's names as its app has them. Checked without reading the source: its folder is the real one of
+    /// whoever runs the tests. The aside-import scenario reads a made-up one.
+    private static func asideSource() {
+        let aside = ImportSource.allCases.first { $0.id == "aside" }
+        expect(aside?.name == "Aside" && aside?.kind == .chromium && aside?.bundleID == "at.studio.AsideBrowser",
+               "Aside is listed as a Chromium browser, found by its app's bundle ID")
+        expect(aside?.dataDir.path == NSHomeDirectory() + "/Library/Application Support/Aside", "its profiles sit right in its folder")
+        expect(aside?.keychainService == "Aside Safe Storage" && aside?.keychainAccount == "Aside",
+               "its passwords and cookies open with Aside's Keychain item")
     }
 
     /// A corrupted Phi bookmark tree with folder parent cycles must not stack overflow,

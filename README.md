@@ -106,6 +106,7 @@ On first launch, or later from Cra ▸ Import from Arc or Dia…, Cra brings ove
   each Crest space has sign-ins of its own.
 - **Dia, Chrome, Brave, Edge, Opera, Vivaldi, Chromium, Helium:** tabs, bookmarks, history,
   passwords, sign-ins and extensions.
+- **Aside:** tabs, bookmarks, history, sign-ins and extensions.
 - **Zen and Firefox:** open tabs, bookmarks and history, and Zen's spaces, Essentials and
   pinned tabs.
 - **Safari:** whatever Safari exports itself (File ▸ Export Browsing Data): bookmarks,

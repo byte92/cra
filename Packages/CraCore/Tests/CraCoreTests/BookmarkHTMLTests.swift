@@ -2,6 +2,27 @@ import CraCore
 import Testing
 
 struct BookmarkHTMLTests {
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3260"))
+    func aTermWithAttributesStillStartsAFolderOrBookmark() {
+        let html = """
+            <dt class='bar' title="A > B"><H3 PERSONAL_TOOLBAR_FOLDER="true">Work</H3>
+            <DL><p>
+            <DT id=first><A HREF="https://docs.test/one">One</A>
+            <DT data-href="other" title='>'>
+                <a href=https://docs.test/two>Two</a>
+            <DTextra><A HREF="https://docs.test/extra">Not a term</A>
+            <DT><A HREF="https://docs.test/three">Three</A>
+            </DL>
+            """
+        #expect(BookmarkHTML.entries(in: html) == [
+            .folder("Work", toolbar: true),
+            .bookmark("One", url: "https://docs.test/one"),
+            .bookmark("Two", url: "https://docs.test/two"),
+            .bookmark("Three", url: "https://docs.test/three"),
+            .endFolder,
+        ])
+    }
+
     @Test func unquotedValuesKeepTheToolbarAndItsLinks() {
         let html = """
             <DT><H3 PERSONAL_TOOLBAR_FOLDER=true>Bar</H3>

@@ -12,7 +12,8 @@ public enum BookmarkHTML {
     public static func entries(in html: String) -> [Entry] {
         // A DT can be on its own line. A quoted value can itself contain a >. As in a page, a quote opens a value only
         // after its =, so a stray one (TAGS="a"b", TITLE=don't) doesn't take the entry, or the next, with it.
-        let tag = #"<DT\s*>\s*<(H3|A)(?=\s|>)((?:[^>=]++|=\s*"[^"]*"|=\s*'[^']*'|=)*+)>(.*?)</\1\s*>|</DL\s*>"#
+        let fields = #"(?:[^>=]++|=\s*"[^"]*"|=\s*'[^']*'|=)*+"#
+        let tag = #"<DT(?=\s|>)\#(fields)>\s*<(H3|A)(?=\s|>)(\#(fields))>(.*?)</\1\s*>|</DL\s*>"#
         // An unquoted address ends at whitespace or the tag's end. Keep the = signs in its query.
         let attribute = #"([^\s"'=<>/]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>][^\s<>]*))"#
         guard let tags = try? NSRegularExpression(pattern: tag, options: [.caseInsensitive, .dotMatchesLineSeparators]),

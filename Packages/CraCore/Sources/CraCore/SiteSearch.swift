@@ -137,9 +137,13 @@ public struct ChromiumSearchEngine: Equatable, Sendable {
     /// Drops what emptied placeholders leave in the query: "search?q=a&&gs_ri=&ie=UTF-8&" →
     /// "search?q=a&ie=UTF-8".
     private static func tidyQuery(_ url: String) -> String {
-        guard let q = url.firstIndex(of: "?") else { return url }
-        let hashAt = url[q...].firstIndex(of: "#") ?? url.endIndex
-        let parts = url[url.index(after: q)..<hashAt].split(separator: "&", omittingEmptySubsequences: true).filter { !$0.hasSuffix("=") }
+        let hashAt = url.firstIndex(of: "#") ?? url.endIndex
+        guard let q = url[..<hashAt].firstIndex(of: "?") else { return url }
+        let parts: [Substring] = url[url.index(after: q)..<hashAt].split(separator: "&").filter { pair in
+            // Only the first = separates the name from the value. Padding in e.g. scope=bWFwcw== is data.
+            guard let equal = pair.firstIndex(of: "=") else { return true }
+            return pair.index(after: equal) != pair.endIndex
+        }
         let query = parts.joined(separator: "&")
         return String(url[..<q]) + (query.isEmpty ? "" : "?" + query) + url[hashAt...]
     }

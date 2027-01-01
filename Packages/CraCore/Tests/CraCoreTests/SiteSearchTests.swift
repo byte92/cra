@@ -46,6 +46,17 @@ struct SiteSearchTests {
     /// Added on the settings page.
     static let wiki = ChromiumSearchEngine(id: 30, name: "Wikipedia DA", keyword: "wda", url: "https://da.wikipedia.org/w/index.php?search={searchTerms}")
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3265"))
+    func searchKeepsValuesEndingInAnEqualsSign() {
+        let template = "https://docs.test/find?scope=bWFwcw==&q={searchTerms}&page={startPage?}&key=x=y=&view=list#results"
+        #expect(ChromiumSearchEngine.expand(template, query: "tram plan")
+            == "https://docs.test/find?scope=bWFwcw==&q=tram%20plan&key=x=y=&view=list#results")
+        let nested = "https://docs.test/find?target=https://docs.test/go?q={searchTerms}&page={startPage?}&lang=de"
+        #expect(ChromiumSearchEngine.expand(nested, query: "") == "https://docs.test/find?target=https://docs.test/go?q=&lang=de")
+        #expect(ChromiumSearchEngine.expand("https://docs.test/#/find?q={searchTerms}&draft=", query: "tram")
+            == "https://docs.test/#/find?q=tram&draft=")
+    }
+
     @Test func googleExpandsWithoutTheOmniboxState() {
         #expect(Self.google.searchURL("hello world") == "https://www.google.com/search?q=hello%20world&ie=UTF-8")
         // The plain endpoint, not the XSSI-guarded omnibox one.

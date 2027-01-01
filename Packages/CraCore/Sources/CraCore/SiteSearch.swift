@@ -219,11 +219,14 @@ public struct ChromiumSearchEngine: Equatable, Sendable {
 // MARK: A space's own engine (GitHub #306)
 
 extension ChromiumSearchEngine {
+    /// A space needs a search template. Plain shortcuts still open when typed by name.
+    private var canSearchForSpace: Bool { takesTab && (isBuiltIn || !safeForAutoreplace) }
+
     /// What a space's Search Engine menu offers: the profile's built-in engines and those the user
     /// added on the settings page, not the sites Chromium picks up while browsing or the starter
     /// pack. Before the profile's Web Data can be read, Cra's own list stands in.
     public static func spaceChoices(among engines: [ChromiumSearchEngine]) -> [ChromiumSearchEngine] {
-        let picked = engines.filter { $0.starterPackID == 0 && $0.isActive != 2 && ($0.isBuiltIn || !$0.safeForAutoreplace) }
+        let picked = engines.filter(\.canSearchForSpace)
         return picked.isEmpty ? SearchEngine.allCases.map { ChromiumSearchEngine($0) } : withCrasOwn(picked)
     }
 
@@ -278,7 +281,7 @@ extension ChromiumSearchEngine {
                                 among engines: [ChromiumSearchEngine]) -> ChromiumSearchEngine {
         guard let wanted = keyword?.lowercased(), !wanted.isEmpty else { return fallback }
         if fallback.keyword.lowercased() == wanted { return fallback }
-        return engines.first { $0.keyword.lowercased() == wanted && $0.starterPackID == 0 }
+        return engines.first { $0.keyword.lowercased() == wanted && $0.canSearchForSpace }
             ?? SearchEngine.allCases.map({ ChromiumSearchEngine($0) }).first { $0.keyword == wanted }
             ?? fallback
     }

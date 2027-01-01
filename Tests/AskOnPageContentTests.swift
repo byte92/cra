@@ -127,6 +127,7 @@ enum AskOnPageContentTests {
         expect(!AskOnPageContent.supportsURL("file:///tmp/article.html"), "local files remain ineligible for Ask")
         let navigation = Navigation()
         try await navigation.load(fixture, in: web)
+        _ = try await evaluate("document.body.insertAdjacentHTML('afterbegin', '<div contenteditable>secret draft</div><div role=textbox>secret message</div>')", in: web)
         let (page, _) = try await snapshot(web)
         expect(page?.text.contains("The synthetic article contains a supported sentence across inline elements.") == true,
                "inline nodes retain their visible sentence and spacing")

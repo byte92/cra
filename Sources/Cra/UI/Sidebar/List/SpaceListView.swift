@@ -2831,6 +2831,15 @@ final class SpaceListView: NSView, NSDraggingSource {
     static var hasDebugPointer: Bool { debugCardList != nil }
     static func endCardRest() { debugCardList = nil }
 
+    static func debugSplitForCard(_ part: String, ui: SidebarUIState) -> SplitRowView? {
+        for list in all.allObjects where list.ui === ui && list.window?.isVisible == true {
+            for case let row as SplitRowView in list.views.values where !row.isHiddenOrHasHiddenAncestor && !row.visibleRect.isEmpty {
+                if row.model?.cells.contains(where: { list.store.item($0.id)?.tab?.url.contains(part) == true }) == true { return row }
+            }
+        }
+        return nil
+    }
+
     fileprivate func refreshHover() {
         guard let w = window else { return }
         if Self.hasDebugPointer {
@@ -2943,7 +2952,7 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// Dia's card beside a resting tab (Settings ▸ Tabs ▸ "Tab card on hover", CraCore TabHoverCard): any tab row, the
     /// open one too, unless the row gets a Previews card. Called after tabPreviewHover, which sets previewRow.
     private func tabHoverCard(_ row: SidebarRowView?) {
-        let tab = (row as? TabRowView).flatMap { tabHoverCardOpens($0) ? $0 : nil }
+        let tab = row.flatMap { tabHoverCardOpens($0) ? $0 : nil }
         TabHoverCardController.shared.hover(tab, list: self)
     }
 
@@ -2952,12 +2961,17 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// or a pick can come while the pointer stays on the row. Off, the row's facts aren't even read. On, only what the
     /// row's own model and the list hold: this runs on every change of the hovered row. The buttons' facts wait for the
     /// card to show (tabHoverCardTab).
-    func tabHoverCardOpens(_ tab: TabRowView) -> Bool {
+    func tabHoverCardOpens(_ tab: SidebarRowView) -> Bool {
         let setting = store.settings.tabHoverCard
-        guard setting, let m = tab.model else { return false }
+        guard setting else { return false }
+        let id: UUID
+        if let m = (tab as? TabRowView)?.model { id = m.id }
+        else if let m = (tab as? SplitRowView)?.model, m.cells.count > 1, !store.isIncognito(space: spaceID) { id = m.id }
+        else { return false }
+        guard !store.isLocked(space: spaceID) else { return false }
         return TabHoverCard.opens(setting: setting, row: TabHoverCard.Row(
-            renaming: m.editing, dragging: ui.draggingID != nil, buttonDown: isButtonDown,
-            scrolling: scrolling, picks: closeGroup(for: m.id).count, previewCard: tab === previewRow))
+            renaming: tab.isEditingTitle, dragging: ui.draggingID != nil, buttonDown: isButtonDown,
+            scrolling: scrolling, picks: closeGroup(for: id).count, previewCard: tab === previewRow))
     }
 
     /// A tab row's rename began or ended, as Rename Tab does from the keyboard while the pointer rests on the row, so the

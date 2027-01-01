@@ -8,6 +8,11 @@ import SwiftUI
 extension AppDelegate {
     /// True when one of its commands took the URL, false to go on to the next part.
     func debugURL6(_ u: URL, _ dict: [String: String]) -> Bool {
+        if let action = dict["oruSplitAsk"], TidyTabsService.fakeModel, !MaxRemote.shared.isRemote,
+           ProcessInfo.processInfo.environment["CRA_COMMAND_FILE"] != nil {
+            debugWindow(dict).debugOruSplitAsk(action)
+            return true
+        }
         // spaceLock=<label>[&window=<n>] (#929): "space lock <label>: Private locked in front, sidebar lock, page lock, pages 0,
         // agents 1, players 0, little 0 of 1, title Private": the space in front, what stands in the sidebar and on the page, how
         // many of the space's pages show, how many tabs agents reach, player cards, Little Windows on screen, window title.

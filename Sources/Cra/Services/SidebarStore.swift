@@ -1909,6 +1909,7 @@ extension SidebarStore {
         guard !split.children.isEmpty, items[parent] != nil else { return nil }
         var s = SplitData()
         s.orientation = data.orientation
+        s.oruAutomaticLayout = data.oruAutomaticLayout
         s.icon = data.icon
         s.widthFactors = Dictionary(uniqueKeysWithValues: data.widthFactors.compactMap { k, v in copies[k].map { ($0, v) } })
         s.grid = data.grid
@@ -2471,7 +2472,7 @@ extension SidebarStore {
     /// `anchorID` (default: the first tab) in the sidebar. `inPlace` keeps a pinned anchor's split
     /// where the anchor is, with the tabs themselves as panes (a sidebar drop, `combineIntoSplit`).
     @discardableResult
-    func createSplit(with tabIDs: [UUID], at anchorID: UUID? = nil, inPlace: Bool = false) -> SidebarItem? {
+    func createSplit(with tabIDs: [UUID], at anchorID: UUID? = nil, inPlace: Bool = false, directed: Bool = false) -> SidebarItem? {
         let tabs = tabIDs.compactMap { items[$0] }.filter { $0.isTab }
         guard let first = anchorID.flatMap({ a in tabs.first { $0.id == a } }) ?? tabs.first else { return nil }
         if let existing = splitContaining(first.id) {
@@ -2521,6 +2522,7 @@ extension SidebarStore {
         if var sp = items[split.id], var sd = sp.split {
             sd.focusTabID = anchorPane ?? paneIDs.first
             sp.data = .split(sd)
+            sp.oruArrangeSplit(settings, creating: true, directed: directed)
             items[split.id] = sp
         }
         touch()
@@ -2582,6 +2584,7 @@ extension SidebarStore {
         items[tab.id] = tab
         var sp = items[split.id]!
         sp.children.insert(tab.id, at: placement.index(anchor: idx, count: sp.children.count))
+        sp.oruArrangeSplit(settings, directed: placement != .end)
         items[split.id] = sp
         if select { selectTab(tab.id, window: window) } else { touch() }
         return tab
@@ -2633,6 +2636,7 @@ extension SidebarStore {
         split = items[splitID]!
         let at = min(max(0, index ?? split.children.count), split.children.count)
         split.children.insert(paneID, at: at)
+        if replacing == nil { split.oruArrangeSplit(settings, directed: index != nil) }
         items[splitID] = split
         if paneID == tabID, let from, from != splitID { collapseSplitIfNeeded(from) }
         touch()
@@ -2644,6 +2648,7 @@ extension SidebarStore {
         var at = index
         if old < at { at -= 1 }
         split.children.insert(tabID, at: min(max(0, at), split.children.count))
+        split.oruArrangeSplit(settings)
         items[splitID] = split
         touch()
     }
@@ -2704,6 +2709,7 @@ extension SidebarStore {
         guard var item = items[splitID], var data = item.split, children.count == item.children.count,
               Set(children) == Set(item.children) else { return false }
         data.orientation = layout.orientation
+        data.oruAutomaticLayout = false
         data.widthFactors = layout.widthFactors
         data.stacks = layout.stacks
         item.children = children
@@ -2715,6 +2721,7 @@ extension SidebarStore {
 
     func setSplitWidthFactors(_ splitID: UUID, _ factors: [UUID: Double]) {
         guard var split = items[splitID], var s = split.split else { return }
+        s.oruAutomaticLayout = false
         s.widthFactors = factors
         split.data = .split(s)
         items[splitID] = split
@@ -2724,6 +2731,7 @@ extension SidebarStore {
     /// A grid split's column and row sizes after a divider drag; nil goes back to equal shares (Discussion #1050).
     func setSplitGridFactors(_ splitID: UUID, _ factors: SplitGridFactors?) {
         guard var split = items[splitID], var s = split.split else { return }
+        s.oruAutomaticLayout = false
         s.grid = factors
         split.data = .split(s)
         items[splitID] = split
@@ -2733,7 +2741,10 @@ extension SidebarStore {
     /// A stacked split's lines and sizes (Links ▸ "Stack panes in a split"); nil goes back to Arc's row or column.
     func setSplitStacks(_ splitID: UUID, _ stacks: SplitStacks?) {
         guard var split = items[splitID], var s = split.split else { return }
-        s.stacks = stacks.map { $0.pruned(to: split.children) }
+        let updated = stacks.map { $0.pruned(to: split.children) }
+        // Filling an empty slot may already have reflowed with its replacement ID.
+        if s.stacks != updated { s.oruAutomaticLayout = false }
+        s.stacks = updated
         // The panes in reading order, down each stack, so the sidebar's row and pane order match what shows.
         if let order = s.stacks?.order, order.count == split.children.count { split.children = order }
         split.data = .split(s)
@@ -2743,6 +2754,7 @@ extension SidebarStore {
 
     func flipSplitOrientation(_ splitID: UUID) {
         guard var split = items[splitID], var s = split.split else { return }
+        s.oruAutomaticLayout = false
         s.orientation = s.orientation == .horizontal ? .vertical : .horizontal
         split.data = .split(s)
         items[splitID] = split
@@ -2751,7 +2763,11 @@ extension SidebarStore {
 
     /// Zero or one pane left: the split goes away and the pane takes its slot.
     private func collapseSplitIfNeeded(_ splitID: UUID) {
-        guard let split = items[splitID], split.isSplit, split.children.count <= 1 else { return }
+        guard let split = items[splitID], split.isSplit else { return }
+        guard split.children.count <= 1 else {
+            items[splitID]?.oruArrangeSplit(settings)
+            return
+        }
         let sid = spaceID(ofItem: splitID)
         if let gp = split.parentID, var grand = items[gp] {
             let at = grand.children.firstIndex(of: splitID) ?? grand.children.count

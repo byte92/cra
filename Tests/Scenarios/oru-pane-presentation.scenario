@@ -1,0 +1,40 @@
+# A temporary pane view has no sidebar edit. The original page, its scroll position,
+# the divider and keyboard focus all survive, including with the toolbar turned off.
+arg -AppleLanguages
+arg (en)
+pace 0.5
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+cra://debug?windowSize=1200x800
+cra://open?url=${PAGE}?n=left
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+cra://action/addSplitView
+cra://navigate?url=${PAGE}?n=right
+wait 2
+cra://action/expandSplitPane
+cra://debug?cdp=Runtime.evaluate&params={"expression":"window.paneMark='same page';document.body.style.height='5000px';scrollTo(0,1234);'set '+scrollY"}
+expect-log "value":"set 1234"
+
+# Zooming the other page keeps a way back on the remaining toolbar.
+cra://debug?paneSplitMenu=focus&pane=n=left&run=Focus This Pane
+expect-log pane order focus: n=left,n=right focused=n=left$
+cra://debug?paneBars=solo
+expect-log pane bars solo: bar=32 page=32$
+cra://debug?paneSplitMenu=unzoom&run=Restore Split View
+expect-log pane order unzoom: n=left,n=right focused=n=right$
+cra://debug?paneLengths=original
+expect-log pane lengths original: 220\.0 \| \d{3}\.\d factors=0\.00,1\.00 focused=1 horizontal$
+
+# Collapse the focused pane, restore just that page from the submenu and check the live document.
+cra://debug?paneSplitMenu=fold&run=Collapse This Pane
+expect-log pane order fold: n=left,n=right focused=n=left$
+cra://debug?paneBars=folded
+expect-log pane bars folded: bar=32 page=32$
+cra://debug?paneSplitMenu=unfold&run=Restore Pane&sub=Fixture right
+expect-log pane order unfold: n=left,n=right focused=n=right$
+cra://debug?paneLengths=restored
+expect-log pane lengths restored: 220\.0 \| \d{3}\.\d factors=0\.00,1\.00 focused=1 horizontal$
+cra://debug?cdp=Runtime.evaluate&params={"expression":"window.paneMark+' '+scrollY"}
+expect-log "value":"same page 1234"
+reject-log fault:
+cra://debug?checkStore=1

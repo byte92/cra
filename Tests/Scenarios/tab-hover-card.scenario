@@ -8,7 +8,7 @@
 # takes the card away at once. The card's buttons act and close it: Pin moves the open tab to the pinned section, as ⌘D
 # does, and its card then says Unpin Tab; Split View puts another tab beside the open one. With Ask on Page off there is
 # no fourth button. The page's host shows under the name, as in Dia 1.60: under a name of one line in Dia's 91 pt card,
-# and under a name of two lines in a card one line taller. The page's icon sits left of the name, as in Dia 1.61: the
+# and under a name of two lines in a card one line taller. A cached thumbnail adds 98 pt. The page's icon sits left of the name, as in Dia 1.61: the
 # row's globe for a page with none, and its favicon for a page with one. A tab opened from the keyboard while its card
 # is up turns the card's Split View into Add Split View. A rename from the keyboard, the pointer resting on the row,
 # takes the card away at once. With two windows, Split View and Ask on Page act in the card's own window, also in one
@@ -17,6 +17,8 @@
 # straight after its wait. It never shows a tab's name tip either, as Arc's tip controller checks the real pointer: tip=
 # says whether the list asked that controller for the row's name. The test model stands in for Apple Intelligence, so
 # Ask on Page's button shows once the setting is on.
+arg -AppleLanguages
+arg (en)
 budget rss=1000 stalls50=30
 env CRA_TIDY_FAKE_MODEL=1
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "askOnPage": false}
@@ -42,7 +44,7 @@ cra://debug?tabHoverCardRow=n=one&label=on-rest
 expect-log tab hover card on-rest: none tip=0$
 wait 0.5
 cra://debug?tabHoverCard=one
-expect-log tab hover card one: 168x91 dy=0 site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1 help=Pin Tab\|Add to Favorites\|Open in Split View$
+expect-log tab hover card one: 168x(91|189) dy=0 site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1 help=Pin Tab\|Add to Favorites\|Open in Split View$
 # The next row: the old card is still up through the grace, and the new one waits.
 cra://debug?tabHoverCardRow=n=two&label=early
 expect-log tab hover card early: 168x\d+ dy=0 site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1 help=Pin Tab\|Add to Favorites\|Open in Split View tip=0$
@@ -89,7 +91,7 @@ wait 3
 cra://debug?tabHoverCardRow=n=of+one
 wait 0.5
 cra://debug?tabHoverCard=wider
-expect-log tab hover card wider: 1(69|[78]\d|9[0-7])x91 dy=-?\d+ site=localhost icon=favicon buttons=
+expect-log tab hover card wider: 1(69|[78]\d|9[0-7])x(91|189) dy=-?\d+ site=localhost icon=favicon buttons=
 
 # A name of two lines still shows its host under it, in a card one 16 pt line taller, 198 pt wide.
 cra://open?url=${PAGE}?n=with+a+name+long+enough+to+take+two+lines+of+the+card
@@ -97,7 +99,7 @@ wait 3
 cra://debug?tabHoverCardRow=n=with
 wait 0.5
 cra://debug?tabHoverCard=long
-expect-log tab hover card long: 198x107 dy=-?\d+ site=127\.0\.0\.1 icon=globe buttons=
+expect-log tab hover card long: 198x(107|205) dy=-?\d+ site=127\.0\.0\.1 icon=globe buttons=
 
 # A card up for a tab that isn't open, then that tab opened from the keyboard while the pointer stays on its row: the
 # card now says Add Split View, and its Split View adds a pane beside the tab. It kept Open in Split View from when it
@@ -127,7 +129,7 @@ wait 1
 cra://debug?tabHoverCardRow=n=with
 wait 0.5
 cra://debug?tabHoverCard=before-rename
-expect-log tab hover card before-rename: 198x107 
+expect-log tab hover card before-rename: 198x(107|205) dy=
 cra://debug?tabHoverCardRename=n=with&label=renaming
 expect-log tab hover card renaming: none editing=1$
 wait 0.5
@@ -149,7 +151,7 @@ wait 2
 cra://debug?tabHoverCardRow=n=ask&window=0
 wait 0.5
 cra://debug?tabHoverCard=behind
-expect-log tab hover card behind: 168x91 dy=-?\d+ site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1 help=Pin Tab\|Add to Favorites\|Add Split View$
+expect-log tab hover card behind: 168x(91|189) dy=-?\d+ site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1 help=Pin Tab\|Add to Favorites\|Add Split View$
 cra://debug?tabHoverCardPress=split
 expect-log tab hover card press split: 1$
 wait 1
@@ -168,7 +170,7 @@ wait 2
 cra://debug?tabHoverCardRow=n=with&window=0
 wait 0.5
 cra://debug?tabHoverCard=ask
-expect-log tab hover card ask: 198x107 dy=-?\d+ site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,ask:1 help=Pin Tab\|Add to Favorites\|Open in Split View\|Ask on Page$
+expect-log tab hover card ask: 198x(107|205) dy=-?\d+ site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,ask:1 help=Pin Tab\|Add to Favorites\|Open in Split View\|Ask on Page$
 cra://debug?tabHoverCardPress=ask
 expect-log tab hover card press ask: 1$
 wait 1

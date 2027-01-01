@@ -12,7 +12,7 @@ cra://debug?tabHoverCardOn=1
 cra://debug?tabHoverCardRow=n=one
 wait 0.5
 cra://debug?tabHoverCard=up
-expect-log tab hover card up: 168x91 
+expect-log tab hover card up: 168x(91|189) dy=
 cra://debug?closeRow=n=one
 wait 1
 cra://debug?tabHoverCard=closed

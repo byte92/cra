@@ -1,0 +1,35 @@
+# The pane menu is available even with the main toolbar off. Name a group there,
+# add a fourth page and verify both the name and saved layout after a relaunch.
+arg -AppleLanguages
+arg (en)
+pace 0.5
+seed settings.json {"language":"en","hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false}
+cra://debug?windowSize=1400x900
+cra://open?url=${PAGE}?n=one
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://action/addSplitView
+cra://navigate?url=${PAGE}?n=two
+expect-log GET /page.html\?n=two
+until-log cra://debug?paneFrames=pair pane frames pair: horizontal 0,0,\d+x\d+ \| \d+,0,\d+x\d+ columns=- rows=-$
+cra://action/addSplitView
+cra://navigate?url=${PAGE}?n=three
+expect-log GET /page.html\?n=three
+until-log cra://debug?paneFrames=three pane frames three: stacks 0,0,\d+x\d+ \| (\d+),0,\d+x\d+ \| \1,\d+,\d+x\d+ columns=- rows=-$
+cra://dismiss
+until-log cra://debug?commandBarRows=gone Cra command bar rows gone: open=0
+cra://debug?paneSplitMenu=name&pane=n=three&run=Rename%20Split%E2%80%A6
+expect-log pane split menu name: .*Rename Split…
+until-log cra://debug?dialogField=name dialog field name: Rename Split… input=3 Tabs selected=all
+cra://debug?answerDialog=Rename&input=Research
+expect-log dialog Rename Split… answered Rename
+until-log cra://debug?fadedSplits=named faded splits named: Research 0
+cra://action/addSplitView
+cra://navigate?url=${PAGE}?n=four
+expect-log GET /page.html\?n=four
+until-log cra://debug?paneFrames=four pane frames four: stacks 0,0,\d+x\d+ \| 0,(\d+),\d+x\d+ \| (\d+),0,\d+x\d+ \| \2,\1,\d+x\d+ columns=- rows=-$
+relaunch
+cra://debug?selectTab=n=one
+until-log cra://debug?fadedSplits=restored faded splits restored: Research 0
+until-log cra://debug?paneFrames=back pane frames back: stacks 0,0,\d+x\d+ \| 0,(\d+),\d+x\d+ \| (\d+),0,\d+x\d+ \| \2,\1,\d+x\d+ columns=- rows=-$
+cra://debug?checkStore=1
+reject-log fault:

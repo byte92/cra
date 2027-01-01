@@ -188,8 +188,7 @@ public struct SplitPaneLayout {
     }
 
     /// Move the divider after pane `index` by `delta` points along the main
-    /// axis, respecting minimum sizes; returns the new factors. Snaps to the
-    /// centre when two panes would end up within `snapDistance` of equal.
+    /// axis, respecting minimum sizes; returns the new factors. Snaps near thirds and halves.
     /// A nil `delta` is a double-click: the two panes share their room equally and the others stay, as in Arc (#2320).
     public func dragging(dividerAfter index: Int, by delta: CGFloat?, snapDistance: CGFloat = Constants.snapDistance) -> (factors: [UUID: CGFloat], snapped: Bool) {
         let n = panes.count
@@ -209,16 +208,15 @@ public struct SplitPaneLayout {
         if lengths[index + 1] - d < mins[index + 1] { d = lengths[index + 1] - mins[index + 1] }
         lengths[index] += d
         lengths[index + 1] -= d
-        var snapped = false
-        if n == 2 {
-            let mid = total / 2
-            if abs(lengths[0] - mid) < snapDistance { lengths = [mid, mid]; snapped = true }
-        } else {
-            let pairSum = lengths[index] + lengths[index + 1]
-            if abs(lengths[index] - pairSum / 2) < snapDistance { lengths[index] = pairSum / 2; lengths[index + 1] = pairSum / 2; snapped = true }
+        let pairSum = lengths[index] + lengths[index + 1]
+        let snap = OruDividerSnap.length(lengths[index], total: pairSum, minimum: mins[index],
+                                         otherMinimum: mins[index + 1], distance: snapDistance)
+        if let snap {
+            lengths[index] = snap
+            lengths[index + 1] = pairSum - snap
         }
         var out: [UUID: CGFloat] = [:]
         for (i, p) in panes.enumerated() { out[p.id] = lengths[i] / total }
-        return (out, snapped)
+        return (out, snap != nil)
     }
 }

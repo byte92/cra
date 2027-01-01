@@ -174,15 +174,15 @@ extension MainWindowController {
         // Split view: the selected tab's split decides which panes are on screen.
         // While one of its panes is dragged by its bar, it shows as it would be with the pane let go (PaneMoveDrag).
         let stored = selected.flatMap { store.splitContaining($0) }
-        let split = paneMoveDrag.preview(of: stored)
+        let split = oruPresentedSplit(paneMoveDrag.preview(of: stored), selected: selected)
         let panes = split.flatMap { $0.children == stored?.children ? nil : $0.children } ?? store.visiblePaneTabIDs(in: focusedSpaceID, window: windowID)
         let factors = SplitPaneLayout.normalizedFactors(ids: panes, stored: split?.split?.widthFactors ?? [:])
         let empty = Set(panes.filter { store.item($0)?.isEmptyTab == true })
         // A lone page's bar: the toolbar, or the developer bar on a Developer Mode site (#185).
-        let loneBar = store.settings.showsBar(above: panes.count == 1 ? store.item(panes[0])?.tab?.url : nil)
+        let loneBar = sidebarUI.oruPanes != nil || store.settings.showsBar(above: panes.count == 1 ? store.item(panes[0])?.tab?.url : nil)
         if shell.showToolbar != loneBar { shell.showToolbar = loneBar }
         // That bar floats over the page when the setting says so (ToolbarAutoHide); a split's bars never do.
-        let hidesBar = store.settings.hidesToolbar(above: panes.count == 1 ? store.item(panes[0])?.tab?.url : nil)
+        let hidesBar = sidebarUI.oruPanes == nil && store.settings.hidesToolbar(above: panes.count == 1 ? store.item(panes[0])?.tab?.url : nil)
         if shell.autoHideToolbar != hidesBar { shell.autoHideToolbar = hidesBar }
         shell.revealToolbarAtOnce = store.settings.revealToolbarAtOnce
         if shell.edgeToEdge != store.settings.edgeToEdgeContent { shell.edgeToEdge = store.settings.edgeToEdgeContent }
@@ -200,7 +200,7 @@ extension MainWindowController {
         // the tab had no saved colour (incognito, or any tab before 0.1.26) (#84).
         syncNavStates(panes)
         syncReaders()
-        shell.splitGrid = store.settings.splitGrid
+        shell.splitGrid = SplitData.oruGrid(store.settings.splitGrid, stacking: store.settings.splitStacks, layout: split?.split)
         shell.setPanes(panes, factors: factors, orientation: split?.split?.orientation ?? .horizontal, grid: split?.split?.grid,
                        stacks: store.settings.splitStacks ? split?.split?.stacks : nil, focused: selected, empty: empty, animated: true, moving: paneMoveDrag.rearranges)
         syncHomePage(panes: panes, inSplit: split != nil)
@@ -229,6 +229,7 @@ extension MainWindowController {
             let autoPiP = AutoPictureInPictureMoment.opensOnLeaving(from: pagesShownForSpace, to: focusedSpaceID,
                                                                     alsoOnSpaceSwitch: store.settings.autoPictureInPictureOnSpaceSwitch)
                 && !store.isLocked(space: focusedSpaceID)
+                && sidebarUI.oruPanes?.children.contains(where: browsers.visibleTabIDs.contains) != true
             // A window not in use that gets its page back leaves the keys where they are (#1499).
             browsers.show(live, focused: liveFocus,
                           focus: PageElsewhere.focusesPage(requested: focusPageOnSelectionChange && !commandBar.isOpen, windowInUse: isActiveWindow),
@@ -909,9 +910,9 @@ extension MainWindowController {
     private func showsElsewhere(_ id: UUID) -> Bool {
         if isActiveWindow || browsers.runtime(for: id) != nil { return false }
         let windows = store.prefs.windows.map { w in
-            PageElsewhere.Window(id: w.id,
-                                 shows: store.visiblePaneTabIDs(in: store.focusedSpaceID(window: w.id), window: w.id).contains(id),
-                                 holdsPage: app.mainWindows.contains { $0.windowID == w.id && $0.browsers.runtime(for: id) != nil })
+            let owner = app.mainWindows.first { $0.windowID == w.id }
+            let shown = owner?.sidebarUI.oruPanes?.visible ?? store.visiblePaneTabIDs(in: store.focusedSpaceID(window: w.id), window: w.id)
+            return PageElsewhere.Window(id: w.id, shows: shown.contains(id), holdsPage: owner?.browsers.runtime(for: id) != nil)
         }
         return PageElsewhere.blurs(in: windowID, windows: windows, activeWindow: store.activeWindowID)
     }

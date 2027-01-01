@@ -20,6 +20,8 @@ expect-log GET /page.html\?n=three
 wait 1
 
 # A row: the middle pane expanded, the others at Arc's 220 pt minimum. The first divider leaves the third pane at 220.
+cra://debug?splitLayout=columns
+wait 1
 cra://action/previousSplitPane
 cra://action/expandSplitPane
 cra://debug?paneLengths=expanded

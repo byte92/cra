@@ -1,0 +1,44 @@
+# Reuse a warm switcher image for a single tab. A split has a target for
+# every pane, even a pane whose snapshot has not arrived.
+arg -AppleLanguages
+arg (en)
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"tabHoverCard":true,"showToolbar":false}
+pace 0.1
+cra://debug?windowSize=1200x800
+cra://open?url=${PAGE}?n=a
+expect-log loaded 127\.0\.0\.1
+wait 3
+cra://debug?tabHoverCardRow=n=a
+wait 0.5
+cra://debug?tabHoverCard=one
+expect-log tab hover card one: 168x189 .*buttons=pin:1,favorite:1,split:1
+cra://debug?tabHoverCardPress=page1
+expect-log tab hover card press page1: 1$
+cra://debug?tabHoverCard=gone
+expect-log tab hover card gone: none$
+
+cra://action/addSplitView
+cra://navigate?url=${PAGE}?n=b
+wait 2
+cra://debug?tabHoverCardRow=n=b
+wait 0.5
+cra://debug?tabHoverCard=pair
+expect-log tab hover card pair: 286x\d+ .*buttons= help=$
+cra://debug?tabHoverCardPress=page1
+expect-log tab hover card press page1: 1$
+until-log cra://debug?split=left split left: panes=\S*n=a \| \S*n=b selected=\S*n=a
+
+cra://open?url=${PAGE}?n=other
+expect-log loaded 127\.0\.0\.1
+cra://debug?tabHoverCardRow=n=a
+wait 0.5
+cra://debug?tabHoverCardPress=page2
+expect-log tab hover card press page2: 1$
+until-log cra://debug?split=right split right: panes=\S*n=a \| \S*n=b selected=\S*n=b
+cra://debug?tabHoverCardOn=0
+cra://debug?tabHoverCardRow=n=other
+cra://debug?tabHoverCardRow=n=a
+wait 0.5
+cra://debug?tabHoverCard=off
+expect-log tab hover card off: none$
+reject-log fault:

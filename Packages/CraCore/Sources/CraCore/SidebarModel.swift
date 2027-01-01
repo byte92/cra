@@ -154,6 +154,8 @@ public struct SplitData: Codable, Equatable {
     /// A split whose panes sit in stacks (Links ▸ "Stack panes in a split", not in Arc): its lines and
     /// their panes, with their sizes (`SplitStacks`). Nil for Arc's one row or column. Older Cra skips the key.
     public var stacks: SplitStacks?
+    /// Only new, automatically arranged groups reflow when their membership changes. Older layouts stay as saved.
+    public var oruAutomaticLayout: Bool?
 
     /// The icon as the picker gives it; `.none` clears it.
     public var icon: SpaceIcon {
@@ -179,6 +181,7 @@ public struct SplitData: Codable, Equatable {
             .flatMap { $0.count <= Space.maxIconImageBytes ? $0 : nil }
         grid = try? c.decodeIfPresent(SplitGridFactors.self, forKey: .grid)
         stacks = try? c.decodeIfPresent(SplitStacks.self, forKey: .stacks)
+        oruAutomaticLayout = try? c.decodeIfPresent(Bool.self, forKey: .oruAutomaticLayout)
     }
 }
 

@@ -118,6 +118,8 @@ final class ShellView: NSView {
     static let noTabID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
 
     private(set) var paneIDs: [UUID] = []
+    /// Only the explicit Oru collapse/focus commands opt into sliding a subset of cards.
+    var oruChangingPresentation = false
     private(set) var paneFactors: [UUID: CGFloat] = [:]
     private(set) var splitOrientation: SplitOrientation = .horizontal
     /// Links ▸ "Show four panes as a grid" (Discussion #1050, not in Arc): four or more panes lay out
@@ -827,6 +829,9 @@ final class ShellView: NSView {
         // Arc 1.170 lays a new pane out within a single frame, and so the ones a closed pane leaves (window recording at
         // 27 fps, 24 Oct 2026); only the command bar fades in.
         for c in removed { c.removeFromSuperview() }
+        if oruChangingPresentation, animated, slidesPanes, shownIDs.contains(where: { oldFrames[$0] != nil }) {
+            return startPaneSlide(from: oldFrames)
+        }
         needsLayout = true
         layoutSubtreeIfNeeded()
     }

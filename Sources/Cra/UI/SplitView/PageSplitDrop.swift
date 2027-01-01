@@ -57,6 +57,13 @@ final class PageSplitDrop: PageDropTarget {
                                                        sidebarSide: owner.sidebarDocked, sidebarOn: shell.sidebarSide, link: payload.isLink,
                                                        paneLimit: store.splitPaneLimit, stacking: Self.stacking(store: store, shell: shell),
                                                        lines: shell.shownStackLines) else { return clear(info) }
+        // A folded view lacks some real pane indices. First reveal the group, then hit-test
+        // against the same complete layout that will be used to commit the drop.
+        if owner.sidebarUI.oruPanes != nil {
+            owner.oruRevealForPaneMove()
+            guard owner.sidebarUI.oruPanes == nil else { return clear(info) }
+            return pageDragUpdated(info)
+        }
         if case .tab(let id) = payload {
             if selection?.sequence != info.draggingSequenceNumber {
                 let source = (info.draggingSource as? SpaceListView)?.ui
@@ -120,6 +127,7 @@ final class PageSplitDrop: PageDropTarget {
         current = nil
         owner.shell.setDropPreview(nil, animated: false)
         owner.shell.dropReplaceID = nil
+        guard owner.sidebarUI.oruPanes == nil else { return false }
         if case .tab = payload {
             guard selection?.sequence == info.draggingSequenceNumber, tabDrop?.target == target else { return false }
             return tabDrop?.perform(in: owner, source: (info.draggingSource as? SpaceListView)?.ui) ?? false

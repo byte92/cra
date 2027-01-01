@@ -23,6 +23,7 @@ final class PaneToolbarView: NSView {
         struct Ext: Equatable { let id: String; let name: String; let icon: NSImage?; let badge: ExtensionBadge? }
         var kind = Kind.noTab
         var inSplit = false
+        var oruTools: OruPaneTools?
         var focusedPane = true
         /// The pointer is over the bar: an unfocused pane shows its controls (Arc's onHover blueprint).
         var hovered = false
@@ -240,7 +241,8 @@ final class PaneToolbarView: NSView {
         var m = Model()
         let palette = ui.shownPalette(of: store.focusedSpace(window: ui.windowID))
         let item = paneTabID.flatMap { store.item($0) } ?? (paneTabID == nil ? store.selectedTab(window: ui.windowID) : nil)
-        m.inSplit = paneTabID != nil && ui.splitPaneIDs.count > 1
+        m.inSplit = paneTabID != nil && (ui.splitPaneIDs.count > 1 || ui.oruPanes != nil)
+        if m.inSplit { m.oruTools = OruPaneTools(ui.oruPanes) }
         m.focusedPane = paneTabID == nil || store.selectedTabID(window: ui.windowID) == paneTabID
         m.hovered = m.inSplit && hovered
         let nav = paneTabID.map { ui.navState(for: $0) }
@@ -381,6 +383,7 @@ final class PaneToolbarView: NSView {
 
     /// The right-hand buttons as last laid out, in order.
     private var rightItems: [ToolbarComposition.Item] = []
+    private var oruButtons: [ToolbarGlyphButton] = []
 
     /// Scenarios (#1253): the right-hand buttons in order, "pin:ublock siteControls reader addSplit".
     var debugRightItems: String {
@@ -541,14 +544,14 @@ final class PaneToolbarView: NSView {
 
     private func glyph(_ key: String, _ symbol: String, help: String, enabled: Bool = true, width: CGFloat = 26, iconSize: CGFloat = 13,
                        weight: NSFont.Weight = .regular, tint: NSColor? = nil, animated: Bool = false,
-                       history: BackForwardMenu.Direction? = nil,
+                       history: BackForwardMenu.Direction? = nil, focusesDeveloperPane: Bool = true,
                        action: @escaping (PaneToolbarView) -> Void) -> ToolbarGlyphButton {
         let b = button(key) { ToolbarGlyphButton() }
         b.configure(symbol: symbol, image: nil, help: help, enabled: enabled, width: width, iconSize: iconSize, weight: weight,
                     tint: tint ?? model.fgDim, hover: model.hover, animated: animated, disabledOpacity: model.kind == .normal ? 0.45 : 0.4)
         b.action = { [weak self] in
             guard let self else { return }
-            if self.model.kind == .developer, !self.model.focusedPane, let id = self.paneTabID {
+            if focusesDeveloperPane, self.model.kind == .developer, !self.model.focusedPane, let id = self.paneTabID {
                 self.actions.focusPane(id)
             }
             action(self)
@@ -721,7 +724,7 @@ final class PaneToolbarView: NSView {
                 let help = options ? L10n.tr("Split View Options") : L10n.tr("Add Split View (⌃⇧=)")
                 return glyph(options ? "splitOptions" : "split", "square.split.2x1", help: help, width: rightBox,
                              iconSize: m.kind == .developer ? developerIcon : (m.kind == .normal ? 15.5 : 16),
-                             weight: m.kind == .normal ? .medium : .regular) { bar in
+                             weight: m.kind == .normal ? .medium : .regular, focusesDeveloperPane: !options) { bar in
                     if options { bar.showSplitMenu(from: bar.buttons["splitOptions"]) }
                     else {
                         (bar.window as? CraWindow)?.splitButtonClick.performed()
@@ -740,11 +743,24 @@ final class PaneToolbarView: NSView {
         }
         let l = bar.left.compactMap { view($0) as? ToolbarGlyphButton }
         rightItems = bar.right
-        let r = bar.right.map(view)
+        if m.kind == .emptyPane, ui.oruPanes != nil, let close = rightItems.firstIndex(of: .closePane) {
+            rightItems.insert(.splitOptions, at: close)
+        }
+        let r = rightItems.map(view)
+        oruButtons = []
+        if let tools = m.oruTools, rightItems.contains(.splitOptions), let id = paneTabID {
+            for action in tools.buttons {
+                let (title, symbol) = tools.label(action)
+                oruButtons.append(glyph("oru\(action)", symbol, help: title, width: 27, focusesDeveloperPane: false) {
+                    ($0.window as? CraWindow)?.splitButtonClick.performed()
+                    $0.actions.oruPresentPane(id, action, nil)
+                })
+            }
+        }
         devDivider.layer?.backgroundColor = m.dividerColor.cgColor
         devSecondDivider.layer?.backgroundColor = m.dividerColor.cgColor
         devTrailingDivider.layer?.backgroundColor = m.dividerColor.cgColor
-        let used = Set((l as [NSView] + r).map(ObjectIdentifier.init))
+        let used = Set(((l + oruButtons) as [NSView] + r).map(ObjectIdentifier.init))
         for (k, b) in buttons where !used.contains(ObjectIdentifier(b)) {
             b.removeFromSuperview()
             buttons[k] = nil
@@ -857,6 +873,17 @@ final class PaneToolbarView: NSView {
         settings?.isHidden = plan.hidesSettings
         let dropped: [NSView] = Array(pins.prefix(plan.hiddenPins)) + (plan.hidesSettings ? settings.map { [$0] } ?? [] : [])
         trailing.removeAll { v in dropped.contains { $0 === v } }
+        // Keep Split View Options and Close in their usual places. Give the address its
+        // room before fitting shortcuts to the menu's left, restore first.
+        if let index = trailing.firstIndex(where: { $0 === buttons["splitOptions"] }) {
+            let lead = left.reduce(CGFloat.zero) { $0 + ($1.isHidden ? 0 : $1.width) }
+            let tail = trailing.indices.reduce(CGFloat.zero) { $0 + widthOf(trailing[$1]) + gapAfter(trailing, $1) }
+            var spare = w - lead - tail - (m.kind == .developer ? 190 : 144)
+            for b in oruButtons.reversed() {
+                b.isHidden = spare < b.width
+                if !b.isHidden { trailing.insert(b, at: index); spare -= b.width }
+            }
+        }
         // Left group: icons edge to edge, the first (toggle or ←) centred 21 pt from the card edge (Arc 1.171).
         var x: CGFloat = m.kind == .emptyPane ? 1 : 2.5
         let shownLeft = left.filter { !(plan.hidesReload && $0 === reload) }
@@ -972,7 +999,7 @@ final class PaneToolbarView: NSView {
             }))
         }
         // The page's own toolbar, not a split pane's or the developer bar: those never hide.
-        if ui.splitPaneIDs.count <= 1, model.kind == .normal {
+        if !model.inSplit, model.kind == .normal {
             let hides = ToolbarMenuAction.item(L10n.tr("Automatically Hide Toolbar"), { [weak self] in self?.store.settings.autoHideToolbar.toggle() })
             hides.state = store.settings.autoHideToolbar ? .on : .off
             menu.addItem(hides)
@@ -984,8 +1011,9 @@ final class PaneToolbarView: NSView {
     private func showSplitMenu(from view: NSView?) {
         guard let id = paneTabID, let view else { return }
         // A hovered pane's options act on that pane: Copy Link and Flip read the focused one.
+        let previous = store.selectedTabID(window: ui.windowID)
         actions.focusPane(id)
-        splitMenu(for: id).popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.height + 4), in: view)
+        splitMenu(for: id, previous: previous).popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.height + 4), in: view)
     }
 
     /// A drag on the bar in a split of two or more lifts the pane out, to land where it is let go (PaneMoveDrag). True when it took the drag (the window must not move).
@@ -1008,13 +1036,14 @@ final class PaneToolbarView: NSView {
     }
 
     /// The pane's Split View Options menu (scenarios read it through `debug?paneSplitMenu`).
-    func splitMenu(for id: UUID) -> NSMenu {
+    func splitMenu(for id: UUID, previous: UUID? = nil) -> NSMenu {
         let menu = NSMenu()
         // Links ▸ "Stack panes in a split" (not in Arc): the layouts first, this pane the big one in a main layout.
         if let layouts = SplitLayoutMenu.section(store: store, pane: id, choose: { [weak self] in self?.actions.applySplitLayout($0, id) }) {
             layouts.items.forEach(menu.addItem)
             menu.addItem(.separator())
         }
+        OruPaneTools(ui.oruPanes).append(to: menu, pane: id, previous: previous, store: store, actions: actions)
         menu.addItem(ToolbarMenuAction.item(L10n.tr("Separate Tab from Split"), shortcut: "separateFromSplit", { [weak self] in self?.actions.separatePane(id) }))
         // Two panes trade places (#1417): the old layout picker did it for a split of two, by making this pane the big one.
         switch SplitPaneSwap.menuEntry(pane: id, children: store.splitContaining(id)?.children ?? []) {
@@ -1096,7 +1125,7 @@ extension ToolbarKeyboard {
     }
 }
 
-private final class ToolbarMenuAction: NSObject {
+final class ToolbarMenuAction: NSObject {
     let run: () -> Void
     init(_ run: @escaping () -> Void) { self.run = run }
     @objc func fire() { run() }

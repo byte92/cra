@@ -1632,7 +1632,9 @@ extension AppDelegate {
             CraLog.note("tab hover card press \(kind): \(TabHoverCardController.shared.debugPress(kind) ? 1 : 0)"); return true
         }
         if let part = dict["tabHoverCardRow"] {
-            guard let row = debugWindow(dict).debugTabRow(part) else { CraLog.note("tab hover card: no row at \(part)"); return true }
+            let window = debugWindow(dict)
+            guard let row: SidebarRowView = window.debugTabRow(part) ?? SpaceListView.debugSplitForCard(part, ui: window.sidebarUI)
+            else { CraLog.note("tab hover card: no row at \(part)"); return true }
             row.list?.debugHover(row, restForCard: true)
             if let label = dict["label"] {
                 let tip = row.list?.debugAsksTip(for: row) == true

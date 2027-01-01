@@ -462,6 +462,6 @@ extension MainWindowController {
         browsers.noteExplicitNavigation(id)
         if let rt = browsers.ensureRuntime(for: id), !wasEmpty { rt.browser.loadURL(url) }
         refresh()
-        browsers.show(store.visiblePaneTabIDs(in: focusedSpaceID, window: windowID), focused: id, focus: true)
+        browsers.show(sidebarUI.oruPanes?.visible ?? store.visiblePaneTabIDs(in: focusedSpaceID, window: windowID), focused: id, focus: true)
     }
 }

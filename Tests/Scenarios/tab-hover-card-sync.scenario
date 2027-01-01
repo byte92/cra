@@ -1,6 +1,8 @@
 # promise: #1262
 # The pointer rests on a background tab while the open page changes its title. The sidebar
 # rebuilds, but the pointer hasn't left the row. Its card should still offer Open in Split View.
+arg -AppleLanguages
+arg (en)
 budget rss=1000 stalls50=30
 env CRA_TIDY_FAKE_MODEL=1
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "askOnPage": false}
@@ -53,13 +55,13 @@ until-log cra://debug?tabTitle=long tab title long: Fixture with a name long eno
 cra://debug?tabHoverCardRow=n=resting&window=0
 wait 0.5
 cra://debug?tabHoverCard=first
-expect-log tab hover card first: 168x91\b
+expect-log tab hover card first: 168x(91|189)\b
 cra://debug?tabHoverCardRow=n=with&window=1
 wait 0.5
 cra://debug?tabHoverCard=second
-expect-log tab hover card second: 198x107\b
+expect-log tab hover card second: 198x(107|205)\b
 cra://debug?tabHoverCardRow=n=resting&window=0
 wait 0.5
 cra://debug?tabHoverCard=again
-expect-log tab hover card again: 168x91\b
+expect-log tab hover card again: 168x(91|189)\b
 reject-log fault:

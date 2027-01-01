@@ -14,7 +14,8 @@ public enum AskOnPageContent {
       const footnote = node => node.tagName === 'SUP' && /^\[[^\[\]]{1,24}\]$/.test(node.textContent.trim());
       const display = node => {
         if (node.nodeType !== 1) return '';
-        if (excluded.has(node.tagName) || node.hasAttribute('hidden') || node.getAttribute('aria-hidden') === 'true' ||
+        if (node.isContentEditable || node.getAttribute('role') === 'textbox' ||
+            excluded.has(node.tagName) || node.hasAttribute('hidden') || node.getAttribute('aria-hidden') === 'true' ||
             footnote(node)) return null;
         const style = getComputedStyle(node);
         if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return null;

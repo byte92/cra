@@ -72,7 +72,7 @@ struct OruPageDrop {
                 guard let updated = store.item(before.id) else { return nil }
                 split = updated
             } else {
-                guard let created = store.createSplit(with: batch.order, at: anchor) else { return nil }
+                guard let created = store.createSplit(with: batch.order, at: anchor, directed: true) else { return nil }
                 split = created
             }
             // Pinned originals stay in the sidebar. Use their actual copy IDs in every layout field.

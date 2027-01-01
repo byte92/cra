@@ -13,6 +13,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     var store: SidebarStore { app.store }
     let sidebarUI = SidebarUIState()
     let sidebarActions = SidebarActions()
+    var oruPaneViews: [UUID: OruPanePresentation] = [:]
     let overlay = OverlayState()
     private var debugFindResults = false
     let commandBar: CommandBarController
@@ -444,6 +445,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         shell.onPaneResizeEnded = { [weak self] factors in
             guard let self else { return }
             self.pageWindowsFollowLive = false
+            if self.oruResize({ $0.widths = factors.mapValues(Double.init) }) { return }
             if let sel = self.selectedTabID, let split = self.store.splitContaining(sel) {
                 self.store.setSplitWidthFactors(split.id, factors.mapValues { Double($0) })
             }
@@ -451,6 +453,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         shell.onStacksResizeEnded = { [weak self] stacks in
             guard let self else { return }
             self.pageWindowsFollowLive = false
+            if self.oruResize({ $0.stacks = stacks }) { return }
             if let sel = self.selectedTabID, let split = self.store.splitContaining(sel) {
                 self.store.setSplitStacks(split.id, stacks)
             }
@@ -458,6 +461,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         shell.onGridResizeEnded = { [weak self] factors in
             guard let self else { return }
             self.pageWindowsFollowLive = false
+            if self.oruResize({ $0.grid = factors }) { return }
             if let sel = self.selectedTabID, let split = self.store.splitContaining(sel) {
                 self.store.setSplitGridFactors(split.id, factors)
             }
@@ -1135,12 +1139,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             self.store.selectTab(id, window: windowID)
         }
         sidebarActions.toggleReader = { [weak self] id in self?.toggleReader(id) }
+        sidebarActions.oruPresentPane = { [weak self] in self?.oruPresentPane($0, action: $1, previous: $2) }
+        sidebarActions.oruAskSplit = { [weak self] in self?.oruAskSplit($0) }
         sidebarActions.closePane = { [weak self] id in self?.closeSplitPane(id) }
         sidebarActions.separatePane = { [weak self] id in self?.separatePane(id) }
         sidebarActions.applySplitLayout = { [weak self] preset, id in self?.applySplitLayout(preset, main: id) }
         sidebarActions.swapPanes = { [weak self] a, b in self?.swapSplitPanes(a, b) }
         sidebarActions.movePane = { [weak self] id, point in self?.paneMoveDrag.move(id, toScreen: point) }
-        sidebarActions.beginPaneMove = { [weak self] in self?.paneMoveDrag.begin() }
+        sidebarActions.beginPaneMove = { [weak self] in
+            self?.oruRevealForPaneMove()
+            self?.paneMoveDrag.begin()
+        }
         sidebarActions.endPaneMove = { [weak self] in self?.paneMoveDrag.end() }
         sidebarActions.refreshIgnoresCache = { [weak self] in
             guard let self, let url = self.selectedTabID.flatMap({ self.store.item($0)?.tab?.url }) else { return false }
@@ -1469,6 +1478,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     func addSplitPane(on side: SplitDropProposal.Side) {
         guard let current = selectedTabID else { openCommandBar(.newTab); return }
         let panes = store.paneTabIDs(for: current)
+        if panes.count < store.splitPaneLimit { oruRevealForPaneMove() }
         let orientation = store.splitContaining(current)?.split?.orientation ?? .horizontal
         guard let index = panes.firstIndex(of: current),
               let target = SplitDropProposal.beside(index, on: side, ids: panes, orientation: orientation, paneLimit: store.splitPaneLimit,
@@ -1564,6 +1574,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// orientation, its panes go in its lines with `main` the big one, and every line and pane starts with an equal share.
     func applySplitLayout(_ preset: SplitLayoutPreset, main: UUID) {
         guard let split = store.splitContaining(main) else { return }
+        oruPaneViews[split.id] = nil
         if split.split?.orientation != preset.orientation { store.flipSplitOrientation(split.id) }
         store.setSplitWidthFactors(split.id, [:])
         store.setSplitGridFactors(split.id, nil)

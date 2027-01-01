@@ -136,6 +136,17 @@ enum MaxRemoteHarness {
         let answer = ask.messages.first?.answer
         check(answer?.text == "It opens at 09:30." && answer?.hasVerifiedQuote == true, "Ask on Page verified the streamed citation")
 
+        let pages = [
+            OruSplitPrompt.Source(number: 1, page: .init(url: address, title: "hidden-first", text: "The library opens at 08:00.")),
+            OruSplitPrompt.Source(number: 3, page: .init(url: address, title: "hidden-third", text: "The museum opens at 10:00."))
+        ]
+        guard let comparison = try await OruSplitPrompt.fit(pages, question: "Which opens earlier?", language: "English",
+            inputLimit: 3072, countTokens: MaxRemotePage.estimatedTokens, estimated: true) else { fatalError("missing comparison") }
+        var updates: [String] = []
+        let compared = try await AskOnPageService.generateAnswer(comparison) { updates.append($0.answer ?? "") }
+        check(updates.count >= 2 && compared.answer == "The library [1] opens two hours before the museum [3].",
+              "Split View streamed a comparison with the original page numbers")
+
         var cards: [LinkSummaryService.Card] = []
         await preview.load(request) { cards.append($0) }
         check(cards.last?.finished == true && cards.last?.result?.quickSummary == "Daily observatory opening hours",

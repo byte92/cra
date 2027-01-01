@@ -207,6 +207,7 @@ struct DesignSidebarPage: View {
                 // Not in Arc (Dia has it): a card beside a resting tab (TabHoverCard).
                 SettingsSwitchRow("Tab card on hover",
                                   detail: "Hover a tab for a card with its name and quick actions.",
+                                  instead: OruHoverPreview.settingDetail,
                                   isOn: $store.settings.tabHoverCard) { SettingsArt.tabHoverCard }
             }
 

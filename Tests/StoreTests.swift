@@ -302,6 +302,7 @@ enum StoreTests {
             { openLinkInSplit() },
             { openLinkInSplitAddsAtTheEnd() },
             { fullSplitTakesNoMorePanes() },
+            { oruSplitRestoresNameAndLayout() },
             { splitCopyIsTheOneJustMade() },
             { splitDoesNotAdoptPreviousTab() },
             { backToReferrer() },
@@ -12856,6 +12857,35 @@ enum StoreTests {
         store.moveItem(fifth.id, to: split.id, index: nil)
         expect(store.children(of: split.id).map(\.id) == Array(panes.prefix(3)) + [fifth.id], "with room again the split takes it")
         expect(store.integrityProblems().isEmpty, "and the sidebar stays sound")
+    }
+
+    @MainActor
+    private static func oruSplitRestoresNameAndLayout() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        store.settings.splitStacks = true
+        store.settings.splitGrid = false
+        let sid = store.createSpace(title: "Oru Split", emoji: "🪟").id
+        let tabs = (0..<4).map { store.createTab(url: "https://example.com/\($0)", in: sid, select: false).id }
+        guard let group = store.createSplit(with: Array(tabs.prefix(2))) else { return expect(false, "a new pair") }
+        let id = group.id
+        store.rename(id, to: "  Research  ")
+        store.addToSplit(id, tabID: tabs[2], at: nil)
+        expect(store.item(id)?.split?.stacks?.lines == [[tabs[0]], [tabs[1], tabs[2]]], "third pane stacks on the right")
+        store.saveAll()
+        waitForPersistenceWrites()
+        let restored = AppComposition(clock: ManualScheduler()).store
+        restored.addToSplit(id, tabID: tabs[3], at: nil)
+        expect(restored.item(id)?.split?.stacks?.lines == [[tabs[0], tabs[1]], [tabs[2], tabs[3]]], "automatic grid after relaunch")
+        restored.separateFromSplit(tabs[3])
+        let custom = SplitStacks(lines: [[tabs[0], tabs[1]], [tabs[2]]], lineFactors: [0.4, 0.6])
+        restored.setSplitStacks(id, custom)
+        restored.saveAll()
+        waitForPersistenceWrites()
+        let reopened = AppComposition(clock: ManualScheduler()).store
+        expect(reopened.item(id)?.title == "Research" && reopened.item(id)?.split?.stacks == custom, "name and geometry survive relaunch")
+        reopened.addToSplit(id, tabID: tabs[3], at: nil)
+        expect(reopened.item(id)?.split?.stacks == custom, "adding a page preserves a manual layout")
+        expect(reopened.integrityProblems().isEmpty, "the saved group stays consistent")
     }
 
     /// After a relaunch, selecting a split from the tab open before its creation must restore the

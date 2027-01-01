@@ -69,8 +69,10 @@ extension MainWindowController {
     /// name selected in its field. A favorite's tile has no name to edit in place; the name shows once it is a row again.
     func showRenameTabDialog(_ id: UUID) {
         guard let window, let item = store.item(id) else { return }
-        let store = self.store, shown = item.displayTitle
-        let dialog = AppDialog(title: TabRenameDialog.title, actions: TabRenameDialog.actions,
+        let store = self.store
+        let shown = item.isSplit ? item.title ?? L10n.plural("%lld Tabs", item.children.count) : item.displayTitle
+        let title = item.isSplit ? OruPaneTools.renameTitle : TabRenameDialog.title
+        let dialog = AppDialog(title: title, actions: TabRenameDialog.actions,
                                input: shown, icon: .none, buttonSpacing: 21.5, top: 54.5, inputSpacing: 24)
         dialog.present(over: window) { response in
             guard response == .alertFirstButtonReturn, let now = store.item(id),

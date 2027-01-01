@@ -187,6 +187,8 @@ final class SidebarUIState {
 
     /// Panes currently shown in the window (empty when a single page shows).
     var splitPaneIDs: [UUID] = []
+    /// A temporary split view still has a pane menu when only one page is showing.
+    var oruPanes: OruPanePresentation?
 
     /// A sidebar tab is being dragged over the content area; which pane edge it would land on.
     var splitDropTarget: SplitDropTarget?
@@ -435,6 +437,8 @@ final class SidebarActions {
     var titleBarDoubleClick: () -> Void = {}
     /// Split view: make a pane the focused one (its toolbar acts on it).
     var focusPane: (UUID) -> Void = { _ in }
+    var oruPresentPane: (UUID, OruPanePresentation.Action, UUID?) -> Void = { _, _, _ in }
+    var oruAskSplit: (UUID) -> Void = { _ in }
     /// Reader's button (#1202): Reader over that tab's page, or off again (nil: the selected tab).
     var toggleReader: (UUID?) -> Void = { _ in }
     /// Split view: close one pane (Arc: "Close this Split Pane").

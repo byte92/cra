@@ -87,23 +87,8 @@ public enum OruSplitDrop {
         }
 
         public func frames(size: CGSize, gap: CGFloat, scale: CGFloat, stacking: Bool, grid: Bool) -> [UUID: CGRect] {
-            if stacking, let stacks = layout.stacks, stacks.isStacked {
-                var l = SplitStackLayout(ids: order, stacks: stacks, orientation: layout.orientation, containerSize: size)
-                l.gap = gap
-                l.backingScaleFactor = scale
-                return l.compute().frames
-            }
-            if SplitGridLayout.applies(panes: order.count, enabled: grid) {
-                var l = SplitGridLayout(ids: order, orientation: layout.orientation, containerSize: size, factors: layout.grid ?? .init())
-                l.gap = gap
-                l.backingScaleFactor = scale
-                return l.compute().frames
-            }
-            let panes = order.map { SplitPaneLayout.Pane(id: $0, factor: CGFloat(layout.widthFactors[$0] ?? 0)) }
-            var l = SplitPaneLayout(panes: panes, orientation: layout.orientation, containerSize: size)
-            l.gap = gap
-            l.backingScaleFactor = scale
-            return l.compute().frames
+            OruSplitGeometry.frames(ids: order, layout: layout, size: size, gap: gap, scale: scale,
+                                    stacking: stacking, grid: grid)
         }
     }
 }

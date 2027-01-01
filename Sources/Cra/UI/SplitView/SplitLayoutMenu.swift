@@ -18,7 +18,9 @@ enum SplitLayoutMenu {
         guard store.settings.splitStacks, let split = store.splitContaining(id), split.children.count >= 2 else { return nil }
         let n = split.children.count
         let presets = SplitLayoutPreset.presets(panes: n)
-        let current = SplitLayoutPreset.current(ids: split.children, orientation: split.split?.orientation ?? .horizontal,
+        let grid = SplitData.oruGrid(store.settings.splitGrid, stacking: true, layout: split.split)
+        let current: SplitLayoutPreset? = SplitGridLayout.applies(panes: n, enabled: grid) && split.split?.stacks?.isStacked != true
+            ? .grid : SplitLayoutPreset.current(ids: split.children, orientation: split.split?.orientation ?? .horizontal,
                                                 stacks: split.split?.stacks)
         var items = [NSMenuItem.sectionHeader(title: L10n.tr("Layout"))]
         for preset in presets {

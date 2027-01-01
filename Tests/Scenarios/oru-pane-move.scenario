@@ -14,6 +14,11 @@ wait 2
 cra://action/addSplitView
 cra://navigate?url=${PAGE}?n=c
 wait 2
+cra://debug?paneFrames=automatic
+expect-log pane frames automatic: stacks 0,0,\d+x\d+ \| (\d+),0,\d+x\d+ \| \1,\d+,\d+x\d+ columns=- rows=-$
+cra://debug?splitLayout=columns
+expect-log split menu: .* current=mainLeft$
+wait 1
 
 cra://debug?paneDrag=trade&pane=n=a&to=n=c
 expect-log pane held trade: n=c,n=b,n=a stored=n=a,n=b,n=c lifted=1$

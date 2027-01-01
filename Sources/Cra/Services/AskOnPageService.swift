@@ -290,7 +290,7 @@ extension AskOnPageService {
         }
     }
 
-    private static func generateAnswer(_ fitted: AskOnPagePrompt.Fitted,
+    static func generateAnswer(_ fitted: AskOnPagePrompt.Fitted,
                                        update: @escaping @MainActor (AskOnPage.Draft) -> Void) async throws -> AskOnPage.Draft {
         guard MaxRemote.shared.isRemote else { return try await AskOnPageLocalModel.stream(fitted, update: update) }
         do {

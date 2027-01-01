@@ -43,6 +43,13 @@ class Model(BaseHTTPRequestHandler):
             calls.append("ask")
             assert body["stream"] and "The observatory opens at 09:30." in prompt
             result = {"excerpts": ["The observatory opens at 09:30."], "answer": "It opens at 09:30.", "keyAnswer": "09:30"}
+        elif "Which opens earlier?" in prompt:
+            calls.append("split")
+            assert body["stream"] and json.loads(prompt.splitlines()[1]) == [
+                {"page": 1, "text": "The library opens at 08:00."},
+                {"page": 3, "text": "The museum opens at 10:00."},
+            ]
+            result = "The library [1] opens two hours before the museum [3]."
         elif "WEBPAGE INFO:" in prompt:
             calls.append("preview")
             assert body["stream"] and "open every day" in prompt
@@ -56,7 +63,7 @@ class Model(BaseHTTPRequestHandler):
             result = {"title": "Northern sky" if "Field guide" in prompt else "Bad\nResult"}
         else:
             raise AssertionError("unexpected model request")
-        content = json.dumps(result)
+        content = result if isinstance(result, str) else json.dumps(result)
         if not body["stream"]:
             self.reply(200, "application/json", json.dumps({"choices": [{"message": {"content": content}}]}))
             return
@@ -83,5 +90,5 @@ with HTTPServer(("127.0.0.1", 0), Model) as server:
         server.shutdown()
     assert not server.errors, server.errors
     run.check_returncode()
-    assert server.calls == ["tabs", "title", "title", "ask", "preview", "responsive", "responsive"], server.calls
-    print("Max remote loopback passed: 5 services, 7 verified requests including one context retry.")
+    assert server.calls == ["tabs", "title", "title", "ask", "split", "preview", "responsive", "responsive"], server.calls
+    print("Max remote loopback passed: 8 verified requests including split comparison and one context retry.")

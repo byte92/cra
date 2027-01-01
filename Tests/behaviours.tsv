@@ -573,6 +573,7 @@ motion	NSView.bumpAsTheNoticeLands	scenarios webkit-pip-opted-out
 motion	NSView.cutBoostSparks	scenarios peek-site-controls-boosts
 motion	NSView.scale	tests BackForwardMenuViewTests,test_lint,DialogTests
 motion	NSView.springPress	scenarios dragged-out-favorites
+motion	OruPreviewButton.updateRing	tests OruTabPreviewTests
 motion	OutroStep.body	scenarios outside-first-start
 motion	PageActions.growIn	scenarios library-boost-menu,boost-editor
 motion	PageActions.resize	scenarios boost-editor

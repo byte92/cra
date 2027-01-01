@@ -1,0 +1,31 @@
+# Only an explicit Send to the fixture model may read the two local HTML documents.
+arg -AppleLanguages
+arg (en)
+pace 0.5
+env CRA_TIDY_FAKE_MODEL=1
+seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"showToolbar":false,"askOnPage":true}
+
+cra://debug?windowSize=1200x800
+cra://open?url=${ORIGIN}/ask.html?n=first
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+cra://action/addSplitView
+cra://navigate?url=${ORIGIN}/ask.html?n=second
+expect-log GET /ask.html\?n=second
+wait 2
+cra://debug?paneSplitMenu=compare&pane=n=first&run=Ask%20Max%20About%20Split%20View%E2%80%A6
+expect-log pane split menu compare: .*Ask Max About Split View…
+until-log cra://debug?oruSplitAsk=state oru ask: pages=2 selected=2 loading=false answer=false error=false$
+cra://debug?oruSplitAsk=toggle
+cra://debug?oruSplitAsk=send
+expect-log oru ask: pages=2 selected=1 loading=false answer=false error=false$
+cra://debug?oruSplitAsk=toggle
+cra://debug?oruSplitAsk=cancel
+expect-log oru ask: pages=2 selected=2 loading=false answer=false error=false$
+cra://debug?oruSplitAsk=send
+expect-log oru ask: pages=2 selected=2 loading=true answer=false error=false$
+until-log cra://debug?oruSplitAsk=state oru ask: pages=2 selected=2 loading=false answer=true error=false$
+cra://debug?oruSplitAsk=close
+until-log cra://debug?oruSplitAsk=closed oru ask: closed$
+reject-log fault:
+cra://debug?checkStore=1

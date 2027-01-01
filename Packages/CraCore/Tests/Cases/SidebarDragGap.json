@@ -36,17 +36,18 @@
   {"name": "edge 5", "in": {"gap":2,"spacing":0.826}, "out": 2.826},
   {"name": "edge 6", "in": {"gap":0.5,"spacing":1.9}, "out": 2.4}
 ]},
-{"id": "SidebarDragGap.fillWidths(lists:indent:)", "takes": [["lists", "[(width: CGFloat, maxDepth: Int)]"], ["indent", "CGFloat"]], "gives": "[CGFloat]", "cases": [
-  {"name": "edge 1", "in": {"indent":1.671,"lists":[{"maxDepth":247,"width":5},{"maxDepth":46,"width":47.96},{"maxDepth":263,"width":25}]}, "out": [47.96,46.289,38.289,36.618,28.618000000000002,26.947000000000003,25,23.329,18.947000000000003,17.276,15.329,13.658,9.276,7.605,5.6579999999999995,5,3.987,3.3289999999999997]},
-  {"name": "edge 2", "in": {"indent":800,"lists":[{"maxDepth":124,"width":9},{"maxDepth":9,"width":0.343333}]}, "out": [9,0.343333]},
-  {"name": "edge 3", "in": {"indent":-13,"lists":[{"maxDepth":-12,"width":50}]}, "out": [50]},
-  {"name": "edge 4", "in": {"indent":4,"lists":[{"maxDepth":280,"width":-0.009999},{"maxDepth":4,"width":0},{"maxDepth":799,"width":-30},{"maxDepth":-30,"width":24.01},{"maxDepth":16,"width":3},{"maxDepth":1,"width":15.99}]}, "out": [24.01,15.99,11.99,3.99,3]},
-  {"name": "edge 5", "in": {"indent":16,"lists":[]}, "out": []},
-  {"name": "edge 6", "in": {"indent":2,"lists":[{"maxDepth":0,"width":0.415}]}, "out": [0.415]},
-  {"name": "edge 7", "in": {"indent":0.5,"lists":[{"maxDepth":1,"width":3.419}]}, "out": [3.419,2.919]},
-  {"name": "edge 8", "in": {"indent":4.01,"lists":[{"maxDepth":280,"width":-0.009999},{"maxDepth":1,"width":1},{"maxDepth":4,"width":0},{"maxDepth":799,"width":-30},{"maxDepth":-30,"width":24.01},{"maxDepth":16,"width":3},{"maxDepth":1,"width":15.99}]}, "out": [24.01,15.99,11.98,3.9800000000000004,3,1]},
-  {"name": "edge 9", "in": {"indent":5,"lists":[{"maxDepth":34,"width":33}]}, "out": [33,28,20,15,7,2]},
-  {"name": "edge 10", "in": {"indent":279,"lists":[{"maxDepth":280,"width":99},{"maxDepth":279,"width":312}]}, "out": [312,99,33,25]}
+{"id": "SidebarDragGap.fillWidths(lists:indent:scroller:)", "takes": [["lists", "[(width: CGFloat, maxDepth: Int)]"], ["indent", "CGFloat"], ["scroller", "CGFloat"]], "gives": "[CGFloat]", "cases": [
+  {"name": "edge 1", "in": {"indent":3.99,"lists":[{"maxDepth":8,"width":8},{"maxDepth":6,"width":279.99},{"maxDepth":18,"width":0.5},{"maxDepth":0,"width":0.253}],"scroller":2}, "out": [279.99,277.99,276,274,268,266,264.01,262.01,256.01,254.01000000000002,252.02,250.02,244.02,242.02,240.03,238.03,232.03,230.03,228.04000000000002,226.04000000000002,220.04000000000002,218.04000000000002,216.05,214.05,208.05,206.05,204.06,202.06,196.06,194.06,8,6,4.01,2.01,0.5]},
+  {"name": "edge 2", "in": {"indent":272,"lists":[{"maxDepth":304,"width":1.5}],"scroller":1.224}, "out": [1.5,0.276]},
+  {"name": "edge 3", "in": {"indent":271,"lists":[{"maxDepth":311,"width":4},{"maxDepth":0,"width":312},{"maxDepth":720,"width":1},{"maxDepth":-256,"width":800},{"maxDepth":295,"width":8},{"maxDepth":273,"width":1235.5}],"scroller":1}, "out": [1235.5,1234.5,964.5,963.5,956.5,955.5,800,799,685.5,684.5,677.5,676.5,406.5,405.5,398.5,397.5,312,311,127.5,126.5,119.5,118.5,41,40,33,32,8,7,4,3,1]},
+  {"name": "edge 4", "in": {"indent":1.333333,"lists":[{"maxDepth":-1,"width":0.014}],"scroller":5}, "out": [0.014]},
+  {"name": "edge 5", "in": {"indent":287,"lists":[{"maxDepth":264,"width":287},{"maxDepth":12,"width":7}],"scroller":30.01}, "out": [287,256.99,7]},
+  {"name": "edge 6", "in": {"indent":256,"lists":[{"maxDepth":136,"width":272}],"scroller":248}, "out": [272,24,16,8]},
+  {"name": "edge 7", "in": {"indent":313,"lists":[],"scroller":314}, "out": []},
+  {"name": "edge 8", "in": {"indent":0,"lists":[{"maxDepth":127,"width":128}],"scroller":0}, "out": [128,120,112,104,96,88,80,72,64,56,48,40,32,24,16,8]},
+  {"name": "edge 9", "in": {"indent":1,"lists":[{"maxDepth":17,"width":20}],"scroller":296}, "out": [20,19,11,10,2,1]},
+  {"name": "edge 10", "in": {"indent":3.99,"lists":[{"maxDepth":0,"width":312}],"scroller":0}, "out": [312,308.01,300.01]},
+  {"name": "edge 11", "in": {"indent":1.713,"lists":[{"maxDepth":1,"width":-0.01}],"scroller":9.329}, "out": []}
 ]},
 {"id": "SidebarDragGap.fillWidths(width:maxDepth:indent:)", "takes": [["width", "CGFloat"], ["maxDepth", "Int"], ["indent", "CGFloat"]], "gives": "[CGFloat]", "cases": [
   {"name": "edge 1", "in": {"indent":2,"maxDepth":297,"width":101.01}, "out": [101.01,99.01,91.01,89.01,81.01,79.01,71.01,69.01,61.010000000000005,59.010000000000005,51.010000000000005,49.010000000000005,41.010000000000005,39.010000000000005,31.010000000000005,29.010000000000005,21.010000000000005,19.010000000000005,11.010000000000005,9.010000000000005,1.0100000000000051]},

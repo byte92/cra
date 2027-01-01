@@ -517,7 +517,8 @@ final class SpaceListView: NSView, NSDraggingSource {
     }
 
     /// Arc's rows give up 8 pt to a legacy scroller, none to an overlay one.
-    private var rowsWidth: CGFloat { legacyScrollerShown ? bounds.width - 8 : bounds.width }
+    private var rowsWidth: CGFloat { legacyScrollerShown ? bounds.width - Self.legacyScrollerRoom : bounds.width }
+    private static let legacyScrollerRoom: CGFloat = 8
 
     @objc private func relayoutIfResized() {
         guard !inLayout, synced else { return }
@@ -3219,9 +3220,10 @@ final class SpaceListView: NSView, NSDraggingSource {
                                                    height: SidebarDragGap.floatingHeight(row: row.bounds.height), pointerY: press.y)
             // Each list the drag can go on into, each Space's and each window's, floats it at its own gap's level.
             let lists = Self.all.allObjects.filter { $0 === self || $0.window != nil }.map { l in
-                (width: max(0, l.rowsWidth - 2 * CraMetrics.rowInset), maxDepth: l.rows.lazy.filter { $0.itemID != nil }.map(\.depth).max() ?? 0)
+                (width: max(0, l.bounds.width - 2 * CraMetrics.rowInset), maxDepth: l.rows.lazy.filter { $0.itemID != nil }.map(\.depth).max() ?? 0)
             }
-            var widths = SidebarDragGap.fillWidths(lists: lists, indent: CraMetrics.indent)
+            var widths = SidebarDragGap.fillWidths(lists: lists, indent: CraMetrics.indent,
+                                                   scroller: scrollView.scrollerStyle == .legacy ? Self.legacyScrollerRoom : 0)
             if !widths.contains(where: { abs($0 - box.width) < 0.5 }) { widths.append(box.width) }
             let level = CGRect(x: row.frame.minX + box.minX, y: 0, width: box.width, height: box.height)
             // From the row's key: a scenario's second kept drag finds the row lifted out of `rows`.

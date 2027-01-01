@@ -16,7 +16,9 @@ cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":300,
 wait 0.5
 cra://action/space2
 cra://open?url=${PAGE}?n=other
-wait 1
+expect-log GET /page\.html\?n=other
+# Chromium closes a page that hasn't answered beforeunload within a second: a slow Mac is done with the other page first.
+wait 4
 cra://debug?clearTodayIn=Dark
 expect-log clear today in Dark: pressed
 wait 1.5

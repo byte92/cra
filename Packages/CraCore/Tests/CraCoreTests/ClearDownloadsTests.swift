@@ -64,4 +64,17 @@ struct ClearDownloadsTests {
         settings.downloadsClearedAt = now
         #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings)).downloadsClearedAt == now)
     }
+
+    /// Each Mac's Downloads folder is its own: clearing on one leaves the other's list alone, and another Mac's settings
+    /// don't bring back what was cleared here. An older Cra's or another Mac's time in the sync folder isn't taken either.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/652"))
+    func clearingStaysOnThisMac() {
+        var here = AppSettings(), there = AppSettings()
+        here.downloadsClearedAt = now
+        #expect(here.forSync().downloadsClearedAt == nil)
+        #expect(there.applyingSynced(here).downloadsClearedAt == nil)
+        #expect(here.applyingSynced(there).downloadsClearedAt == now)
+        there.downloadsClearedAt = now.addingTimeInterval(60)
+        #expect(here.applyingSynced(there).downloadsClearedAt == now)
+    }
 }

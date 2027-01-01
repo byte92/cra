@@ -1,2 +1,3 @@
-#2522  Packages/CraCore/Tests/CraCoreTests/SettingsSearchTests.swift::commandFTogglesSearch  f0e3e43d332f
+#2522  Packages/CraCore/Tests/CraCoreTests/SettingsSidebarTests.swift::commandFTogglesSearch  f0e3e43d332f
+#2522  Packages/CraCore/Tests/CraCoreTests/SettingsWindowFrameTests.swift::searchButtonFocusRingFitsInsideTitleBar  139f736e95bb
 #2522  Tests/Scenarios/settings-search-focus-ring.scenario  bffd25133d8a

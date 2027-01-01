@@ -1195,8 +1195,6 @@
 "Set (%@)" = "Configuré (%@)";  // Sources/Cra/UI/Settings/SearchEnginePicker.swift:90
 "That isn't a Kagi session link" = "Ce lien n’est pas un lien de session Kagi";  // Sources/Cra/UI/Settings/SearchEnginePicker.swift:101
 "Copy the private session link from kagi.com ▸ Settings ▸ Account and paste it whole." = "Copiez le lien de session privée dans kagi.com ▸ Settings ▸ Account et collez-le en entier.";  // Sources/Cra/UI/Settings/SearchEnginePicker.swift:102
-"Account & Sync" = "Compte et synchronisation";
-"Search Results" = "Résultats de recherche";
 "Search Settings" = "Rechercher dans les réglages";  // Sources/Cra/UI/Settings/SettingsWindowController.swift:310
 "Search Settings (⌘F)" = "Rechercher dans les réglages (⌘F)";  // Sources/Cra/UI/Settings/SettingsWindowController.swift:326
 "Search every setting" = "Rechercher dans tous les réglages";  // Sources/Cra/UI/Settings/SettingsWindowController.swift:504

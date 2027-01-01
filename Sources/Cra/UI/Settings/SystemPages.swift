@@ -56,35 +56,27 @@ struct SystemAboutPage: View {
                     }
                 } trailing: { EmptyView() }
                 SettingsCardDivider()
-                if SoftwareUpdater.source == .upstream {
-                    // GitHub #476, not in Arc: a version that breaks something stays on New until it's fixed.
-                    SettingsPlainRow("Update channel",
-                                     detail: "New gets each version first. Stable gets it once it has held up.",
-                                     trailing: {
-                                         Picker(L10n.tr("Update channel"), selection: $updater.channel) {
-                                             ForEach(UpdateChannel.allCases, id: \.self) { Text($0.title).tag($0) }
-                                         }
-                                         .labelsHidden().fixedSize()
-                                         .disabled(!updater.isAvailable)
-                                     }) {
-                        // Sparkle never installs an older version: going back to Stable now is a download.
-                        if let stable = updater.olderStable, let diskImage = stable.diskImageURL {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(L10n.tr("Stable is Cra \(stable.version). This Mac stays on Cra \(Self.version) until Stable passes it, or you can install Stable now."))
-                                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                                Button(L10n.tr("Download Cra \(stable.version)")) { actions.openURL(diskImage) }
-                            }
+                // GitHub #476, not in Arc: a version that breaks something stays on New until it's fixed.
+                SettingsPlainRow("Update channel",
+                                 detail: "New gets each version first. Stable gets it once it has held up.",
+                                 trailing: {
+                                     Picker(L10n.tr("Update channel"), selection: $updater.channel) {
+                                         ForEach(UpdateChannel.allCases, id: \.self) { Text($0.title).tag($0) }
+                                     }
+                                     .labelsHidden().fixedSize()
+                                     .disabled(!updater.isAvailable)
+                                 }) {
+                    // Sparkle never installs an older version: going back to Stable now is a download.
+                    if let stable = updater.olderStable, let diskImage = stable.diskImageURL {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(L10n.tr("Stable is Cra \(stable.version). This Mac stays on Cra \(Self.version) until Stable passes it, or you can install Stable now."))
+                                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            Button(L10n.tr("Download Cra \(stable.version)")) { actions.openURL(diskImage) }
                         }
                     }
-                    .onAppear { updater.lookUpStable() }
-                } else {
-                    SettingsCardRow {
-                        Text(L10n.tr("Update channel")).font(.system(size: Design.TypeSize.body))
-                    } trailing: {
-                        Text(SoftwareUpdater.source.rawValue).foregroundStyle(.secondary)
-                    }
-                    .settingsSearchTarget("Update channel")
                 }
+                .onAppear { updater.lookUpStable() }
+                .updateChannelRow(for: SoftwareUpdater.source)
             }
 
             // Cra opening and quitting, past General's default browser, login and restored windows: Arc's General (Warn

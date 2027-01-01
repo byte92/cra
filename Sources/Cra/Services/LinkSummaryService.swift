@@ -270,15 +270,7 @@ final class LinkSummaryService {
     }
 
     private static func respond(_ input: LinkSummaryPrompt.Input, partial: @escaping (LinkSummaryPrompt.Answer?) -> Void) async throws -> LinkSummaryPrompt.Answer? {
-        if MaxRemote.shared.isRemote {
-            guard let client = MaxRemote.shared.client(for: .fiveSecondPreviews) else { return nil }
-            let raw = try await client.complete(instructions: MaxRemotePage.previewInstructions, prompt: input.prompt) { text in
-                if let card = MaxRemotePage.preview(text, partial: true) { partial(card) }
-            }
-            try Task.checkCancellation()
-            guard let answer = MaxRemotePage.preview(raw) else { throw MaxRemoteError.invalidResponse }
-            return answer
-        }
+        if MaxRemote.shared.isRemote { return try await MaxRemotePage.summarize(input, partial: partial) }
         if TidyTabsService.fakeModel {
             let answer = LinkSummaryPrompt.fakeAnswer(content: input.content)
             try await Task.sleep(for: .seconds(0.6))

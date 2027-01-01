@@ -245,18 +245,7 @@ final class ResponsiveTitles {
     /// (CRA_TIDY_FAKE_MODEL=1) answers 0.25 s later, about the Mac's model's median (265 ms), with the title's first
     /// words that fit the characters: at a narrow width that is one word, which leaves the row on its page title.
     static func ask(title: String, characters: Int) async -> String? {
-        if MaxRemote.shared.isRemote {
-            let revision = MaxRemote.shared.revision(for: .responsiveTabTitles)
-            guard let client = MaxRemote.shared.client(for: .responsiveTabTitles),
-                  let input = MaxRemotePage.shortTitleInput(title) else { return nil }
-            let answer = try? await MaxRemoteJSON.field("title", instructions: """
-                Shorten this browser tab title to fit a narrow sidebar. Keep the subject first, in the original language.
-                Drop filler and repeated site names. The title field must contain only the shortened text.
-                """, prompt: ResponsiveTitle.prompt(title: input, characters: characters), client: client)
-            guard !Task.isCancelled, revision == MaxRemote.shared.revision(for: .responsiveTabTitles),
-                  let answer, MaxRemotePage.shortTitleInput(answer) != nil else { return nil }
-            return ResponsiveTitle.clean(answer, title: title)
-        }
+        if MaxRemote.shared.isRemote { return await MaxRemoteTidy.responsiveTitle(title, characters: characters) }
         if TidyTabsService.fakeModel {
             try? await Task.sleep(for: .milliseconds(250))
             var words: [Substring] = []

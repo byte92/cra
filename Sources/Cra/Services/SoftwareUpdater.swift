@@ -46,9 +46,9 @@ final class SoftwareUpdater: NSObject {
 
     /// New or Stable (GitHub #476), each Mac's own, kept beside Sparkle's settings. A change takes effect at the next
     /// check, which Sparkle moves up to a moment from now.
-    var channel = SoftwareUpdater.source == .max ? UpdateChannel.new : UpdateChannel(stored: UserDefaults.standard.string(forKey: Keys.channel)) {
+    var channel = SoftwareUpdater.source.channel(stored: UserDefaults.standard.string(forKey: Keys.channel)) {
         didSet {
-            guard Self.source == .upstream, channel != oldValue else { return }
+            guard Self.source.supportsChannelSelection, channel != oldValue else { return }
             UserDefaults.standard.set(channel.rawValue, forKey: Keys.channel)
             CraLog.note("update channel \(channel.rawValue), feed \(feedURL ?? "none")")
             updater?.resetUpdateCycleAfterShortDelay()
@@ -207,6 +207,7 @@ extension SoftwareUpdater {
     }
 
     static let source: UpdateSource = Bundle.main.object(forInfoDictionaryKey: "CraMaxUpdates") as? Bool == true ? .max : .upstream
+    static let downloadURL = source.downloadURL
 
     private enum Keys {
         static let pendingBuild = "updateSummaryPendingBuild"
@@ -214,14 +215,16 @@ extension SoftwareUpdater {
         static let channel = "updateChannel"
     }
 
+    /// Arc's feed override: a feed URL for testing (e.g. a local appcast).
+    private var feedOverride: String? { ProcessInfo.processInfo.environment["CRA_UPDATE_FEED"] }
+
     private var feedURL: String? {
-        Self.source.feedURL(channel: channel, bundled: Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String,
-                            override: ProcessInfo.processInfo.environment["CRA_UPDATE_FEED"])
+        Self.source.feedURL(channel: channel, bundled: Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String, override: feedOverride)
     }
 
     /// Reads the Stable feed for Settings while this Mac is on Stable.
     func lookUpStable() {
-        guard Self.source == .upstream, channel == .stable, let feed = feedURL, let url = URL(string: feed) else {
+        guard Self.source.supportsChannelSelection, channel == .stable, let feed = feedURL, let url = URL(string: feed) else {
             olderStable = nil
             return
         }
@@ -499,16 +502,16 @@ extension SoftwareUpdater {
     private func openCardRow(_ row: UpdatedCardRow, opened: @escaping @MainActor () -> Void = {}) {
         guard let app else { return }
         let store = app.store
-        let url = row == .whatsNew ? Self.source.releaseNotesURL(from: .whatsNew) : row.url
-        let routed = store.settings.space(forTypedURL: url).flatMap { store.space($0) != nil && !store.isStandalone(space: $0) ? $0 : nil }
+        let row = Self.source.cardLink(for: row)
+        let routed = row.routedSpace(store.settings).flatMap { store.space($0) != nil && !store.isStandalone(space: $0) ? $0 : nil }
         app.unlockSpace(routed ?? app.normalWindow.focusedSpaceID) {
             if let space = routed {
                 let window = app.useNormalWindow(forSpace: space)
-                store.createTab(url: url, in: space, select: true, window: window.windowID)
-                CraLog.note("updated card link: \(url) opens in its route's space \(store.space(space)?.title ?? "?")")
+                store.createTab(url: row.url, in: space, select: true, window: window.windowID)
+                CraLog.note("updated card link: \(row.url) opens in its route's space \(store.space(space)?.title ?? "?")")
             } else {
                 let window = app.useNormalWindow()
-                let tab = store.createTab(url: url, select: true, window: window.windowID)
+                let tab = store.createTab(url: row.url, select: true, window: window.windowID)
                 window.browsers.beginRedirectRouting(for: tab.id, space: store.focusedSpaceID(window: window.windowID))
             }
             opened()
@@ -518,7 +521,7 @@ extension SoftwareUpdater {
 
     func openDownloadPage() {
         dismissWindowAction()
-        if let u = URL(string: Self.source.downloadURL) { NSWorkspace.shared.open(u) }
+        if let u = URL(string: Self.downloadURL) { NSWorkspace.shared.open(u) }
     }
 
     private func showWindow() {

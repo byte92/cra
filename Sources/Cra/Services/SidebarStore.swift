@@ -80,7 +80,12 @@ final class SidebarStore {
             }
             scheduleSettingsSave()
             changedHere()
-            maxSettingsChanged(from: oldValue)
+            if settings.tidyDownloads != oldValue.tidyDownloads { tidyDownloadsChanged(settings.tidyDownloads) }
+            if settings.tidyTabs != oldValue.tidyTabs { tidyTabsChanged(settings.tidyTabs) }
+            if settings.fiveSecondPreviews != oldValue.fiveSecondPreviews { fiveSecondPreviewsChanged(settings.fiveSecondPreviews) }
+            if settings.tidyTabTitles != oldValue.tidyTabTitles { tidyTabTitlesChanged(settings.tidyTabTitles) }
+            if settings.tidyGroupNames != oldValue.tidyGroupNames { tidyGroupNamesChanged(settings.tidyGroupNames) }
+            if settings.notifyMe != oldValue.notifyMe { notifyMeChanged(settings.notifyMe) }
         }
     }
 
@@ -154,9 +159,6 @@ final class SidebarStore {
     @ObservationIgnored var linkGroupChanged: (UUID) -> Void = { _ in }
 
     @ObservationIgnored var tidyGroupNamesChanged: (Bool) -> Void = { _ in }
-
-    @ObservationIgnored var responsiveTitlesChanged: (Bool) -> Void = { _ in }
-    @ObservationIgnored var instantLinksChanged: (Bool) -> Void = { _ in }
 
     /// A tab's page went to another host, with no change to the sidebar's tree: the group the tab is in may now hold tabs
     /// from two sites (GroupAutoColorService, GroupEmojiService).
@@ -343,17 +345,6 @@ private final class SecondaryLoad: @unchecked Sendable {
 }
 
 extension SidebarStore {
-    private func maxSettingsChanged(from oldValue: AppSettings) {
-        if settings.tidyDownloads != oldValue.tidyDownloads { tidyDownloadsChanged(settings.tidyDownloads) }
-        if settings.tidyTabs != oldValue.tidyTabs { tidyTabsChanged(settings.tidyTabs) }
-        if settings.fiveSecondPreviews != oldValue.fiveSecondPreviews { fiveSecondPreviewsChanged(settings.fiveSecondPreviews) }
-        if settings.tidyTabTitles != oldValue.tidyTabTitles { tidyTabTitlesChanged(settings.tidyTabTitles) }
-        if settings.responsiveTabTitles != oldValue.responsiveTabTitles { responsiveTitlesChanged(settings.responsiveTabTitles) }
-        if settings.instantLinks != oldValue.instantLinks { instantLinksChanged(settings.instantLinks) }
-        if settings.tidyGroupNames != oldValue.tidyGroupNames { tidyGroupNamesChanged(settings.tidyGroupNames) }
-        if settings.notifyMe != oldValue.notifyMe { notifyMeChanged(settings.notifyMe) }
-    }
-
     var isSecondaryLoaded: Bool { secondaryLoad == nil }
 
     func whenSecondaryLoaded(_ body: @escaping @MainActor () -> Void) {

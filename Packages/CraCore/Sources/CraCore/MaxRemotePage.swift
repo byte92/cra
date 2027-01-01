@@ -91,6 +91,25 @@ public enum MaxRemotePage {
         .init(url: origin(page.url), title: page.title, text: page.text, wasTruncated: page.wasTruncated)
     }
 
+    /// The endpoint may use another tokenizer. Keep the same bounded estimate for the
+    /// first request and the smaller retry, without probing the Mac's local model.
+    public static func estimatedTokens(instructions: String, prompt: String) async throws -> Int {
+        try Task.checkCancellation()
+        return (instructions.utf8.count + prompt.utf8.count + 2) / 3 + 256
+    }
+
+    @MainActor
+    public static func ask(_ fitted: AskOnPagePrompt.Fitted,
+                           update: @escaping @MainActor (AskOnPage.Draft) -> Void) async throws -> AskOnPage.Draft? {
+        guard let client = MaxRemote.shared.client(for: .askOnPage) else { throw MaxRemoteError.unauthorized }
+        let result = try await client.complete(instructions: instructions(for: fitted), prompt: fitted.prompt,
+                                              history: fitted.turns.map { ($0.question, $0.answer) }) { text in
+            if let snapshot = draft(text, form: fitted.form, partial: true) { update(snapshot) }
+        }
+        try Task.checkCancellation()
+        return draft(result, form: fitted.form)
+    }
+
     public static func instructions(for fitted: AskOnPagePrompt.Fitted) -> String {
         let format: String
         switch fitted.form {
@@ -131,6 +150,18 @@ public enum MaxRemotePage {
         guard let output = try? JSONDecoder().decode(Answer.self, from: data),
               (output.excerpts?.count ?? 0) <= 4, output.answer != nil || (partial && output.excerpts != nil) else { return nil }
         return .init(excerpts: output.excerpts ?? [], answer: output.answer, keyAnswer: output.keyAnswer)
+    }
+
+    @MainActor
+    public static func summarize(_ input: LinkSummaryPrompt.Input,
+                                 partial: @escaping (LinkSummaryPrompt.Answer?) -> Void) async throws -> LinkSummaryPrompt.Answer? {
+        guard let client = MaxRemote.shared.client(for: .fiveSecondPreviews) else { return nil }
+        let raw = try await client.complete(instructions: previewInstructions, prompt: input.prompt) { text in
+            if let card = preview(text, partial: true) { partial(card) }
+        }
+        try Task.checkCancellation()
+        guard let answer = preview(raw) else { throw MaxRemoteError.invalidResponse }
+        return answer
     }
 
     public static let previewInstructions = LinkSummaryPrompt.instructions + """

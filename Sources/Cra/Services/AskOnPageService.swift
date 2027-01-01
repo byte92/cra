@@ -227,12 +227,7 @@ extension AskOnPageService {
         let history = history
         let remote = MaxRemote.shared.isRemote
         let page = remote ? MaxRemotePage.page(page) : page
-        // A compatible endpoint need not share Apple's tokenizer. Use a bounded estimate and
-        // the normal smaller retry on a real context overflow, without probing the Apple model.
-        let countTokens: AskOnPagePrompt.TokenCount = remote ? { instructions, prompt in
-            try Task.checkCancellation()
-            return (instructions.utf8.count + prompt.utf8.count + 2) / 3 + 256
-        } : self.countTokens
+        let countTokens: AskOnPagePrompt.TokenCount = remote ? MaxRemotePage.estimatedTokens : self.countTokens
         let generate = generate, estimated = remote || estimatedTokenCount
         let contextSize = remote ? AskOnPagePrompt.contextTokens : self.contextSize()
         task = Task { [weak self] in
@@ -298,14 +293,8 @@ extension AskOnPageService {
     private static func generateAnswer(_ fitted: AskOnPagePrompt.Fitted,
                                        update: @escaping @MainActor (AskOnPage.Draft) -> Void) async throws -> AskOnPage.Draft {
         guard MaxRemote.shared.isRemote else { return try await AskOnPageLocalModel.stream(fitted, update: update) }
-        guard let client = MaxRemote.shared.client(for: .askOnPage) else { throw Failure.unavailable }
         do {
-            let result = try await client.complete(instructions: MaxRemotePage.instructions(for: fitted), prompt: fitted.prompt,
-                                                   history: fitted.turns.map { ($0.question, $0.answer) }) { text in
-                if let draft = MaxRemotePage.draft(text, form: fitted.form, partial: true) { update(draft) }
-            }
-            try Task.checkCancellation()
-            guard let answer = MaxRemotePage.draft(result, form: fitted.form) else { throw Failure.invalidAnswer }
+            guard let answer = try await MaxRemotePage.ask(fitted, update: update) else { throw Failure.invalidAnswer }
             return answer
         } catch let error as MaxRemoteError {
             switch error {

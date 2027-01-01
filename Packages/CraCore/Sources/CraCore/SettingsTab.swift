@@ -44,9 +44,6 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Keep the name on the member card and in the Window menu. Give Sync a stable label in the sidebar.
-    public var sidebarTitle: String { self == .sync ? L10n.tr("Account & Sync") : title }
-
     /// The pages down the left of the tab, in order; none for a tab that is one page.
     public var pages: [SettingsPage] { SettingsPage.allCases.filter { $0.tab == self } }
 }

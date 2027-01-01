@@ -125,3 +125,16 @@ public final class MaxRemote {
         allows(feature) ? active : nil
     }
 }
+
+extension MaxMasterSwitch {
+    /// Match the switches shown in the pane. The ChatGPT website shortcut participates
+    /// in the original Apple controls but never grants access to a custom endpoint.
+    public static func features(in settings: AppSettings, profile: MaxRemoteProfile) -> [Bool] {
+        let grants = profile.features
+        var states = MaxRemoteFeature.allCases.map {
+            settings[keyPath: $0.setting] && (!profile.isRemote || grants.contains($0))
+        }
+        if !profile.isRemote { states.append(settings.chatGPTInCommandBar) }
+        return states
+    }
+}

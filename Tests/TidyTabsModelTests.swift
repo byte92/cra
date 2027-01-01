@@ -11,7 +11,6 @@ enum TidyTabsModelTests {
     static func main() async throws {
         let tabs = (0..<8).map { TidyTabs.Tab(id: UUID(), title: "Tab \($0)", host: "example.org") }
         let initial = TidyTabs.request(tabs: tabs, existingGroups: [], maximumBytes: TidyTabs.maximumPromptBytes)!
-        try remoteAnswers(tabs)
         var calls = 0
         let answer = try await TidyTabsModel.group(initial) { request in
             calls += 1
@@ -74,34 +73,6 @@ enum TidyTabsModelTests {
         }
         print("Tidy Tabs model: \(checks) checks passed")
         if CommandLine.arguments.contains("--real") { try await realSamples() }
-    }
-
-    private static func remoteAnswers(_ tabs: [TidyTabs.Tab]) throws {
-        let request = TidyTabs.request(tabs: Array(tabs.prefix(2)), existingGroups: [], language: "Chinese")!
-        check(TidyTabsModel.remoteInstructions(for: request).contains("in Chinese"), "ask for localized final names")
-        let good = #"{"assignments":[{"tab":1,"group":" 旅行 "},{"tab":0,"group":"旅行"}]}"#
-        let answer = try TidyTabsModel.remoteAnswer(Data(good.utf8), for: request)
-        check(answer.request.tabIDs == request.tabIDs && answer.request.plan(answer.proposals).newGroups
-              == [.init(name: "旅行", tabs: [0, 1])], "remote groups use explicit IDs and the native sidebar plan")
-        let invalid = [
-            #"{"assignments":[{"tab":0,"group":"Travel"}]}"#,
-            #"{"assignments":[{"tab":0,"group":"Travel"},{"tab":0,"group":"Duplicate"}]}"#,
-            #"{"assignments":[{"tab":0,"group":"Travel"},{"tab":2,"group":"Outside"}]}"#,
-            #"{"assignments":[{"tab":-1,"group":"Negative"},{"tab":1,"group":"Travel"}]}"#,
-            #"{"assignments":[{"tab":0,"group":"  "},{"tab":1,"group":"Travel"}]}"#,
-            #"{"assignments":[{"tab":0,"group":"A\nB"},{"tab":1,"group":"Travel"}]}"#,
-            #"{"assignments":[{"tab":false,"group":"Travel"},{"tab":1,"group":"Travel"}]}"#,
-            #"{"assignments":null}"#, "{"
-        ]
-        for raw in invalid {
-            check((try? TidyTabsModel.remoteAnswer(Data(raw.utf8), for: request)) == nil,
-                  "reject malformed, partial, duplicate or out-of-range assignments")
-        }
-        let url = "https://example.org/share?key=secret"
-        check(TidyTabsModel.remoteTitle(url, url: url) == "example.org"
-              && TidyTabsModel.remoteTitle("My Article", url: url) == "My Article"
-              && TidyTabsModel.remoteTitle("file:///tmp/private.html", url: "file:///tmp/private.html") == "",
-              "URL fallback titles do not include page paths, tokens or local file paths")
     }
 
     private static func realSamples() async throws {

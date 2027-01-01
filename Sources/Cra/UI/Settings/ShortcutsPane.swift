@@ -35,7 +35,7 @@ struct ShortcutsPane: View {
         .padding(.horizontal, 12)
         .padding(.top, SettingsMetrics.paneTop)
         .padding(.bottom, SettingsMetrics.paneBottom)
-        // Keep the shortcuts pane at Arc's width (#2156).
+        // Arc's width, in the middle of the window, which is wider for the tabs with a list of pages (#2156).
         .frame(maxWidth: SettingsMetrics.pageWidth, maxHeight: .infinity, alignment: .topLeading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { ShortcutsDetailProbe.pane = $0 }
         .frame(maxWidth: .infinity)
@@ -270,12 +270,11 @@ struct ShortcutsPane: View {
 
     // MARK: Detail
 
-    /// Four or five full-size caps exceed the detail column. Fit the whole chord without pushing the list sideways.
-    private func keyCaps(_ caps: ShortcutDetailCaps) -> some View {
-        let spacing: CGFloat = 6
-        let width = CGFloat(caps.glyphs.count) * (BigKeyCap.side + spacing) - spacing
-        return GeometryReader { column in
-            HStack(spacing: spacing) {
+    private func detail(_ tab: PinnedTabShortcut?) -> some View {
+        let a = showingTabs ? tab.map(tabAction) : selectedID.flatMap { bindings.action($0) }
+        let caps = ShortcutDetailCaps(selected: a != nil, chord: a?.primary, held: recorder.recording?.held)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
                 ForEach(Array(caps.glyphs.enumerated()), id: \.offset) { index, cap in
                     BigKeyCap(glyph: cap, dim: caps.dimmed, faceStart: faceStart)
                         .onAppear { ShortcutsDetailProbe.set(index, cap) }
@@ -283,19 +282,9 @@ struct ShortcutsPane: View {
                         .onDisappear { ShortcutsDetailProbe.remove(index) }
                 }
             }
-            .fixedSize()
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { ShortcutsDetailProbe.setWidth($0) }
-            .scaleEffect(min(1, column.size.width / width), anchor: .leading)
-        }
-        .frame(height: BigKeyCap.side)
-        .onDisappear { ShortcutsDetailProbe.clear() }
-    }
-
-    private func detail(_ tab: PinnedTabShortcut?) -> some View {
-        let a = showingTabs ? tab.map(tabAction) : selectedID.flatMap { bindings.action($0) }
-        let caps = ShortcutDetailCaps(selected: a != nil, chord: a?.primary, held: recorder.recording?.held)
-        return VStack(alignment: .leading, spacing: 0) {
-            if !caps.glyphs.isEmpty { keyCaps(caps) }
+            .onDisappear { ShortcutsDetailProbe.clear() }
+            .modifier(ShortcutCapsFit(count: caps.glyphs.count))
             Text(tab?.title ?? a.map { L10n.lookup($0.name) } ?? (showingTabs ? L10n.tr("Pinned Tabs & Favorites") : L10n.tr("Custom Shortcuts")))
                 .font(.system(size: Design.TypeSize.rowTitle, weight: .semibold)).lineLimit(2)
                 // With every key let go while recording there are none, and Arc's text moves up to where they were.
@@ -379,7 +368,7 @@ struct ShortcutsPane: View {
     }
 }
 
-/// The big key caps in the detail column and their unscaled width, for `cra://debug?shortcutKeyCaps=` (#2348).
+/// The big key caps `ShortcutsPane` drew in its detail column and their row width, for `cra://debug?shortcutKeyCaps=` (#2348).
 @MainActor
 enum ShortcutsDetailProbe {
     private(set) static var slots: [Int: String] = [:]

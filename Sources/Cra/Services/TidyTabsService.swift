@@ -207,16 +207,12 @@ extension TidyTabsService {
         let remote = MaxRemote.shared.isRemote
         let loose = store.tidyCandidates(sid).prefix(TidyTabs.maximumTabs)
         let tabs = loose.map { item in
-            TidyTabs.Tab(id: item.id, title: TidyTabs.title(of: item), host: item.tab.flatMap { URL(string: $0.url)?.host() } ?? "")
+            let title = TidyTabs.title(of: item)
+            return TidyTabs.Tab(id: item.id, title: remote ? MaxRemoteTidy.title(title, url: item.tab?.url ?? "") : title,
+                                host: item.tab.flatMap { URL(string: $0.url)?.host() } ?? "")
         }
-        // Apply the remote privacy filter after choosing the model's titles, before fitting the prompt.
-        let requestTabs = remote ? zip(tabs, loose).map { tab, item in
-            var filtered = tab
-            filtered.title = TidyTabsModel.remoteTitle(tab.title, url: item.tab?.url ?? "")
-            return filtered
-        } : tabs
         let groups = store.tabGroups(in: sid).map { TidyTabs.ExistingGroup(id: $0.id, name: $0.title ?? "") }
-        guard let request = TidyTabs.request(tabs: requestTabs, existingGroups: groups,
+        guard let request = TidyTabs.request(tabs: tabs, existingGroups: groups,
                                              maximumBytes: remote ? TidyTabs.maximumPromptBytes : TidyTabsModel.promptByteLimit,
                                              listingExistingGroups: remote || TidyTabsModel.listsExistingGroups,
                                              language: LinkGroupNames.language()) else { return nil }
@@ -308,11 +304,8 @@ extension TidyTabsService {
 
     private static func ask(_ request: TidyTabs.Request) async throws -> TidyTabsModel.Answer {
         if MaxRemote.shared.isRemote {
-            guard let client = MaxRemote.shared.client(for: .tidyTabs) else { throw CancellationError() }
-            let raw = try await client.complete(instructions: TidyTabsModel.remoteInstructions(for: request), prompt: request.prompt)
-            try Task.checkCancellation()
-            guard let data = MaxRemoteJSON.object(raw) else { throw MaxRemoteError.invalidResponse }
-            return try TidyTabsModel.remoteAnswer(data, for: request)
+            let result = try await MaxRemoteTidy.group(request)
+            return .init(request: result.request, proposals: result.proposals)
         }
         if fakeModel { return try await fakeAnswer(request) }
         return try await TidyTabsModel.group(request)

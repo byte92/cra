@@ -963,8 +963,6 @@
 "Set (%@)" = "已設定（%@）";
 "That isn't a Kagi session link" = "這不是 Kagi 工作階段連結";
 "Copy the private session link from kagi.com ▸ Settings ▸ Account and paste it whole." = "請從 kagi.com ▸「設定」▸「帳號」拷貝完整的私人工作階段連結並貼上。";
-"Account & Sync" = "帳號與同步";
-"Search Results" = "搜尋結果";
 "Search Settings (⌘F)" = "搜尋設定（⌘F）";
 "Search Settings" = "搜尋設定";
 "Search every setting" = "搜尋所有設定";

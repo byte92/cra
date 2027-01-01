@@ -1,25 +1,5 @@
 import Foundation
 
-/// The Max build has its own signing key and just one feed. A saved Stable preference
-/// or the development appcast override must never switch this copy to a different feed.
-public enum UpdateSource: String, Sendable {
-    case upstream = "crabrowser/cra"
-    case max = "byte92/cra"
-
-    public var downloadURL: String { "https://github.com/\(rawValue)/releases/latest" }
-
-    public func releaseNotesURL(from origin: SiteLinks.Origin) -> String {
-        self == .max ? downloadURL : SiteLinks.tagged("https://crabrowser.app/release-notes", from: origin)
-    }
-
-    public func feedURL(channel: UpdateChannel, bundled: String?, override: String?) -> String? {
-        switch self {
-        case .upstream: return (override ?? bundled).map(channel.feedURL(from:))
-        case .max: return bundled == downloadURL + "/download/appcast.xml" ? bundled : nil
-        }
-    }
-}
-
 /// Which releases a Mac updates to (GitHub #476). New takes each release the day it ships; Stable takes a release
 /// once Victor has promoted it (`scripts/promote.sh`), so a release that breaks something can be left behind.
 /// Each Mac keeps its own choice, next to Sparkle's own settings, and starts on New: it is on a New build already,

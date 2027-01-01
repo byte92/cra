@@ -1,0 +1,7 @@
+# Exercise the upstream layout and the same page routing as the sidebar after a merge.
+env CRA_TEST_SETTINGS_TOOLBAR=1
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+cra://action/settings
+until-log cra://debug?settingsFocus=toolbar settings focus toolbar: responder=window search=[0-9]+,[3-9][0-9]*,22x22 fits=1
+cra://debug?settingsSearch=peek every&pick=1
+expect-log settings search: showed tabs/views, lit Peek at links to other sites in every tab

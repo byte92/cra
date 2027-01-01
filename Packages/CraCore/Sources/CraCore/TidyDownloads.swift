@@ -1,6 +1,6 @@
 import Foundation
 
-/// Arc Max's Tidy Downloads (renameDownloads): a finished
+/// Arc Max's Tidy Downloads (renameDownloads), on the Mac's own Apple Intelligence model: a finished
 /// download gets a short, readable name from its file name, the tab's title and the site (Arc 1.171's
 /// beginRename(…defaultFilename:sourceUrl:webContentsTitle:referrerTitle:)). This decides what the
 /// model is asked and which answers may become a file's name; renaming the file is the app's.
@@ -20,30 +20,18 @@ public enum TidyDownloads {
         }
     }
 
-    /// Short model input, independently bounded from the actual on-disk filename.
+    /// Short local-model input, independently bounded from the actual on-disk filename.
     public struct Request {
         public let file: String
         public let sourceTitle: String
         public let sourceDomain: String
         public let responseLanguage: String
 
-        public init(file: String, source: Source? = nil, downloadURL: String, language: String, remote: Bool = false) {
-            self.file = bounded(remote ? (file as NSString).lastPathComponent : file, characters: 128, bytes: 512)
-            let title = source?.title ?? ""
+        public init(file: String, source: Source? = nil, downloadURL: String, language: String) {
+            self.file = bounded(file, characters: 128, bytes: 512)
+            sourceTitle = source?.title ?? ""
             let url = bounded(source.flatMap { $0.url.isEmpty ? nil : $0.url } ?? downloadURL, characters: 1024, bytes: 2048)
-            if remote {
-                // The browser can show an address as the page title. Never fall back to the
-                // complete address for a local file, data URL or malformed download link.
-                let link = URL(string: url)
-                let web = ["http", "https"].contains(link?.scheme?.lowercased() ?? "")
-                sourceDomain = web ? bounded(link?.host?.lowercased() ?? "", characters: 253, bytes: 1_024) : ""
-                let lower = title.lowercased()
-                let address = title == url || title.hasPrefix("/") || ["file:", "blob:", "data:", "://"].contains(where: lower.contains)
-                sourceTitle = web && !address ? title : ""
-            } else {
-                sourceTitle = title
-                sourceDomain = bounded(URL(string: url)?.host?.lowercased() ?? url, characters: 512, bytes: 1024)
-            }
+            sourceDomain = bounded(URL(string: url)?.host?.lowercased() ?? url, characters: 512, bytes: 1024)
             let language = bounded(language, characters: 64, bytes: 128)
             responseLanguage = language.isEmpty ? "English" : language
         }
@@ -86,17 +74,6 @@ public enum TidyDownloads {
     /// line breaks or control characters (`bounded`), so a name or title can't add a line of its own.
     public static func prompt(_ request: Request) -> String {
         "Original filename: '\(request.file)'\nSource tab title: '\(request.sourceTitle)'\nSource domain: '\(request.sourceDomain)'"
-    }
-
-    /// A remote answer must be a single leaf name before the ordinary extension, length and
-    /// collision checks. Reject path separators and invisible controls rather than fixing them up.
-    public static func remoteName(_ data: Data) -> String? {
-        struct Answer: Decodable { var newName: String }
-        guard data.count <= 4_096, let name = try? JSONDecoder().decode(Answer.self, from: data).newName,
-              !name.isEmpty, name.utf8.count <= 255,
-              name.rangeOfCharacter(from: CharacterSet(charactersIn: "/:\\").union(.controlCharacters).union(.newlines)) == nil,
-              !name.trimmingCharacters(in: .whitespaces).hasPrefix(".") else { return nil }
-        return name
     }
 
     /// Arc ends its instructions with the language to answer in. A French Mac's end in French with two examples answered
@@ -147,7 +124,7 @@ public enum TidyDownloads {
 
     /// The model's answer as a file name in the same folder, or nil when it isn't usable: empty,
     /// hidden (".…"), the same name, or with path characters. The original extension stays.
-    public static func clean(_ answer: String, original: String, remote: Bool = false) -> String? {
+    public static func clean(_ answer: String, original: String) -> String? {
         var s = answer.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
         s = s.trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: "\"'“”‘’`")))
         s = s.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
@@ -164,8 +141,6 @@ public enum TidyDownloads {
         guard !s.isEmpty, !s.hasPrefix(".") else { return nil }
         s += original.lastIndex(of: ".").map { String(original[$0...]) } ?? ""
         guard s.count <= maximumLength, s != original else { return nil }
-        // An extensionless file must stay extensionless, including with a double suffix in the reply.
-        if remote, (s as NSString).pathExtension != (original as NSString).pathExtension { return nil }
         return s
     }
 
@@ -183,7 +158,7 @@ public enum TidyDownloads {
     }
 
     /// Bound before normalization; whole graphemes retain ZWJ/ZWNJ and cannot bypass byte caps.
-    private static func bounded(_ value: String, characters: Int, bytes: Int) -> String {
+    static func bounded(_ value: String, characters: Int, bytes: Int) -> String {
         var prefix = "", size = 0, length = 0
         for character in value {
             let count = String(character).utf8.count

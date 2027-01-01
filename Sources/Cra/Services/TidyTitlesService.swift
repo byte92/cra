@@ -101,7 +101,7 @@ extension TidyTitlesService {
               !item.isEmptyTab, store.isPinned(id) else { return }
         let shown = TidyTitleRules.arc.tidy(item.displayTitle, url: tab.url)
         let revision = MaxRemote.shared.revision
-        let title = MaxRemote.shared.isRemote ? TidyTabsModel.remoteTitle(item.displayTitle, url: tab.url) : item.displayTitle
+        let title = MaxRemote.shared.isRemote ? MaxRemoteTidy.title(item.displayTitle, url: tab.url) : item.displayTitle
         guard !title.isEmpty else { return }
         let url = tab.url
         let language = Locale.preferredLanguages.first.flatMap {
@@ -178,11 +178,7 @@ extension TidyTitlesService {
     static func ask(title: String, url: String, language: String,
                     respond: @escaping @MainActor (String, String, Int) async throws -> TidyTitles.Answer = { instructions, prompt, limit in
                         if MaxRemote.shared.isRemote {
-                            guard let client = MaxRemote.shared.client(for: .tidyTabTitles) else { throw CancellationError() }
-                            let raw = try await client.complete(instructions: TidyTitlesModel.remoteInstructions(instructions), prompt: prompt)
-                            try Task.checkCancellation()
-                            guard let data = MaxRemoteJSON.object(raw) else { throw MaxRemoteError.invalidResponse }
-                            return try TidyTitlesModel.remoteAnswer(data)
+                            return try await MaxRemoteTidy.rewriteTitle(instructions: instructions, prompt: prompt)
                         }
                         return try await TidyTitlesModel.respond(instructions: instructions, prompt: prompt, responseLimit: limit)
                     }) async -> TidyTitles.Answer? {

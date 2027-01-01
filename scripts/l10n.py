@@ -770,9 +770,20 @@ def coverage(found, translated, platform):
     return done / len(wanted), done, len(wanted)
 
 
+def string_tables(code):
+    """Read both tables shipped in each .lproj, just like L10nCatalog.load."""
+    for name in ("Localizable.strings", "Max.strings"):
+        path = os.path.join(L10N, f"{code}.lproj", name)
+        if os.path.exists(path):
+            yield path
+
+
+def language_entries(code):
+    return [entry for path in string_tables(code) for entry in read_strings(path)[0]]
+
+
 def translated_keys(code):
-    entries, _ = read_strings(os.path.join(L10N, f"{code}.lproj", "Localizable.strings")) \
-        if os.path.exists(os.path.join(L10N, f"{code}.lproj", "Localizable.strings")) else ([], [])
+    entries = language_entries(code)
     plurals, _ = plural_keys(os.path.join(L10N, f"{code}.lproj", "Localizable.stringsdict"))
     return {k for k, v, _ in entries if fits(v, k)} | {k for k, v in plurals.items() if plural_problem(v) is None}
 
@@ -825,14 +836,13 @@ def check():
     known = set(found)
     for code in languages():
         folder = os.path.join(L10N, f"{code}.lproj")
-        strings = os.path.join(folder, "Localizable.strings")
-        if os.path.exists(strings):
+        for strings in string_tables(code):
             entries, errs = read_strings(strings)
             errors += errs
             seen = {}
             stale = 0
             for key, value, line in entries:
-                where = f"resources/l10n/{code}.lproj/Localizable.strings:{line}"
+                where = f"resources/l10n/{code}.lproj/{os.path.basename(strings)}:{line}"
                 if key in seen:
                     errors.append(f"{where}: {key!r} again (first on line {seen[key]})")
                 seen[key] = line
@@ -884,8 +894,7 @@ def status(code=None):
     missing = [k for k in found.values() if k.text not in t]
     for k in missing:
         print(f"{k.text!r}  ({', '.join(sorted(k.platforms))}; {k.places[0]})")
-    entries, _ = read_strings(os.path.join(L10N, f"{code}.lproj", "Localizable.strings")) \
-        if os.path.exists(os.path.join(L10N, f"{code}.lproj", "Localizable.strings")) else ([], [])
+    entries = language_entries(code)
     stale = [k for k, _, _ in entries if k not in found and not k.startswith("trigger.")]
     if stale:
         print(f"\n{len(stale)} translations for text Cra no longer has:")
@@ -904,7 +913,7 @@ def update(code):
     existing = read_text(path) if os.path.exists(path) else \
         f"/* Cra in {code} (Discussion #240). Translate the commented lines below: remove the // and write the\n" \
         "   translation between the second pair of quotes. Keep %@ (or %1$@, %2$@ to change their order) and %%. */\n"
-    have = {k for k, _, _ in read_strings(path)[0]} if os.path.exists(path) else set()
+    have = {k for k, _, _ in language_entries(code)}
     # Lines already waiting, commented out, aren't added twice.
     waiting = set(unescape_strings(m.group(1)) for m in re.finditer(r'^//\s*"((?:[^"\\]|\\.)*)"\s*=', existing, re.M))
     found = keys()

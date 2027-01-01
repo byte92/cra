@@ -312,7 +312,7 @@ private struct ReleaseNotesView: View {
     private func loadChanges() async {
         guard release.notesHTML?.isEmpty != false else { return }
         struct Notes: Decodable { let body: String }
-        guard SoftwareUpdater.source == .upstream, let url = UpdateChangelog.url(version: release.version),
+        guard let url = SoftwareUpdater.source.changelogURL(version: release.version),
               let (data, response) = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 10)),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let notes = try? JSONDecoder().decode(Notes.self, from: data) else {

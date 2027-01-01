@@ -51,7 +51,11 @@ public struct L10nCatalog: @unchecked Sendable {
         if language == pseudoLanguage { return L10nCatalog(language: language, strings: [:], englishPluralBundle: englishPlurals) }
         guard language != "en" else { return L10nCatalog(language: "en", strings: [:], englishPluralBundle: englishPlurals) }
         let lproj = folder.appendingPathComponent("\(language).lproj")
-        let strings = (NSDictionary(contentsOf: lproj.appendingPathComponent("Localizable.strings")) as? [String: String]) ?? [:]
+        var strings = (NSDictionary(contentsOf: lproj.appendingPathComponent("Localizable.strings")) as? [String: String]) ?? [:]
+        // Max contributes extra keys. If upstream later translates one, prefer that translation.
+        if let extra = NSDictionary(contentsOf: lproj.appendingPathComponent("Max.strings")) as? [String: String] {
+            strings.merge(extra) { upstream, _ in upstream }
+        }
         return L10nCatalog(language: language, strings: strings, pluralBundle: Bundle(url: lproj), englishPluralBundle: englishPlurals)
     }
 

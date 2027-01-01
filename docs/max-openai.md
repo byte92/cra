@@ -73,4 +73,13 @@ scripts/test-page-watch.sh
 
 这些脚本用虚构数据和本机临时模拟接口覆盖 11 项功能，包括流式回答、引用、重试、下载撤销、网页监控的各个判断步骤和取消授权。无需真实密钥。
 
+## 合入 main 时如何维护定制功能
+
+- 设置菜单和搜索框在 \`SettingsSidebarLayout.swift\`，账户标题、搜索关键词和快捷键在 CraCore 的 \`SettingsSidebar.swift\`。菜单直接使用上游的 \`SettingsTab\` 和页面列表。上游新增页面时，先确认侧栏能否自动显示，再补充必要的导航逻辑。
+- Max 的开关绑定、授权与提示在 \`MaxFeatureControls.swift\`。新增模型功能时，分别检查本机模式和远程授权，避免把新开关自动授权给已有接口。远程请求和响应校验放在 CraCore 的 \`MaxRemote*.swift\`，服务保留发送前及应用结果前的权限、取消与状态检查。
+- 启动与配置变更由 \`MaxRemoteLifecycle.swift\` 处理。更新源和设置页展示分别在 \`UpdateSource.swift\` 和 \`MaxUpdateChannel.swift\`。合并更新器改动时，确认 Max 仍只接受本仓库的更新地址。
+- 定制翻译写入对应语言目录的 \`Max.strings\`。上游 \`Localizable.strings\` 新增同名翻译时优先使用上游版本，可删除重复的定制条目。
+
+设置页默认使用侧栏。合入设置相关改动后，可用 \`scripts/scenario.sh settings-sidebar-navigation\` 检查侧栏操作，再用 \`scripts/scenario.sh settings-toolbar-compatibility\` 检查上游工具栏和搜索跳转。后者只在隔离的测试实例中启用 \`CRA_TEST_SETTINGS_TOOLBAR=1\`。
+
 实现参考了 [gwsbhqt 的上游 PR #1143](https://github.com/crabrowser/cra/pull/1143)。该提案只接受本机接口。本分支允许用户明确选择远程 HTTPS 服务。

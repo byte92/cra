@@ -478,8 +478,6 @@
 "Purple" = "パープル";
 
 /* Settings: its window and the names of its pages */
-"Account & Sync" = "アカウントと同期";
-"Search Results" = "検索結果";
 "Search Settings" = "設定を検索";
 "Search Settings (⌘F)" = "設定を検索（⌘F）";
 "Clear search" = "検索をクリア";

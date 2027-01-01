@@ -673,8 +673,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         kind = self.headers.get("Content-Type")
-        # The install check-in is three short fields: logged whole, so a scenario can expect its id.
-        shown = " " + " ".join(body.decode("utf-8", "replace").split()) if self.path.endswith("/checkin") else ""
+        # The install check-in is three short fields: logged whole, so a scenario can expect its id. Chromium's updater
+        # posts to it too (widevine-first-install), with a query.
+        shown = " " + " ".join(body.decode("utf-8", "replace").split()) if self.path.split("?")[0].endswith("/checkin") else ""
         print(f"POST {self.path} {len(body)} bytes {kind}{shown}", flush=True)
         # /echo: a form that posts and gets a page back (an order, a search), the page a reload asks about.
         if self.path.startswith("/echo"):

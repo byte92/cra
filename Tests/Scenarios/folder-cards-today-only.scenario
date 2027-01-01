@@ -25,7 +25,7 @@ expect-log group icons on: Project=folder, Docs=folder, Trip=globe$
 
 # The menus: Arc's on a pinned folder and a pinned tab, Dia's on a group and a tab in Today.
 cra://debug?folderMenu=1&label=pinned
-expect-log folder menu pinned: Open All in New Tabs\|──\|Change Icon…\|Rename…\|New Folder Inside\|Icon Color ▸\|──\|Share Folder…[^|]*\|Duplicate\|Move to ▸\|──\|Delete Folder \(archives tabs\)$
+expect-log folder menu pinned: Open All in New Tabs\|──\|Change Icon…\|Rename…\|New Folder Inside\|Turn “[^|]*” into Space\|Icon Color ▸\|──\|Share Folder…[^|]*\|Duplicate\|Move to ▸\|──\|Delete Folder \(archives tabs\)$
 cra://debug?folderMenu=3&label=today
 expect-log folder menu today: Colors [^|]*ring=red x=red\|──\|Rename…\|Change Icon…\|──\|Pin\|──\|New Tab in Group\|New Group\|──\|.*\|Share Group…[^|]*\|Move to ▸\|──\|Close$
 cra://debug?tabMenu=3&label=mail

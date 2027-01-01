@@ -68,7 +68,14 @@ Settings ▸ General ▸ Sync keeps `sidebar.json`, `settings.json` (minus each 
 (`Documents/Cra` in the app's iCloud Documents container; docs/release.md says how the signed
 build gets the entitlement) or through a folder a file provider syncs: `SettingsSyncService`
 writes them with a `manifest.json` into a `Cra` folder there and applies a newer bundle another
-Mac wrote (`SettingsSync` in CraCore decides). A file still downloading is waited for; files
+Mac wrote (`SettingsSync` in CraCore decides). **Sync settings** there is on by
+default. Off on one Mac, that Mac keeps its own settings while spaces, tabs, shortcuts and easels still sync (#3310):
+its `sync.json` holds the exact bytes of the last shared `settings.json`, and a write of sidebar data never puts this
+Mac's settings there. A folder that lost its `settings.json`, or holds a broken one, gets those bytes back after the
+usual wait, so sync goes on with every Mac keeping its own; one that reads stands. Turning the switch on again takes
+the shared settings first, so this Mac's own aren't published. Export still writes this Mac's settings and Import
+still applies the bundle picked.
+A file still downloading is waited for; files
 from different writes (hashes that don't match the manifest, #378) are waited for one to two
 minutes (`SyncMixWait`), then the Mac writes a whole bundle again; a file the manifest names that
 is gone with no placeholder is put right the same way, after one minute on the Mac that wrote the
@@ -233,7 +240,8 @@ what one look costs (one claim on the file coordinator, about a millisecond) is 
   undo is waiting. No Chromium or windows.
 - `scripts/test-tidy-tabs.sh`: Tidy Tabs' service on the real `SidebarStore` with a scripted
   model: the broom's minimum run, cancellation when the setting goes off or the space goes away,
-  a failed run hiding Tidy like Arc's, undo. `scripts/test-tidy-tabs-model.sh` checks the
+  a failed run hiding Tidy like Arc's, undo, and `AutomaticTidyService` (Tidy new tabs automatically): what starts a
+  run, what it waits for and what it leaves alone. `scripts/test-tidy-tabs-model.sh` checks the
   on-device adapter's context fitting; `--real` also asks the Mac's own model (needs Apple
   Intelligence) and prints its groups.
 - `scripts/test-tidy-titles.sh`: Tidy Tab Titles' service on the real `SidebarStore` with a

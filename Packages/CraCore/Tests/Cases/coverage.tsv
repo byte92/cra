@@ -177,6 +177,8 @@ FloatingSidebarUnderSheet.swift	SheetBeginning.current	SidebarAskedSheet is a pr
 FloatingSidebarUnderSheet.swift	SheetBeginning.hanging(_:_:)	SidebarAskedSheet is a protocol
 FloatingSidebarUnderSheet.swift	SidebarAskedSheet.askedFromSidebar	asked for by a protocol
 FolderIconSuggestion.swift	FolderIconSuggestion.candidates(keywords:catalog:)	OperatingSystemVersion has no written form here
+FolderIntoSpace.swift	FolderIntoSpace.menuTitle(_:)	FolderIntoSpace.Plan has no public initializer
+FolderIntoSpace.swift	FolderIntoSpace.plan(_:cards:item:)	new: not looked at yet
 FolderPreviewEntry.swift	FolderPreviewEntry.isSplit	FolderPreviewEntry has no public initializer
 FolderPreviewEntry.swift	FolderPreviewEntry.lastVisit	FolderPreviewEntry has no public initializer
 FolderPreviewEntry.swift	FolderPreviewEntry.matches(_:)	FolderPreviewEntry has no public initializer
@@ -402,8 +404,8 @@ MCPReplProcess.swift	MCPReplProcess.sampleFootprintBytes()	MCPReplProcess is a c
 MCPReplProcess.swift	MCPReplProcess.sendKill()	MCPReplProcess is a class
 MCPReplProcess.swift	MCPReplProcess.start()	MCPReplProcess is a class
 MCPReplProcess.swift	MCPReplProcess.tryBeginCommit()	MCPReplProcess is a class
-MCPReplay.swift	MCPReplay.payload(status:)	new: not looked at yet
-MCPReplay.swift	MCPReplay.socketScript()	new: not looked at yet
+MCPReplay.swift	MCPReplay.payload(status:)	no input it takes was found
+MCPReplay.swift	MCPReplay.socketScript()	no input it takes was found
 MCPRequestURLMap.swift	MCPRequestURLMap.subscript(_:)	a subscript of a class
 MCPScreenshot.swift	MCPScreenshot.captureGuarded(expectedDocument:currentDocument:expectedViewport:currentViewport:capture:onCaptureFailure:finish:)	waits for something (async)
 MCPScreenshot.swift	MCPScreenshot.plan(rect:dpr:options:)	Result has no written form here
@@ -558,6 +560,7 @@ ScrollGestureAxis.swift	ScrollGestureAxis.route(phase:momentum:dx:dy:)	ScrollGes
 SecureDNS.swift	SecureDNSProvider.id	SecureDNSProvider has no public initializer
 SelectionTranslation.swift	SelectionTranslation.Answer.note(locale:)	Locale has no written form here
 SelectionTranslation.swift	SelectionTranslation.route(detected:target:)	waits or works in the background
+SettingsMerge.swift	SettingsMerge.copySnapshot(local:remote:remoteData:)	new: not looked at yet
 SettingsTabBarLook.swift	SettingsTabBarLook.readout	SettingsTabBarLook has no public initializer
 SharedExtensions.swift	SharedExtensions.Share.encode(to:)	Encoder has no written form here
 SharedExtensions.swift	SharedExtensions.encode(to:)	Encoder has no written form here
@@ -597,6 +600,7 @@ SpaceColorPresets.swift	SpaceColorPresets.Page.wheel	SpaceColorPresets.Page has 
 SpaceHeaderLook.swift	SpaceHeaderLook.click(clickCount:onName:firstClickToggled:)	reads or writes files
 SpaceThemeVariants.swift	SpaceThemeVariants.applyEditorPreview(_:previousAppearance:appearance:preview:applyAppearance:)	answers nothing
 SplitPaneSwap.swift	SplitSnapTick.offer(snapped:)	SplitSnapTick shows none of what it holds
+SyncState.swift	SyncState.automaticallySyncsPreferences	new: not looked at yet
 TabCustomIcon.swift	TabCustomIcon.followsTheme(key:isOneColor:)	new: not looked at yet
 TabRenameDialog.swift	TabRenameDialog.folderOutcome(_:shown:fallback:)	reads or writes files
 TabRenameDialog.swift	TabRenameDialog.outcome(_:shown:hasOwnName:)	reads or writes files

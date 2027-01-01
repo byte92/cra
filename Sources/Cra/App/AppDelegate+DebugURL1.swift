@@ -552,6 +552,16 @@ extension AppDelegate {
         // rowCloses=<label>: "row closes <label>: <address> minus "Close and Keep Pinned" | …", the button under the pointer
         // at each shown tab row's end (SidebarClose: minus keeps a pinned tab, xmark archives).
         if let label = dict["rowCloses"] { CraLog.note(main.rowClosesReadout(label, press: dict["press"])); return true }
+        // rowClosePress=<text in its address>[&keys=<modifier bits>]: a click on that button of the hovered row
+        // (tabHoverCardRow), through the app's event queue, with those keys held.
+        if let part = dict["rowClosePress"] {
+            guard let row = main.debugTabRow(part), let at = row.debugClosePoint, let w = row.window else {
+                CraLog.note("row close press: no button at \(part)")
+                return true
+            }
+            TestGesture.click(at: at, in: w, modifiers: NSEvent.ModifierFlags(rawValue: dict["keys"].flatMap(UInt.init) ?? 0))
+            return true
+        }
         // rowAgentMark=<label>&row=<text in its address>: the ring or tint on an agent tab's row (Mark in the sidebar).
         if let label = dict["rowAgentMark"], let part = dict["row"] { CraLog.note(main.rowAgentMarkReadout(label, row: part)); return true }
         // containers=<label>: the tab containers there are, whether the list is the person's own (saved in sidebar.json)

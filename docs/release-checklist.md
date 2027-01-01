@@ -8,6 +8,10 @@ waiting for a hook or a move into CraCore before a test can pin them.
 Before tagging a release, run through the checks for every area the release touched, on the
 built release app with a test profile. Note anything that fails in the release's issue or PR.
 
+Arc for Mac stopped working on 22 December 2026. Where a check says to put Cra next to Arc, use the
+measurements in [arc-reverse-engineering.md](arc-reverse-engineering.md) and saved captures instead. Arc
+Search on iPhone still opens, so those checks stand.
+
 ## Manual checks
 
 ### Speed

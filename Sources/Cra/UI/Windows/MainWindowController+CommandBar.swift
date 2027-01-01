@@ -616,6 +616,8 @@ extension MainWindowController {
                 return
             }
             CraLog.note("background tab toast clicked: \(self.store.item(tab)?.tab?.url ?? "")")
+            // Its work is done: don't leave the toast covering the tab the user just opened.
+            self.toast.dismiss()
             self.store.selectTab(tab, window: self.windowID)
         }
     }

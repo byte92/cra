@@ -263,6 +263,8 @@ protocol BrowserManagerDelegate: AnyObject {
     func browserManager(videoSpaceCloses tabID: UUID, pageStays: Bool)
     /// Arc's toast for what a page took (its full screen, the pointer): ExclusiveAccessNotice.
     func browserManager(exclusiveAccessToast toast: ExclusiveAccessNotice.Toast, tabID: UUID)
+    /// The page menu in `tabID` copied a link (#3156).
+    func browserManager(copiedLinkIn tabID: UUID)
     func browserManagerDevToolsHost(for tabID: UUID) -> NSView?
     /// A DevTools pane appeared or closed; the shell decides whether to show the dock.
     func browserManagerDevToolsChanged()
@@ -329,6 +331,7 @@ protocol BrowserManagerDelegate: AnyObject {
 extension BrowserManagerDelegate {
     func browserManagerMovesToLittleWindow(_ tabID: UUID, url: String, space: UUID, activate: Bool) {}
     func browserManagerUnlocks(_ space: UUID, then: @escaping @MainActor () -> Void) {}
+    func browserManager(copiedLinkIn tabID: UUID) {}
     func browserManager(findPageLoaded tabID: UUID) {}
     func browserManager(findPageLeft tabID: UUID) {}
     func browserManagerDidLoadFormPage(_ browser: CraBrowser) {}
@@ -3699,6 +3702,11 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         let toast = notices.update(notice, force: force, inLittleWindow: false)
         exclusiveAccessNotices[id] = notice == .none ? nil : notices
         if let toast { delegate?.browserManager(exclusiveAccessToast: toast, tabID: id) }
+    }
+
+    func browserCopiedLink(_ browser: CraBrowser) {
+        guard let id = tabID(of: browser) else { return }
+        delegate?.browserManager(copiedLinkIn: id)
     }
 
     func browser(_ browser: CraBrowser, requestsNewTabWithURL url: String, inBackground background: Bool) {

@@ -2049,6 +2049,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
     }
 
+    /// Copy Link Address in a page's menu: Cra's toast, where Chromium showed its own (#3156).
+    func browserManager(copiedLinkIn tabID: UUID) { showToast(L10n.tr("Copied Link")) }
+
     /// Arc's toast for what the page took: "To exit full screen, press ⎋." or "Your cursor is hidden…", over
     /// the page it is about (docs/web-features.md). In the middle of going full screen it waits for the window.
     func browserManager(exclusiveAccessToast toast: ExclusiveAccessNotice.Toast, tabID: UUID) {

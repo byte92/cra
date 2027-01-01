@@ -190,6 +190,9 @@ CRA_EXPORT @interface CraSSLStatus : NSObject
 /// opens the pane once Chromium's call has returned.
 - (BOOL)browser:(CraBrowser *)browser opensSplitForDownloadURL:(NSString *)url
   clickModifiers:(NSUInteger)clickModifiers clickAge:(NSTimeInterval)clickAge;
+/// The page's context menu copied a link: Copy Link Address, or Copy Link to Highlight (#3156). Chromium copies it;
+/// its own "Link copied" toast is off (runMessageLoop's --disable-features), so the app says so in its own.
+- (void)browserCopiedLink:(CraBrowser *)browser;
 /// The page's context menu on an image: Capture Image… at `point` (page points from the top
 /// left). Without it the menu has no such item.
 - (void)browser:(CraBrowser *)browser requestsCaptureOfImageAt:(NSPoint)point;

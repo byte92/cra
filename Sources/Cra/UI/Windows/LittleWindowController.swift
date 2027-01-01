@@ -1441,6 +1441,12 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         showToast(toast.text)
     }
 
+    /// Copy Link Address in this window's page menu (#3156).
+    func browserCopiedLink(_ browser: CraBrowser) {
+        guard browser === self.browser else { return }
+        showToast(L10n.tr("Copied Link"))
+    }
+
     /// A target=_blank link in a Little Window loads in it, rather than one more Little Window each time
     /// (LittleWindowLinks, #599). In a Peek, it leaves the Peek for a tab (PeekTrigger.leavesPeek, #202). A Shift-clicked
     /// link opens in a new window from either, as in Arc 1.178 (WindowLinkClick, #1771); it loaded in the window.

@@ -2480,6 +2480,14 @@ bool PageMenuCommand(content::WebContents* contents, const content::ContextMenuP
       }
       g_view_source_handler(page, NS(command == IDC_VIEW_SOURCE ? params.page_url.spec() : params.frame_url.spec()));
       return true;
+    // Chrome copies the link; the app shows its own toast for it (#3156).
+    case IDC_CONTENT_CONTEXT_COPYLINKLOCATION:
+    case IDC_CONTENT_CONTEXT_COPYLINKTOTEXT:
+      if ([delegate respondsToSelector:@selector(browserCopiedLink:)]) {
+        [delegate browserCopiedLink:page];
+      }
+      [page makeChromeActiveTab];
+      return false;
     // Inspect: Cra's DevTools, docked in the card, on that element.
     case IDC_CONTENT_CONTEXT_INSPECTELEMENT:
       [page showDevToolsInspectingPoint:NSMakePoint(params.x, params.y)];
@@ -6223,7 +6231,9 @@ class HeldTaskRunner : public base::TaskRunner {
   args.push_back("--disable-blink-features=AutomationControlled");
   std::string disabled =
       // Like Arc, copy images without showing Chrome's confirmation toast (#2058).
-      "ImageCopiedToast,"
+      "ImageCopiedToast,VideoFrameCopiedToast,"
+      // Cra has one toast design: it says "Copied Link" itself (browserCopiedLink:, #3156).
+      "LinkCopiedToast,LinkToHighlightCopiedToast,"
       "WebUIOmniboxPopup,WebUIOmniboxAimPopup,AutofillAiWalletPrivatePasses,"
       "ScalableFrameEviction,OptimizationHints,PreloadingHeuristicsMLModel,HistoryEmbeddings,Glic,LensOverlay,"
       // Cra does not upload UMA, segmentation, or HangWatcher crash dumps; leaves RendererHangWatcher on.

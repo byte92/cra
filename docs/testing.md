@@ -260,7 +260,7 @@ icons (22 Nov 2026). A fixture change (`Tests/Fixtures/Arc`, imports) or a drawi
 
 A reference is Cra's own drawing, so it can only be as right as Cra was when it was recorded.
 Before recording one again (`CRA_SNAPSHOT_RECORD=1 scripts/scenario.sh component-snapshots`),
-compare that view with Arc 1:1 on screen, and put both in the PR.
+compare that view with the Arc measurements and pictures we have (Arc itself no longer runs), and put both in the PR.
 
 ## Nightly
 

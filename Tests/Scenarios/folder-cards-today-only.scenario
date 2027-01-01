@@ -109,12 +109,10 @@ cra://action/settings
 wait 1
 cra://debug?settingsPane=design/sidebar
 wait 1
-cra://debug?settingsRows=on&find=Open folders on cards|Cards in Today only
-expect-log settings rows on: Open folders on cards=shown, Cards in Today only=shown$
+until-log cra://debug?settingsRows=on&find=Open%20folders%20on%20cards|Cards%20in%20Today%20only settings rows on: Open folders on cards=shown, Cards in Today only=shown$
 cra://debug?folderCardsOn=0
 wait 1
-cra://debug?settingsRows=off&find=Open folders on cards|Cards in Today only
-expect-log settings rows off: Open folders on cards=shown, Cards in Today only=hidden$
+until-log cra://debug?settingsRows=off&find=Open%20folders%20on%20cards|Cards%20in%20Today%20only settings rows off: Open folders on cards=shown, Cards in Today only=hidden$
 
 # Off, every folder is Arc's; on again, Cards in Today only is as it was, after a relaunch too; without it all are on cards.
 cra://debug?folderCards=off

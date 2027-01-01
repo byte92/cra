@@ -1636,7 +1636,7 @@ collect_crash_reports "$HOME/Library/Logs/DiagnosticReports" "$STARTED" "$OUT" "
 AGAIN=""
 if [ "${CRA_FILM_TRY:-1}" -lt 3 ] && [ ${#PROBLEMS[@]} -gt 0 ]; then
   if films_with_holes "${PROBLEMS[@]}"; then AGAIN="a film with pictures missing"
-  elif another_space "$DATA"/cra*.log; then AGAIN="another Space was in front as Cra started"; sleep "${CRA_SPACE_WAIT:-30}"; fi
+  elif another_space "$DATA" "${PROBLEMS[@]}"; then AGAIN="another Space was in front as Cra started"; sleep "${CRA_SPACE_WAIT:-30}"; fi
 fi
 if [ -n "$AGAIN" ]; then
   echo "$NAME: $AGAIN, again (run $((${CRA_FILM_TRY:-1} + 1)) of 3)"

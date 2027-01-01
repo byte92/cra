@@ -49,9 +49,16 @@ films_with_holes "film d: it takes 1.50 times as long: 300 ms, was 200 [a damage
 ! films_with_holes "$hole" "film b: it takes 2.00 times as long: 300 ms, was 150" || fail "a slower movement beside a hole runs again"
 ! films_with_holes "film a: the reference leaps from 0.1 to 0.9" || fail "a reference with a hole runs again"
 ! films_with_holes "motions: not started: X" || fail "a missing animation runs again"
-printf '%s\n' '2027-01-01 14:19:36.766 launch shimmer: main0 not on screen, none' > "$T/away.log"
-printf '%s\n' '2027-01-01 14:19:36.766 launch shimmer: main0 plays over 1200x800, 0.40 s, top=1' > "$T/front.log"
-another_space "$T/away.log" "$T/front.log" || fail "a run behind another Space isn't taken again"
-! another_space "$T/front.log" || fail "a run on the Space in front is taken for one behind another"
-! another_space "$T/no.log" || fail "a run without a log is taken for one behind another Space"
+mkdir -p "$T/away" "$T/front" "$T/none"
+printf '%s\n' '2027-01-01 14:19:36.766 launch shimmer: main0 not on screen, none' > "$T/away/cra.log"
+printf '%s\n' '2027-01-01 14:19:36.766 launch shimmer: main0 plays over 1200x800, 0.40 s, top=1' > "$T/front/cra.log"
+still="motions: not started: NSView position.y 400 ms keyframes 25 linear" card="no log line matching: tab hover card one: 168x91"
+another_space "$T/away" "$still" "$card" || fail "a run behind another Space isn't taken again"
+! another_space "$T/front" "$still" || fail "a run on the Space in front is taken for one behind another"
+! another_space "$T/none" "$still" || fail "a run without a log is taken for one behind another Space"
+! another_space "$T/away" || fail "a run with nothing wrong is taken again"
+for own in "crash report Cra-2027-01-01-141936.ips" "Cra ended on signal 11 (a crash; while quitting unless reported above)" \
+  "Cra did not quit within 20 s" "1 fault line(s) in cra.log (faults.txt)" "Cra uses 1700 MB, budget 1500 MB"; do
+  ! another_space "$T/away" "$still" "$own" || fail "\"$own\" behind another Space is taken again, and could be lost"
+done
 echo "scenario helper: compiles once per source and command, clones into each scenario's folder, fails cleanly"

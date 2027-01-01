@@ -34,6 +34,15 @@ films_with_holes() {
   done
 }
 
-# another_space <cra.log>...: whether Cra started while another macOS Space was in front (an app in full screen): its launch
-# shimmer says so, and has nothing to play over. Nothing of that run is on screen, so a failure in it says nothing about Cra.
-another_space() { grep -qsE 'launch shimmer: main[0-9]+ not on screen, none$' "$@"; }
+# another_space <folder with cra.log> <problem>...: whether a run failed only as one does that started while another macOS
+# Space was in front (an app in full screen). Cra's launch shimmer then says it had no window on screen to play over, an
+# animation isn't started and a readout of something on screen doesn't come. Any other problem is Cra's own, a crash most of all.
+another_space() {
+  local folder="$1" p
+  shift
+  [ $# -gt 0 ] || return 1
+  for p in "$@"; do
+    [[ "$p" == "motions: not started: "* || "$p" == "no log line matching: "* ]] || return 1
+  done
+  grep -qsE 'launch shimmer: main[0-9]+ not on screen, none$' "$folder"/cra*.log
+}

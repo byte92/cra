@@ -22,10 +22,12 @@ public enum PasteAndGo {
     /// none, or more than an address bar takes.
     public static func line(_ text: String?) -> String? {
         guard let text else { return nil }
-        // Two spaces can name a different file or page. Keep them in a single address.
+        // Repeated spaces and nonbreaking spaces can name a different file or page (#3287).
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let keepSpaces = trimmed.contains("  ") && !trimmed.contains(where: { $0.isNewline || $0 == "\t" })
-            && TypedURL.looksLikeURL(trimmed)
+        // A sentence copied off a page has nonbreaking spaces too: it is an address only if it would be one with plain spaces.
+        let keepSpaces = trimmed.contains(where: \.isWhitespace)
+            && !trimmed.contains(where: { $0.isNewline || $0 == "\t" })
+            && TypedURL.looksLikeURL(String(trimmed.map { $0.isWhitespace ? " " : $0 }))
         let line = keepSpaces ? trimmed : text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return line.isEmpty || line.count > 2048 ? nil : line
     }

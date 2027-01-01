@@ -170,11 +170,17 @@ def run(cmd, **kw):
 
 
 def read_api(library):
-    """The API of the CraCore in `library`, kept until its module changes."""
+    """The API of the CraCore in `library`, kept until its module changes or a line moves in its source: api.py looks up each
+    property there, and where it stands is in the .swiftsourceinfo beside the module."""
     module = os.path.join(library, "CraCore.swiftmodule")
     if os.path.isdir(module):
         module = sorted(glob.glob(os.path.join(module, "*.swiftmodule")))[0]
-    key = hashlib.sha256(open(module, "rb").read()).hexdigest()[:12]
+    key = hashlib.sha256()
+    for path in (module, os.path.join(library, "CraCore.swiftsourceinfo")):
+        if os.path.exists(path):
+            with open(path, "rb") as h:
+                key.update(h.read())
+    key = key.hexdigest()[:12]
     into = os.path.join(BUILD, f"api-{key}")
     if not glob.glob(into + "/*.symbols.json"):
         for old in glob.glob(os.path.join(BUILD, "api-*")):

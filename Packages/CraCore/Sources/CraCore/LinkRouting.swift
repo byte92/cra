@@ -110,7 +110,7 @@ public struct LinkRoute: Codable, Identifiable, Equatable {
     private func matches(_ url: String, text: String) -> Bool {
         if match == .host {
             let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            let want = LinkRedirectRouting.normalizedHost(of: typed.contains("://") ? typed : "https://" + typed)
+            let want = LinkRedirectRouting.normalizedHost(of: Self.schemePrefix(typed) == nil ? "https://" + typed : typed)
             return want != nil && want == LinkRedirectRouting.normalizedHost(of: url)
         }
         let want = Self.normalized(text.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -123,9 +123,15 @@ public struct LinkRoute: Codable, Identifiable, Equatable {
         }
     }
 
+    /// A route without a scheme can still contain a whole address in its query (#3282). Any scheme may be typed as
+    /// `*://` or left out before the `://`.
+    private static func schemePrefix(_ text: String) -> Range<String.Index>? {
+        text.range(of: #"^[a-zA-Z0-9+.*\-]*://"#, options: .regularExpression)
+    }
+
     private static func normalized(_ url: String) -> String {
-        var s = Substring(url.lowercased())
-        if let r = s.range(of: "://") { s = s[r.upperBound...] }
+        let lower = url.lowercased()
+        var s = lower[(schemePrefix(lower)?.upperBound ?? lower.startIndex)...]
         if s.hasPrefix("www.") { s = s.dropFirst(4) }
         return String(s)
     }

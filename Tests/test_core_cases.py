@@ -194,6 +194,37 @@ class CodeTests(unittest.TestCase):
         self.assertEqual(len(some), 50)
         self.assertEqual(len(capture.varied({"1": 1, "[2]": 2}, 50)), 2)
 
+    def test_the_api_is_read_again_when_a_line_moved(self):
+        """Where each property stands in the source is beside the module, in CraCore.swiftsourceinfo: a comment one line longer
+        moved them all and left the module as it was, and `private(set)` was looked for a line off (1 Jan 2027, #3294)."""
+        read, had = [], (cases.BUILD, cases.core.extract, cases.core.API)
+        with tempfile.TemporaryDirectory() as home:
+            library = os.path.join(home, "library")
+            cases.BUILD = os.path.join(home, "build")
+            os.makedirs(library)
+            os.makedirs(cases.BUILD)
+
+            def put(name, text):
+                with open(os.path.join(library, name), "w") as h:
+                    h.write(text)
+
+            def extract(module, into):
+                read.append(module)
+                with open(os.path.join(into, "CraCore.symbols.json"), "w") as h:
+                    h.write("{}")
+            cases.core.extract, cases.core.API = extract, lambda graphs, sources: graphs
+            try:
+                put("CraCore.swiftmodule", "module")
+                put("CraCore.swiftsourceinfo", "line 226")
+                cases.read_api(library)
+                cases.read_api(library)
+                self.assertEqual(len(read), 1, "kept while nothing changed")
+                put("CraCore.swiftsourceinfo", "line 227")
+                self.assertEqual(len(cases.read_api(library)), 1)
+                self.assertEqual(len(read), 2, "the same module, its source a line further down")
+            finally:
+                cases.BUILD, cases.core.extract, cases.core.API = had
+
     def test_new_public_functions_are_noticed(self):
         have = {"A.known(_:)": {"file": "A.swift"}}
         ids, rows = cases.quick_ids, cases.coverage_rows

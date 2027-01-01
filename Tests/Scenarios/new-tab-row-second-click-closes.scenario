@@ -17,10 +17,10 @@ wait 1
 click new-tab-row
 until-log cra://debug?commandBarRows=first Cra command bar rows first: open=1 mode=newTab
 
-# The second click closes it, and the tab behind is still the open one. The press closed it before the fix too, and the
-# bar came back on the release, so the readout waits for the release's own line.
+# The second click closes it on release, and the tab behind is still the open one (the press keeps the bar open, as
+# Arc's does, so the closing line comes from New Tab's own action, not from a press that had already closed it).
 click new-tab-row
-expect-log command bar: the click that closed it leaves it closed$
+expect-log command bar: New Tab again, the bar closes$
 cra://debug?commandBarRows=second
 expect-log Cra command bar rows second: open=0
 cra://debug?browserWindows=second

@@ -949,6 +949,19 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             // A click on the address field while it shows a Peek edits the Peek's address, as ⌘L there does (#648).
             if mode == .editURL, let peek = self.sidebarPeek { peek.openCommandBar() } else { self.openCommandBar(mode) }
         }
+        sidebarActions.newTabPressCancelled = { [weak self] in
+            guard let self, self.commandBar.isOpen else { return }
+            // On the home page the bar is the page's own search, with no panel: its field takes the keys.
+            if self.commandBarOnHome {
+                if let field = self.homePage.search?.field, field.currentEditor() == nil { self.window?.makeFirstResponder(field) }
+                return
+            }
+            guard !self.commandPanel.isKeyWindow else { return }
+            // A press dragged off "+ New Tab" kept the bar open without closing it; Arc gives the keys back on that
+            // release, so the bar stays usable and a later click on the page still closes it (#3240).
+            CraLog.note("command bar: New Tab press cancelled, the bar keeps the keys")
+            self.commandBarWaitsForCra()
+        }
         sidebarActions.newTabInGroup = { [weak self] group in self?.openCommandBar(.newTab, group: group) }
         sidebarActions.addressEditor = { [weak self] in
             guard let self, self.commandBar.isOpen, self.commandBar.mode == .editURL else { return nil }

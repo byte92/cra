@@ -359,7 +359,8 @@ extension MainWindowController {
         let floating = clicked === floatingSidebar?.panelWindow || floatingSidebar?.contentRoot.map { root in
             root.window === clicked && clicked.contentView?.superview?.hitTest(event.locationInWindow)?.isDescendant(of: root) == true
         } == true
-        if SidebarAddressOutsideClick.closesBar(barOpen: commandBar.isOpen, inFloatingSidebar: floating) {
+        if SidebarAddressOutsideClick.closesBar(barOpen: commandBar.isOpen, inFloatingSidebar: floating),
+           !pressKeepsCommandBarOpen(event) {
             if event.type == .leftMouseDown { commandBarClosingClick.panelClosed(byMouseDownAt: event.timestamp, newTabBar: newTabClosesCommandBar) }
             commandBarLostKeysTo = .barsWindow
             commandBar.close()

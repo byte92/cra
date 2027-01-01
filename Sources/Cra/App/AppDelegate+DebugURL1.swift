@@ -194,6 +194,14 @@ extension AppDelegate {
             CraLog.note("spell check setting: \(SpellCheckSetting.isOn(profilePath: path) ? "on" : "off")")
             return true
         }
+        // webFonts=state: the text size chrome://settings/fonts holds for the current space's profile, or with
+        // &container=<name> for that container (#3311). Changes nothing.
+        if dict["webFonts"] != nil {
+            let c = dict["container"].map { name in store.tabContainers.first { $0.name == name } }
+            let path = c.map { $0.map(store.containerPath) ?? "none" } ?? store.profilePath(profile: store.focusedSpace(window: main.windowID).profileID)
+            CraLog.note("web fonts in \(dict["container"] ?? "the profile"): size \(WebFontsSetting.values(path: path)[WebFonts.prefs[0]] ?? "default")")
+            return true
+        }
         // darkWebsites=on|off|state: Settings ▸ Pages ▸ Dark websites (Discussion #751), then whether every page is drawn
         // dark now: the engine's plan from engine -30 on (#1529, per page), Chromium's force-dark pref before it.
         if let v = dict["darkWebsites"] {

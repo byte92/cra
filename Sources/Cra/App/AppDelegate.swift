@@ -987,8 +987,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // A profile that loaded since the last pass gets the kept-active sites in Chromium's list, and
         // an edit on chrome://settings/performance comes back to Settings (#458).
         ChromeKeepActiveSites.apply(store: store)
-        // …a container that moved to another profile spells as that one does (#3253).
+        // …a container that moved to another profile spells as that one does (#3253), and has its fonts (#3311).
         SpellCheckSetting.applyToContainers(store: store)
+        WebFontsSetting.apply(store: store)
         // …and the sidebar in its bookmarks, a pinned tab's new page title too.
         bookmarksMirror?.push()
         ExtensionStore.shared.restEmptyContainers(now: now)
@@ -1108,8 +1109,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             DarkWebsitesSetting.apply(store: store)
             // …and loses Chrome's "Sync history" card, which opens a Google 404 page in Cra (#1344).
             ChromeSyncPromoSetting.apply(store: store)
-            // …and its containers check spelling as it does (#3253).
+            // …and its containers check spelling as it does (#3253), with its fonts and text sizes (#3311).
             SpellCheckSetting.applyToContainers(store: store)
+            WebFontsSetting.apply(store: store)
             // …and has Arc's site searches in its keywords, once (#2563).
             SiteSearchSeeding.apply(store: store)
             // …and the sidebar in every profile's Chrome bookmarks.

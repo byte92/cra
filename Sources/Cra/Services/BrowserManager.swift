@@ -1514,7 +1514,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
     }
 
     /// Delivers DevTools results on the next main-queue turn, where the tab and its runtime are owned.
-    private static func replyOnMain(_ handle: @escaping @MainActor @Sendable (String?, String?) -> Void) -> @Sendable (String?, String?) -> Void {
+    static func replyOnMain(_ handle: @escaping @MainActor @Sendable (String?, String?) -> Void) -> @Sendable (String?, String?) -> Void {
         { result, error in DispatchQueue.main.async { handle(result, error) } }
     }
 
@@ -3313,7 +3313,10 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
             // …and it gets the shared extensions it lacks, or loses one taken out of it (discussion #595).
             ExtensionStore.shared.reconcileShared(profile: store.profileDirectoryName(item: id), using: browser)
         }
-        if url.hasPrefix("chrome://settings") { watchClearBrowsingData(browser, item: id) }
+        if url.hasPrefix("chrome://settings") {
+            watchClearBrowsingData(browser, item: id)
+            WebFontsSetting.watch(browser, store: store)
+        }
         Self.watchDeletedPages(browser, store: store)
         runtimes[id]?.savedVisit = nil
         guard HistoryVisits.counts(statusCode: statusCode) else { return }

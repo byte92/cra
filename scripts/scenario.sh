@@ -227,6 +227,8 @@
 #   expect-faults <regex>       Cra's own "fault:" lines matching this are caused on purpose and don't fail the scenario
 #   requires screen            takes over the screen (CRA_SCENARIO_SCREEN=1); cra://debug?activate=1 there also brings the
 #                               copy forward from outside (scripts/front-app/front.m), which Cra can't do over the app in use
+#   requires keyboard <why>    takes the keyboard from the app in front, so it runs only with CRA_SCENARIO_SCREEN=1 or
+#                               CRA_SCENARIO_KEYBOARD=1 (web-features sets that), and always on GitHub's Macs: keyboard_reason
 #   requires real-mac <why>    can't pass on GitHub's virtual Mac (its GPU, display or timing): skipped where
 #                               CRA_SCENARIO_VM=1 (the Nightly), run on a Mac
 #   requires layer-backdrop <why>  reads what only the CABackdropLayer path draws: skipped with CRA_FLAGS=backdrop=material
@@ -357,6 +359,8 @@ fi
 # one by one after them, as in `all`. build/scenarios/web-features.txt says how it went, with the engine.
 if [ "${1:-}" = "web-features" ]; then
   names=$(python3 -I scripts/web-features.py --scenarios) || exit 2
+  # A release's gate runs every one of them, those that take the keyboard too.
+  export CRA_SCENARIO_KEYBOARD=1
   mkdir -p build/scenarios
   REPORT=build/scenarios/web-features.txt
   RESULTS="$(mktemp /tmp/cra-web-features.XXXXXX)"
@@ -464,6 +468,10 @@ if grep -qE '^(film |requires quiet-mac)' "$FILE"; then
     echo "$NAME: waits for a quieter Mac (load $(sysctl -n vm.loadavg | awk '{print $2}'))"
     while busy && [ $SECONDS -lt $quiet_by ]; do sleep 5; done
   fi
+fi
+
+if why=$(keyboard_reason "$FILE"); then
+  echo "$NAME: skipped (takes the keyboard from the app in front: $why; CRA_SCENARIO_KEYBOARD=1 runs it)"; exit 0
 fi
 
 OUT="${CRA_SCENARIO_OUT:-$ROOT/build/scenarios}/$NAME${CRA_FLAGS:+-${CRA_FLAGS//[^a-z]/}}"

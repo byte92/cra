@@ -402,8 +402,8 @@ MCPReplProcess.swift	MCPReplProcess.sampleFootprintBytes()	MCPReplProcess is a c
 MCPReplProcess.swift	MCPReplProcess.sendKill()	MCPReplProcess is a class
 MCPReplProcess.swift	MCPReplProcess.start()	MCPReplProcess is a class
 MCPReplProcess.swift	MCPReplProcess.tryBeginCommit()	MCPReplProcess is a class
-MCPReplay.swift	MCPReplay.payload(status:)	no input it takes was found
-MCPReplay.swift	MCPReplay.socketScript()	no input it takes was found
+MCPReplay.swift	MCPReplay.payload(status:)	new: not looked at yet
+MCPReplay.swift	MCPReplay.socketScript()	new: not looked at yet
 MCPRequestURLMap.swift	MCPRequestURLMap.subscript(_:)	a subscript of a class
 MCPScreenshot.swift	MCPScreenshot.captureGuarded(expectedDocument:currentDocument:expectedViewport:currentViewport:capture:onCaptureFailure:finish:)	waits for something (async)
 MCPScreenshot.swift	MCPScreenshot.plan(rect:dpr:options:)	Result has no written form here

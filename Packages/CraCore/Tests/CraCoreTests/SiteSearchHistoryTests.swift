@@ -96,6 +96,20 @@ struct SiteSearchHistoryTests {
         #expect(rows("swift ") == .init(above: ["swift guide"], below: []))
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3269"))
+    func siteSearchIgnoresCaseOnlyInTheSchemeAndHost() throws {
+        let docs = try #require(SiteSearchHistory(Self.custom("https://docs.test/Find?q=%s")))
+        #expect(docs.words(in: "HTTPS://Docs.Test/Find?q=Green+taxi") == "Green taxi")
+        #expect(docs.words(in: "http://WWW.DOCS.TEST/Find?q=taxi") == "taxi")
+        #expect(docs.words(in: "https://Docs.Test.Other/Find?q=another") == nil)
+        #expect(docs.words(in: "https://Docs.Test:8080/Find?q=other") == nil)
+        #expect(docs.words(in: "https://Docs.Test/find?q=wrong") == nil)
+        #expect(docs.words(in: "ftp://Docs.Test/Find?q=ignored") == nil)
+        let books = try #require(SiteSearchHistory(Self.custom("https://bücher.example/find?q=%s")))
+        #expect(books.words(in: "https://BÜCHER.example/find?q=book") == "book")
+        #expect(books.words(in: "https://BÜCHER.example.org/find?q=book") == nil)
+    }
+
     @Test func readsSearchesOnInternationalizedHosts() throws {
         let books = try #require(SiteSearchHistory(Self.custom("https://bücher.example/find?q=%s")))
         #expect(books.words(in: "https://xn--bcher-kva.example/find?q=swift") == "swift")

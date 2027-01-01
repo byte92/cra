@@ -207,6 +207,15 @@ struct FrequentSitesTests {
         #expect(top.first?.url == "http://router.local/")
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3289"))
+    func homesIPAddressesKeepTheirLastNumber() {
+        #expect(HomePage.site(typed: "http://127.0.0.1")?.title == "127.0.0.1")
+        #expect(HomePage.site(typed: "http://127.0.0.2:8080/docs")?.title == "127.0.0.2")
+        #expect(HomePage.site(typed: "http://127.0.0.1", name: "Server")?.title == "Server")
+        #expect(FrequentSites.title(host: "127.0.0.1", frontPageTitle: "Reader") == "Reader")
+        #expect(FrequentSites.title(host: "v2.docs.example", frontPageTitle: nil) == "V2.docs")
+    }
+
     @Test func tileTitles() {
         #expect(FrequentSites.title(host: "github.com", frontPageTitle: "GitHub") == "GitHub")
         #expect(FrequentSites.title(host: "mail.google.com", frontPageTitle: "Inbox (3) - me@gmail.com - Gmail") == "Mail.google")

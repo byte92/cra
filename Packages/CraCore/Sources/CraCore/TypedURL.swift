@@ -16,7 +16,7 @@ public enum TypedURL {
     }
 
     /// A dotted-quad IPv4 address (each octet 0...255), with optional port and path, query or fragment.
-    private static func isIPv4(_ t: String) -> Bool {
+    static func isIPv4(_ t: String) -> Bool {
         guard t.range(of: #"^(\d{1,3}\.){3}\d{1,3}(:\d+)?([/?#]\S*)?$"#, options: .regularExpression) != nil else {
             return false
         }

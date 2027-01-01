@@ -240,12 +240,28 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         linkPressPoint = touch.location(in: webView)
         lastTouch = ProcessInfo.processInfo.systemUptime
-        // Observe the initial touch without competing with WebKit's own recognizers.
-        return false
+        return true
     }
 
     func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo) async -> UIContextMenuConfiguration? {
         guard let url = elementInfo.linkURL else { return nil }
+        // WebKit asks 0.16 s into the press; the menu opens when iOS's own would (#3256). WebKit has its answer at once,
+        // so a finger that lifts early does what it does with iOS's menu: up to about 0.3 s it follows the link.
+        let press = touchWatch.press, wait = MobileLinkMenu.wait(heldFor: touchWatch.heldFor)
+        Task { [weak self] in
+            if wait > 0 {
+                try? await Task.sleep(for: .seconds(wait))
+                guard let self, MobileLinkMenu.opens(samePress: self.touchWatch.press == press, held: self.touchWatch.heldFor != nil,
+                                                     moved: self.touchWatch.moved) else { return }
+            }
+            await self?.showLinkMenu(for: url)
+        }
+        // nil is no answer: WebKit then shows its own menu for an http(s) link. A configuration with
+        // nothing in it and no preview is one UIKit doesn't put up.
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in UIMenu(children: []) }
+    }
+
+    private func showLinkMenu(for url: URL) async {
         var sourceRect: CGRect?
         if let point = linkPressPoint {
             // DOM viewport coordinates exclude the web view's safe-area content inset.
@@ -265,15 +281,12 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
             }
         }
         // Arc Search's own glass menu over the sharp page, not WebKit's over a blurred one (#2269).
-        guard let window = webView.window else { return nil }
+        guard let window = webView.window else { return }
         let pressed = linkPressPoint.map { CGRect(origin: $0, size: .zero).insetBy(dx: -1, dy: -1) }
         let link = webView.convert(sourceRect ?? pressed ?? CGRect(x: webView.bounds.midX, y: webView.bounds.midY, width: 0, height: 0), to: window)
         LinkMenuView.show(in: window, url: url, items: MobileLinkMenu.items(incognito: isIncognito, downloads: MobileLinkMenu.downloads(url)), link: link) { [weak self] item in
             self?.linkMenu(picked: item, url: url, from: sourceRect)
         }
-        // nil is no answer: WebKit then shows its own menu for an http(s) link. A configuration with
-        // nothing in it and no preview is one UIKit doesn't put up.
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in UIMenu(children: []) }
     }
 
     private func linkMenu(picked item: MobileLinkMenu.Item, url: URL, from sourceRect: CGRect?) {

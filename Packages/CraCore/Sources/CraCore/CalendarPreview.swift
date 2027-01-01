@@ -130,10 +130,16 @@ public enum CalendarPreview {
         if let meet = item["hangoutLink"] as? String { return meet }
         if let points = (item["conferenceData"] as? [String: Any])?["entryPoints"] as? [[String: Any]],
            let video = points.first(where: { $0["entryPointType"] as? String == "video" })?["uri"] as? String { return video }
-        for text in [item["location"], item["description"]].compactMap({ $0 as? String }) {
-            if let url = meetingAddress(in: text) { return url }
-        }
-        return nil
+        if let location = item["location"] as? String, let url = meetingAddress(in: location) { return url }
+        guard let notes = item["description"] as? String else { return nil }
+        // An address or email in angle brackets alone is still plain text. Look for a link, break or closing tag.
+        let tag = #"<(?:a\s[^<>]*|br\s*/?|/[a-z][a-z0-9-]*\s*)>"#
+        guard notes.contains("<"), notes.range(of: tag, options: [.regularExpression, .caseInsensitive]) != nil
+        else { return meetingAddress(in: notes) }
+        // Keep the detector from including a closing tag in the address. Decode query separators once (#3291).
+        let text = notes.replacingOccurrences(of: #"[<>]"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: #"&(?:amp|AMP|#0*38|#[xX]0*26);"#, with: "&", options: .regularExpression)
+        return meetingAddress(in: text)
     }
 
     private static let meetingHosts = ["meet.google.com", "zoom.us", "teams.microsoft.com", "teams.live.com", "whereby.com", "webex.com", "around.co"]

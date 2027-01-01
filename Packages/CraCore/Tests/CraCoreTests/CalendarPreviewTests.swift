@@ -33,6 +33,44 @@ struct CalendarPreviewTests {
         utc.date(from: DateComponents(year: 2026, month: 11, day: 8, hour: h, minute: m))!
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3291"))
+    func joinReadsTheAddressOfALinkInAnHTMLDescription() {
+        let address = "https://us02web.zoom.us/j/123?from=calendar&pwd=abc"
+        let literal = "https://zoom.us/j/123?one=1&amp;two=2"
+        let times = #""start":{"dateTime":"2027-01-01T09:00:00Z"},"end":{"dateTime":"2027-01-01T09:15:00Z"}"#
+        let json = """
+        {"items":[
+        {\(times),"description":"<a href='https://us02web.zoom.us/j/123?from=calendar&amp;pwd=abc'>Join</a>"},
+        {\(times),"description":"<a href='https://us02web.zoom.us/j/123?from=calendar&#38;pwd=abc'>Join</a>"},
+        {\(times),"description":"<a href='https://us02web.zoom.us/j/123?from=calendar&#x26;pwd=abc'>Join</a>"},
+        {\(times),"location":"\(literal)"},{\(times),"description":"\(literal)"},
+        {\(times),"description":"<a href='https://zoom.us/j/123?one=1&amp;amp;two=2'>Join</a>"},
+        {\(times),"description":"Join <\(literal)>"},
+        {\(times),"description":"Ask <host@example.org> about \(literal)"},
+        {\(times),"description":"<div>https://us02web.zoom.us/j/123?from=calendar&amp;pwd=abc</div>"}
+        ]}
+        """
+        guard case let .events(events) = CalendarPreview.parse(json) else {
+            Issue.record("Expected a calendar response")
+            return
+        }
+        #expect(events.compactMap(\.meetingURL) == [address, address, address, literal, literal, literal, literal, literal, address])
+    }
+
+    /// Zoom's invitation puts a line break right after the address: it went into the password, and Join opened a broken link.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3291"), arguments: ["<br>", "<br/>", "<BR />"])
+    func aLineBreakEndsTheAddressOfACall(lineBreak: String) {
+        let json = """
+        {"items":[{"start":{"dateTime":"2027-01-01T09:00:00Z"},"end":{"dateTime":"2027-01-01T09:15:00Z"},
+        "description":"Join Zoom Meeting\(lineBreak)https://us02web.zoom.us/j/123?pwd=a.1\(lineBreak)\(lineBreak)Meeting ID: 123"}]}
+        """
+        guard case let .events(events) = CalendarPreview.parse(json) else {
+            Issue.record("Expected a calendar response")
+            return
+        }
+        #expect(events.map(\.meetingURL) == ["https://us02web.zoom.us/j/123?pwd=a.1"])
+    }
+
     /// The answer Google gave the embed's client on 8 Nov 2026 (one Meet event), trimmed.
     static let answer = """
     {"items":[{"summary":"Cra preview test","start":{"dateTime":"2026-11-08T09:10:00+01:00"},"end":{"dateTime":"2026-11-08T09:30:00+01:00"},

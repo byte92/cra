@@ -51,6 +51,10 @@
   {"name": "edge 1", "in": {"cards":false}, "out": "Folder"},
   {"name": "edge 2", "in": {"cards":true}, "out": "Group"}
 ]},
+{"id": "TabGroupEdits.copiedToast(cards:)", "takes": [["cards", "Bool"]], "gives": "String", "cases": [
+  {"name": "edge 1", "in": {"cards":false}, "out": "Copied Folder URL"},
+  {"name": "edge 2", "in": {"cards":true}, "out": "Copied Group URL"}
+]},
 {"id": "TabGroupEdits.createFolderHelp(cards:)", "takes": [["cards", "Bool"]], "gives": "String", "cases": [
   {"name": "edge 1", "in": {"cards":false}, "out": "Create Folder"},
   {"name": "edge 2", "in": {"cards":true}, "out": "Create Group"}
@@ -271,6 +275,10 @@
   {"name": "edge 2", "in": {"belowLine":false,"cards":true}, "out": "Delete"},
   {"name": "edge 3", "in": {"belowLine":true,"cards":true}, "out": "Close"},
   {"name": "edge 4", "in": {"belowLine":true,"cards":false}, "out": "Delete Folder (archives tabs)"}
+]},
+{"id": "TabGroupEdits.shareKind(cards:)", "takes": [["cards", "Bool"]], "gives": "ShareLinkKind", "cases": [
+  {"name": "edge 1", "in": {"cards":false}, "out": "folder"},
+  {"name": "edge 2", "in": {"cards":true}, "out": "group"}
 ]},
 {"id": "TabGroupEdits.shareRow(cards:)", "takes": [["cards", "Bool"]], "gives": "String", "cases": [
   {"name": "edge 1", "in": {"cards":false}, "out": "Share Folder…"},

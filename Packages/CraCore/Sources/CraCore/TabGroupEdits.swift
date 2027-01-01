@@ -23,6 +23,15 @@ public enum TabGroupEdits {
                     english: L10n.tr("Share \(containerName(cards: cards))…"))
     }
 
+    /// What the Share row's link holds, for its question.
+    public static func shareKind(cards: Bool) -> ShareLinkKind { cards ? .group : .folder }
+
+    /// The toast once the Share row's link is copied: Arc's Copied Folder URL, and on cards Copied Group URL.
+    public static func copiedToast(cards: Bool) -> String {
+        let old = L10n.tr("Copied \(containerName(cards: cards)) URL")
+        return cards ? L10n.tr("Copied Group URL", otherwise: old) : L10n.tr("Copied Folder URL", otherwise: old)
+    }
+
     /// A space's Export row, by the same words.
     public static func exportRow(cards: Bool, space: String) -> String {
         let old = L10n.tr("Export “\(space)” into \(containerName(cards: cards))")

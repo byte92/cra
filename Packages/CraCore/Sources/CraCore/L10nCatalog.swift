@@ -49,13 +49,16 @@ public struct L10nCatalog: @unchecked Sendable {
         let english = folder.appendingPathComponent("en.lproj")
         let englishPlurals = Bundle(url: english)
         if language == pseudoLanguage { return L10nCatalog(language: language, strings: [:], englishPluralBundle: englishPlurals) }
-        guard language != "en" else { return L10nCatalog(language: "en", strings: [:], englishPluralBundle: englishPlurals) }
         let lproj = folder.appendingPathComponent("\(language).lproj")
+        // Only the packaged Max browser supplies these templates, before user values are interpolated.
+        let brand = (NSDictionary(contentsOf: lproj.appendingPathComponent("Oru.strings")) as? [String: String]) ?? [:]
+        guard language != "en" else { return L10nCatalog(language: "en", strings: brand, englishPluralBundle: englishPlurals) }
         var strings = (NSDictionary(contentsOf: lproj.appendingPathComponent("Localizable.strings")) as? [String: String]) ?? [:]
         // Max contributes extra keys. If upstream later translates one, prefer that translation.
         if let extra = NSDictionary(contentsOf: lproj.appendingPathComponent("Max.strings")) as? [String: String] {
             strings.merge(extra) { upstream, _ in upstream }
         }
+        strings.merge(brand) { _, branded in branded }
         return L10nCatalog(language: language, strings: strings, pluralBundle: Bundle(url: lproj), englishPluralBundle: englishPlurals)
     }
 

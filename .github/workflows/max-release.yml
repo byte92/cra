@@ -88,8 +88,8 @@ jobs:
           umask 077
           dest="$(dirname "$GITHUB_WORKSPACE")/max-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           mkdir "$dest"
-          mv max-source/build/max-dist/CraDev.zip "$dest/CraDev.zip"
-          echo "digest=$(shasum -a 256 "$dest/CraDev.zip" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+          mv max-source/build/max-dist/Oru.zip "$dest/Oru.zip"
+          echo "digest=$(shasum -a 256 "$dest/Oru.zip" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
 
   publish:
@@ -122,9 +122,9 @@ jobs:
           [[ "$DIGEST" =~ ^[a-f0-9]{64}$ && "$BUILD_ATTEMPT" =~ ^[0-9]+$ ]]
           src="$(dirname "$GITHUB_WORKSPACE")/max-$GITHUB_RUN_ID-$BUILD_ATTEMPT"
           mkdir "$RUNNER_TEMP/dist"
-          test -f "$src/CraDev.zip" && test ! -L "$src/CraDev.zip"
-          cp "$src/CraDev.zip" "$RUNNER_TEMP/dist/CraDev.zip"
-          echo "$DIGEST  $RUNNER_TEMP/dist/CraDev.zip" | shasum -a 256 -c -
+          test -f "$src/Oru.zip" && test ! -L "$src/Oru.zip"
+          cp "$src/Oru.zip" "$RUNNER_TEMP/dist/Oru.zip"
+          echo "$DIGEST  $RUNNER_TEMP/dist/Oru.zip" | shasum -a 256 -c -
       - name: Get the pinned Sparkle signing tool
         run: |
           cd "$RUNNER_TEMP"
@@ -142,16 +142,16 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           version="1.0.$MAX_BUILD_NUMBER"
-          gh release create "max-v$version" dist/CraDev.zip dist/appcast.xml dist/SHA256SUMS.txt \
-            --repo byte92/cra --target "$MAX_SHA" --title "CraDev Max $version" --latest \
-            --notes "Apple Silicon · macOS 14+ · Max 自定义 OpenAI 兼容接口。首次安装请解压 CraDev.zip，此后由浏览器检查签名更新。个人构建使用本地签名，未经 Apple 公证。源代码 $MAX_SHA"
+          gh release create "max-v$version" dist/Oru.zip dist/appcast.xml dist/SHA256SUMS.txt \
+            --repo byte92/cra --target "$MAX_SHA" --title "Oru $version" --latest \
+            --notes "Apple Silicon · macOS 14+ · Max 自定义 OpenAI 兼容接口。首次安装请解压 Oru.zip，此后由浏览器检查签名更新。个人构建使用本地签名，未经 Apple 公证。源代码 $MAX_SHA"
 
       - name: Remove the published staging copy
         env:
           BUILD_ATTEMPT: ${{ needs.build.outputs.attempt }}
         run: |
           src="$(dirname "$GITHUB_WORKSPACE")/max-$GITHUB_RUN_ID-$BUILD_ATTEMPT"
-          rm -f "$src/CraDev.zip"
+          rm -f "$src/Oru.zip"
           rmdir "$src"
 
   report:

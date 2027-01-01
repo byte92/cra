@@ -101,8 +101,9 @@ class LatestReleaseTests(unittest.TestCase):
                 continue
             if file == ".github/workflows/max-release.yml":
                 # The fork publishes its own Mac app and signed feed to the same latest URL.
-                self.assertIn('gh release create "max-v$version" dist/CraDev.zip dist/appcast.xml dist/SHA256SUMS.txt', command)
+                self.assertIn('gh release create "max-v$version" dist/Oru.zip dist/appcast.xml dist/SHA256SUMS.txt', command)
                 self.assertIn('--repo byte92/cra --target "$MAX_SHA"', command)
+                self.assertIn('--title "Oru $version"', command)
                 self.assertIn("--latest", command.split())
                 self.assertNotIn("--prerelease", command)
                 continue

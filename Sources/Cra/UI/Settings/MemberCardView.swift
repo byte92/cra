@@ -166,7 +166,7 @@ private struct MemberCardColumn: View {
         guard let image = Self.render(card), let tiff = image.tiffRepresentation,
               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return }
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "My Cra Card.png"
+        panel.nameFieldStringValue = "My \(L10n.tr("Cra")) Card.png"
         panel.allowedContentTypes = [.png]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         try? png.write(to: url)
@@ -321,7 +321,7 @@ struct MemberCardFace: View {
             .padding(.bottom, 10)
             HStack(alignment: .bottom) {
                 HStack(spacing: 0) {
-                    Text("CRA").font(.system(size: 8, weight: .bold)).padding(.horizontal, 6)
+                    Text(verbatim: L10n.tr("Cra").uppercased()).font(.system(size: 8, weight: .bold)).padding(.horizontal, 6)
                     Hatch().stroke(theme.deep.opacity(0.7), lineWidth: 0.6).frame(width: 12)
                         .clipped()
                         .overlay(Rectangle().stroke(theme.deep, lineWidth: 1))

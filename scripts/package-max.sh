@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the Apple silicon Max channel without touching build/Cra.app or a running CraDev.
+# Build the Apple silicon Max channel without touching build/Cra.app or a running Oru.
 # Supply MAX_VERSION, MAX_BUILD_NUMBER and MAX_PUBLIC_KEY. Signing the update zip is
 # a separate operation. The app build receives only Sparkle's public key.
 set -euo pipefail
@@ -34,46 +34,27 @@ unset CRA_RELEASE CRA_ENGINE_TEST CRA_INSTALL_DIR CRA_SIGN_IDENTITY CRA_PROVISIO
 CRA_ARCH=arm64 CRA_APP_OUTPUT_DIR="$stage" CRA_BUNDLE_ID=dk.kildahl.cra.dev \
     CRA_VERSION="$MAX_VERSION" CRA_BUILD="$MAX_BUILD_NUMBER" scripts/build.sh release
 
-app="$stage/CraDev.app"
+app="$stage/Oru.app"
 mv "$stage/Cra.app" "$app"
-mv "$app/Contents/MacOS/Cra" "$app/Contents/MacOS/CraDev"
-# Match dev.sh's identity, profile and URL registration. Plist values are defaults,
-# so the user's existing update preferences take precedence.
-python3 -I - "$app/Contents/Info.plist" <<'PY'
-import os, plistlib, sys
-
-with open(sys.argv[1], "rb") as f:
-    info = plistlib.load(f)
-if (info["CFBundleIdentifier"], info["CFBundleShortVersionString"], info["CFBundleVersion"]) != (
-        "dk.kildahl.cra.dev", os.environ["MAX_VERSION"], os.environ["MAX_BUILD_NUMBER"]):
-    sys.exit("The build does not match the Max release.")
-for key in ("CFBundleURLTypes", "CFBundleDocumentTypes", "UTExportedTypeDeclarations"):
-    info.pop(key, None)
-info.update(
-    CFBundleExecutable="CraDev", CFBundleName="CraDev", CFBundleDisplayName="CraDev",
-    CraMaxUpdates=True, SUFeedURL="https://github.com/byte92/cra/releases/latest/download/appcast.xml",
-    SUPublicEDKey=os.environ["MAX_PUBLIC_KEY"], SUVerifyUpdateBeforeExtraction=True, SURequireSignedFeed=True,
-    SUEnableAutomaticChecks=True, SUAutomaticallyUpdate=True, SUAllowsAutomaticUpdates=True,
-    SUScheduledCheckInterval=3600,
-)
-with open(sys.argv[1], "wb") as f:
-    plistlib.dump(info, f, sort_keys=False)
-PY
+mv "$app/Contents/MacOS/Cra" "$app/Contents/MacOS/Oru"
+# Older external tool registrations may still call this executable after an in-place update.
+ln -s Oru "$app/Contents/MacOS/CraDev"
+python3 -IB scripts/max-update/brand.py "$app"
 codesign --force --sign - --entitlements resources/Cra.entitlements "$app"
 codesign --verify --deep --strict "$app"
-ditto -c -k --sequesterRsrc --keepParent "$app" "$stage/CraDev.zip"
+ditto -c -k --sequesterRsrc --keepParent "$app" "$stage/Oru.zip"
 
 # Only replace packaging outputs after every step has succeeded. A user may
 # have launched the last output directly instead of copying it to Applications.
 out="$PWD/build/max-dist"
 mkdir -p "$out"
-if [ -d "$out/CraDev.app" ]; then
-    if ps -axo comm= | grep -Fx "$out/CraDev.app/Contents/MacOS/CraDev" >/dev/null; then
+if [ -d "$out/Oru.app" ]; then
+    if ps -axo comm= | grep -Fx "$out/Oru.app/Contents/MacOS/Oru" >/dev/null; then
         echo "The previous package in $out is running. Quit that copy before packaging." >&2
         exit 1
     fi
-    mv "$out/CraDev.app" "$stage/previous.app"
+    mv "$out/Oru.app" "$stage/previous.app"
 fi
 mv "$app" "$out/"
-mv -f "$stage/CraDev.zip" "$out/"
-echo "Packaged CraDev $MAX_VERSION ($MAX_BUILD_NUMBER) in $out"
+mv -f "$stage/Oru.zip" "$out/"
+echo "Packaged Oru $MAX_VERSION ($MAX_BUILD_NUMBER) in $out"

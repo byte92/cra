@@ -1,10 +1,12 @@
-# CraDev Max 的同步与更新
+# Oru 的同步与更新
 
-[下载当前版本](https://github.com/byte92/cra/releases/latest/download/CraDev.zip) · [运行记录和手动重试](https://github.com/byte92/cra/actions/workflows/max-updates.yml)
+[下载当前版本](https://github.com/byte92/cra/releases/latest/download/Oru.zip) · [运行记录和手动重试](https://github.com/byte92/cra/actions/workflows/max-updates.yml)
 
-仅适用于 Apple Silicon、macOS 14 及以上版本。首次从没有更新源的开发版升级时，先退出正在使用的 CraDev，将新包解压到可写位置，再打开 CraDev.app。请保留原来的应用数据。应用标识仍是 `dk.kildahl.cra.dev`。个人版采用临时本机代码签名，没有 Apple Developer ID 或公证。Sparkle 使用独立的 EdDSA 密钥验证更新，macOS 的首次打开检查仍然适用。
+仅适用于 Apple Silicon、macOS 14 及以上版本。首次安装或从没有更新源的开发版迁移时，请先退出旧版，将 `Oru.zip` 解压到可写位置，再打开 `Oru.app`。个人版采用临时本机代码签名，没有 Apple Developer ID 或公证。Sparkle 使用独立的 EdDSA 密钥验证更新，macOS 的首次打开检查仍然适用。
 
-Max 版在「设置 → 关于」显示更新频道 `byte92/cra`。默认每小时检查一次，支持手动检查。系统休眠、网络、用户原有更新偏好和浏览器退出时间都会影响安装时机。普通开发版仍然关闭更新。请勿用官方包覆盖这个版本。
+原来的 CraDev Max 可通过同一更新源自动升级到 Oru。应用标识仍为 `dk.kildahl.cra.dev`，沿用原来的 CraDev 数据目录和钥匙串条目。自动升级后 Finder 中可能仍显示原文件名 `CraDev.app`。
+
+Oru 在「设置 → 关于」显示更新频道 `byte92/cra`。默认每小时检查一次，支持手动检查。系统休眠、网络、用户原有更新偏好和浏览器退出时间都会影响安装时机。普通开发版仍然关闭更新。请勿用官方包覆盖这个版本。
 
 ## 工作流
 

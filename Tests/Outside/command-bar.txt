@@ -7,35 +7,35 @@ AXWindow/AXStandardWindow title="Fixture one" [0,0 1200x760] AXRaise
   AXImage label="Right" [255,9 34x30]
   AXImage label="refresh" [289,12 34x26]
   AXScrollArea [0,231 328x480] AXScrollDownByPage,AXScrollLeftByPage,AXScrollRightByPage,AXScrollUpByPage
-    AXButton label="Pinned" [8,235 312x40]
+    AXButton label="Pinned" [8,235 312x40] AXPress
       AXImage [17,246 18x18]
       AXStaticText value="Pinned" [43,245 268x19]
-    AXButton label="New Tab" [8,293 312x40]
+    AXButton label="New Tab" [8,293 312x40] AXPress
       AXImage label="add" [17,294 18x37]
       AXStaticText value="New Tab" [43,303 268x19]
-    AXButton label="Alpha" [8,375 312x40]
+    AXButton label="Alpha" [8,375 312x40] AXPress
       AXImage [17,386 18x18]
       AXStaticText value="Alpha" [43,385 268x19]
-    AXButton label="Beta" [8,416 312x40]
+    AXButton label="Beta" [8,416 312x40] AXPress
       AXImage [17,427 18x18]
       AXStaticText value="Beta" [43,426 268x19]
-    AXButton label="Gamma" [8,457 312x40]
+    AXButton label="Gamma" [8,457 312x40] AXPress
       AXImage [17,468 18x18]
       AXStaticText value="Gamma" [43,467 268x19]
     AXStaticText label="Reading" [8,498 312x40] AXPress
       AXStaticText value="Reading" [17,509 291x18]
-    AXButton label="Wiki" [8,539 312x40]
+    AXButton label="Wiki" [8,539 312x40] AXPress
       AXImage [17,550 18x18]
       AXStaticText value="Wiki" [43,549 268x19]
-    AXButton label="Docs" [8,580 312x40]
+    AXButton label="Docs" [8,580 312x40] AXPress
       AXImage [17,591 18x18]
       AXStaticText value="Docs" [43,590 268x19]
-    AXButton label="Archive" [8,621 312x40] Name:Expand Target:0x0 Selector:(null)
+    AXButton label="Archive" [8,621 312x40] AXPress,Name:Expand Target:0x0 Selector:(null)
       AXStaticText value="Archive" [44,631 258x19]
-    AXButton label="Delta" [8,662 312x40]
+    AXButton label="Delta" [8,662 312x40] AXPress
       AXImage [17,673 18x18]
       AXStaticText value="Delta" [43,672 268x19]
-    AXButton label="Fixture one" selected [8,334 312x40]
+    AXButton label="Fixture one" selected [8,334 312x40] AXPress
       AXImage [17,345 18x18]
       AXStaticText value="Fixture one" [43,344 268x19]
     AXScrollBar value=0 [317,230 12x482]
@@ -53,7 +53,7 @@ AXWindow/AXStandardWindow title="Fixture one" [0,0 1200x760] AXRaise
   AXButton label="Dismiss" [298,98 14x14] AXPress
     AXImage label="Close" [297,100 16x12]
   AXScrollArea [328,231 328x480] AXScrollDownByPage,AXScrollLeftByPage,AXScrollRightByPage,AXScrollUpByPage
-    AXButton label="New Tab" [336,235 312x40]
+    AXButton label="New Tab" [336,235 312x40] AXPress
       AXImage label="add" [345,236 18x37]
       AXStaticText value="New Tab" [371,245 268x19]
   AXStaticText value="💼" [343,203 22x21]

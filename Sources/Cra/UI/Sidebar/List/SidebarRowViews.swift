@@ -3179,6 +3179,16 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         return true
     }
 
+    /// VoiceOver's press opens the tab, as a plain click on its name does; the keys VoiceOver holds down for it pick nothing.
+    /// macOS 26 gives a row that only takes clicks no press of its own.
+    override func accessibilityPerformPress() -> Bool {
+        guard let m = model, !m.editing, let list else { return false }
+        list.ui.iconWentBack = nil
+        list.ui.tabBeforePress = list.store.selectedTabID(window: list.ui.windowID)
+        list.clickTab(m.id, flags: [], clickCount: 1)
+        return true
+    }
+
     override func click(_ event: NSEvent, at point: NSPoint, clickCount: Int) {
         guard let m = model, let list else { return }
         // A click on the row (not the field) ends a rename, so it can never get stuck.
@@ -3605,6 +3615,13 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
 
     override var isEditingTitle: Bool { model?.editing == true || renameField != nil }
     override func dragItemID(at point: NSPoint) -> UUID? { model?.editing == true ? nil : model?.id }
+
+    /// VoiceOver's press opens or closes the folder, as a click on its glyph does (TabRowView has why).
+    override func accessibilityPerformPress() -> Bool {
+        guard let m = model, !m.editing, let list else { return false }
+        list.store.setExpanded(m.id, FolderPeek.clickOpens(expanded: list.store.isExpanded(m.id, window: list.ui.windowID)), window: list.ui.windowID)
+        return true
+    }
 
     // A click opens or closes the folder at once. A double-click on the name renames it and puts the
     // folder back as the first click found it (ToggleRowClick); on the glyph every click toggles,

@@ -2996,8 +2996,9 @@ final class SpaceListView: NSView, NSDraggingSource {
         return sequence(first: hit, next: \.superview).lazy.compactMap { ($0 as? TabRowView)?.model?.id ?? ($0 as? FavoriteTileView)?.itemID }.first
     }
 
-    func clickTab(_ id: UUID, event: NSEvent, clickCount: Int) {
-        let flags = event.modifierFlags
+    func clickTab(_ id: UUID, event: NSEvent, clickCount: Int) { clickTab(id, flags: event.modifierFlags, clickCount: clickCount) }
+
+    func clickTab(_ id: UUID, flags: NSEvent.ModifierFlags, clickCount: Int) {
         let modified = !flags.intersection([.command, .shift, .control, .option]).isEmpty
         if store.openPinnedTabInToday(id, modified: modified, window: ui.windowID) {
             ui.clearPicks()

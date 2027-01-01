@@ -394,7 +394,7 @@
 {"id": "NewTabPage.address(typed:)", "takes": [["typed", "String"]], "gives": "String", "cases": [
   {"name": "from the tests 1", "in": {"typed":""}, "out": "chrome://newtab/"},
   {"name": "from the tests 2", "in": {"typed":"about:blank"}, "out": "about:blank"},
-  {"name": "edge 1", "in": {"typed":"ABOUT:BLANK"}, "out": "chrome://newtab/"},
+  {"name": "edge 1", "in": {"typed":"ABOUT:BLANK"}, "out": "about:BLANK"},
   {"name": "from the tests 3", "in": {"typed":"example.com/start"}, "out": "https://example.com/start"},
   {"name": "from the tests 4", "in": {"typed":" https://example.com "}, "out": "https://example.com"},
   {"name": "from the tests 5", "in": {"typed":"chrome-extension://abc/page.html"}, "out": "chrome-extension://abc/page.html"}

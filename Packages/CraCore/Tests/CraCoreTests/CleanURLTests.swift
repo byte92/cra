@@ -5,6 +5,19 @@ import Testing
 /// Arc's Copy URL (⇧⌘C) copies "the current tab's URL without trackers" (Help ▸ Essential
 /// Keyboard Shortcuts, Arc 1.172); Copy URL as Quote (⌃⇧⌘C) copies the selection with a link to it.
 struct CleanURLTests {
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3288"))
+    func markdownKeepsLiteralCharacterReferences() throws {
+        for text in ["&copy;", "&amp;", "&#169;", "&#xA9;"] {
+            let url = "https://docs.example/reference/\(text)"
+            let title = "Type \(text)"
+            let rendered = try AttributedString(markdown: CleanURL.markdown(title: title, url: url))
+            #expect(String(rendered.characters) == title)
+            #expect(rendered.runs.compactMap { $0.link?.absoluteString } == [url])
+        }
+        let address = "https://docs.example/?a=1&b=2"
+        #expect(CleanURL.markdown(title: "A & B", url: address) == "[A & B](\(address))")
+    }
+
     @Test func markdownCleansOnlyTheDestination() {
         let url = "https://example.com/read?utm_source=chatgpt.com&id=a%2Fb&fbclid=x#notes"
         #expect(CleanURL.markdown(title: "About utm_source", url: url)

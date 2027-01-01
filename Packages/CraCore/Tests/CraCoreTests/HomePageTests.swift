@@ -478,6 +478,13 @@ struct NewTabAddressTests {
 /// Settings ▸ General ▸ New tab opens ▸ Web Page (GitHub #2008): ⌘T makes a tab that loads a page, Chrome's new tab
 /// page unless an address is set, so an extension that replaces the new tab page shows there.
 struct NewTabWebPageTests {
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3285"))
+    func aboutInAnyCaseOpensTheSamePage() {
+        #expect(NewTabPage.address(typed: " ABOUT:blank ") == "about:blank")
+        #expect(NewTabPage.address(typed: "aBoUt:blank#MySection") == "about:blank#MySection")
+        #expect(NewTabPage.address(typed: "example.org/about:blank") == "https://example.org/about:blank")
+    }
+
     @Test(.bug("https://github.com/crabrowser/cra/issues/2008"))
     func webPageMakesATabWithThePage() {
         #expect(HomePage.newTab(opens: .webPage, homeShown: false, forGroup: false) == .pageTab)

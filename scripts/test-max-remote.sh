@@ -13,7 +13,7 @@ xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} "${CR
   "$S"/Import/*.swift "$S"/{SidebarStore,SidebarIntegrity,Persistence,FaviconCache,SafeStorage,CraLog,Scheduler}.swift \
   "$S"/{TidyTabsService,TidyTabsModel,TidyGroupNamesService,TidyTitlesService,TidyTitlesModel,ResponsiveTitles}.swift \
   "$S"/{LinkSummaryFetch,LinkSummaryImageFetch,LinkSummaryService,LanguageModelFailure}.swift \
-  "$S"/{AskOnPageService,AskOnPagePageSource}.swift Sources/Cra/UI/Sidebar/List/TidyTitleLayout.swift \
+  "$S"/{AskOnPageService,AskOnPagePageSource,MaxRemotePreferences}.swift Sources/Cra/UI/Sidebar/List/TidyTitleLayout.swift \
   Tests/Support/{ManualScheduler,LegacyLiveFolderResults,TidyTitlesServiceSupport}.swift \
   Tests/AskOnPageSupport/BrowserServices.swift Tests/MaxRemoteHarness.swift -o "$TEST_DIR/max-remote"
 [ -z "${CRA_TEST_KEEP:-}" ] || cp "$TEST_DIR/max-remote" "$CRA_TEST_KEEP/"

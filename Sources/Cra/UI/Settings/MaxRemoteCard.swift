@@ -16,7 +16,9 @@ struct MaxRemoteCard: View {
                             .font(.system(size: Design.TypeSize.rowTitle)).frame(width: 24)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(L10n.tr("Max model")).font(.system(size: Design.TypeSize.body, weight: .medium))
-                            if profile.isRemote {
+                            if preferences.isRestoring {
+                                Text(L10n.tr("Waiting for Keychain access…"))
+                            } else if profile.isRemote {
                                 Text(verbatim: "\(profile.model) · \(profile.baseURL)")
                                     .lineLimit(2).textSelection(.enabled)
                             } else {
@@ -25,8 +27,12 @@ struct MaxRemoteCard: View {
                         }
                     }
                 } trailing: {
-                    Button(L10n.tr("OpenAI-compatible API…")) { editing = true }
-                        .controlSize(.small)
+                    if preferences.isRestoring {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button(L10n.tr("OpenAI-compatible API…")) { editing = true }
+                            .controlSize(.small)
+                    }
                 }
                 if profile.isRemote || !profile.baseURL.isEmpty || preferences.errorMessage != nil {
                     SettingsCardDivider()
@@ -47,6 +53,9 @@ struct MaxRemoteCard: View {
             }
             if let error = preferences.errorMessage {
                 Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                if preferences.restoreState == .failed {
+                    Button(L10n.tr("Try Again")) { preferences.restore() }.controlSize(.small)
+                }
             }
         }
         .font(.system(size: Design.TypeSize.tooltip))

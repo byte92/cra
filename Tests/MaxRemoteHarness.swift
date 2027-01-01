@@ -11,10 +11,57 @@ enum MaxRemoteHarness {
         }
     }
 
+    /// No real Keychain access. Hold the read until the same main queue that starts
+    /// SoftwareUpdater has been able to run, then restore just the saved grant.
+    static func checkRestore(_ profile: MaxRemoteProfile) async throws {
+        let preferences = MaxRemotePreferences()
+        let remote = MaxRemote.shared
+        let started = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        func waitForRestore() async throws {
+            for _ in 0..<500 where preferences.isRestoring {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            check(!preferences.isRestoring, "Keychain read finished")
+        }
+
+        preferences.restore {
+            guard !Thread.isMainThread else { throw MaxRemoteError.invalidConfiguration }
+            started.signal()
+            guard release.wait(timeout: .now() + 10) == .success else { throw MaxRemoteError.timedOut }
+            var saved = profile
+            saved.features = [.askOnPage]
+            return saved
+        }
+        for _ in 0..<500 {
+            if started.wait(timeout: .now()) == .success { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        check(preferences.isRestoring && remote.isRemote && remote.features.isEmpty,
+              "waiting for Keychain access cannot route to either provider")
+        preferences.restore { fatalError("duplicate prompt while waiting") }
+        remote.onChange = { dispatchPrecondition(condition: .onQueue(.main)) }
+        defer { remote.onChange = nil }
+        DispatchQueue.main.async { release.signal() }
+        try await waitForRestore()
+        check(preferences.errorMessage == nil && remote.features == [.askOnPage] && remote.client(for: .askOnPage) != nil,
+              "authorization resumes exactly the saved features")
+
+        preferences.restore { throw MaxRemoteError.invalidConfiguration }
+        try await waitForRestore()
+        check(preferences.restoreState == .failed && preferences.errorMessage != nil && remote.features.isEmpty,
+              "denial disables remote requests and offers retry")
+        preferences.restore { MaxRemoteProfile() }
+        try await waitForRestore()
+        check(!remote.isRemote && preferences.restoreState == .idle && preferences.errorMessage == nil,
+              "no saved endpoint selects the local model and clears the error")
+    }
+
     static func main() async throws {
         guard let port = CommandLine.arguments.last.flatMap(UInt16.init), port != 0 else { exit(2) }
         let profile = try MaxRemoteProfile().editing(baseURL: "http://127.0.0.1:\(port)/v1", model: "fixture",
                                                       newKey: "test-only", clearKey: false)
+        try await checkRestore(profile)
         let client = try profile.makeClient()
         let clock = ManualScheduler()
         let store = SidebarStore(clock: clock)

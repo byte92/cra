@@ -1,5 +1,6 @@
 /// Install the fork's cancellation hooks before group services take their first snapshot.
-/// Register the change observer afterwards so restoring the Keychain cannot trigger requests.
+/// The first snapshot has no grants. When the background read finishes, the normal
+/// change observer establishes a baseline for the restored permissions.
 @MainActor
 enum MaxRemoteLifecycle {
     static func restore(for store: SidebarStore) {

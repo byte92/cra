@@ -45,3 +45,4 @@
 "Background checks for existing and new watches can send your conditions, page excerpts and changes. Each check may make multiple requests." = "已保存和新增的监控都可能在后台发送关注条件、页面片段和变动。每次检查可能产生多次请求。";
 "Account & Sync" = "账户与同步";
 "Search Results" = "搜索结果";
+"Waiting for Keychain access…" = "正在等待钥匙串授权…";

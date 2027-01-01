@@ -36,7 +36,7 @@ struct MaxPane: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(L10n.tr("Enable Max")).font(.system(size: 13))
                                     // Why the button and the switches below stay greyed, where they are pressed (#1964).
-                                    if !controls.isRemote, let reason = MaxMasterSwitch.reason(service.status) {
+                                    if !controls.isRestoring, !controls.isRemote, let reason = MaxMasterSwitch.reason(service.status) {
                                         Text(reason)
                                             .font(.system(size: 11)).foregroundStyle(.secondary)
                                             .fixedSize(horizontal: false, vertical: true)
@@ -163,7 +163,7 @@ struct MaxPane: View {
                     if controls.isActive(.notifyMe) {
                         NotifyMeWatchList().padding(.top, 14)
                     }
-                    MaxFooter(status: controls.isRemote ? nil : service.status, instantLinks: controls.isActive(.instantLinks),
+                    MaxFooter(status: controls.isRemote || controls.isRestoring ? nil : service.status, instantLinks: controls.isActive(.instantLinks),
                               chatGPT: store.settings.chatGPTInCommandBar)
                         .padding(.top, 14)
                 }

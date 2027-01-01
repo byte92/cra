@@ -7,10 +7,11 @@ struct MaxFeatureControls {
     let store: SidebarStore
     let nav: SettingsNavigation
     let profile = MaxRemotePreferences.shared.profile
+    let isRestoring = MaxRemotePreferences.shared.isRestoring
 
     var isRemote: Bool { profile.isRemote }
-    var isCurrent: Bool { profile == MaxRemotePreferences.shared.profile && isRemote == MaxRemote.shared.isRemote }
-    var available: Bool { isRemote || TidyTabsService.shared.status == .available }
+    var isCurrent: Bool { !isRestoring && profile == MaxRemotePreferences.shared.profile && isRemote == MaxRemote.shared.isRemote }
+    var available: Bool { !isRestoring && (isRemote || TidyTabsService.shared.status == .available) }
     var features: [Bool] { MaxMasterSwitch.features(in: store.settings, profile: profile) }
 
     func isActive(_ feature: MaxRemoteFeature) -> Bool {
@@ -40,7 +41,7 @@ struct MaxFeatureControls {
     @ViewBuilder var blurb: some View {
         if isRemote {
             SettingsBlurb("Max can send questions, searches, page excerpts, titles and filenames to this endpoint. Automatic previews and background checks of saved watches may incur charges.")
-        } else {
+        } else if !isRestoring {
             SettingsBlurb("Let Cra do more for you with Max, so you can do less. Power up your browsing with Apple Intelligence on this Mac and spend time on the things that matter — on or off screen.")
         }
     }

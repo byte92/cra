@@ -6,7 +6,7 @@ import SwiftUI
 /// What a view answers AppKit's title bar gesture with, `_opaqueRectForWindowMoveWhenInTitlebar`: the part a double click
 /// there leaves to the view instead of zooming the window (NSControl, the toolbar's and sidebar header's buttons, #1671).
 /// nil when the view doesn't answer it.
-@MainActor private func titlebarExclusion(of view: NSView) -> NSRect? {
+@MainActor func titlebarExclusion(of view: NSView) -> NSRect? {
     let opaque = NSSelectorFromString("_opaqueRectForWindowMoveWhenInTitlebar")
     guard view.responds(to: opaque) else { return nil }
     return unsafeBitCast(view.method(for: opaque), to: (@convention(c) (AnyObject, Selector) -> NSRect).self)(view, opaque)
@@ -395,6 +395,12 @@ extension AppDelegate {
                 return true
             }
             CraLog.note("little nav \(label): \(w.map { "\($0.debugNav) url=\($0.currentURL)" } ?? "none")")
+            return true
+        }
+        // littleZoomTargets=<label>: "little zoom targets <label>: none", or the views over the newest Little Window's controls that
+        // macOS 27 would zoom the window for on a double click (titlebarZoomTargets= for the browser window, #1671).
+        if let label = dict["littleZoomTargets"] {
+            CraLog.note("little zoom targets \(label): \(debugLittle(dict["window"])?.debugZoomTargets ?? "no little window")")
             return true
         }
         // littleEdge=point (#1698): the middle of the newest Little Window's right edge, 1 pt inside, where a press

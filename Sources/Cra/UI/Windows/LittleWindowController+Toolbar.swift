@@ -556,6 +556,9 @@ extension LittleWindowController {
     }
     func debugClickBack() -> Bool { (shell.toolbarHost as? LittleToolbarView)?.debugClickBack() ?? false }
 
+    /// For `cra://debug?littleZoomTargets` (LittleToolbarView.debugZoomTargets).
+    var debugZoomTargets: String { (shell.toolbarHost as? LittleToolbarView)?.debugZoomTargets ?? "no bar" }
+
     var debugNav: String {
         guard let bar = shell.toolbarHost as? LittleToolbarView, let window, let frameView = window.contentView?.superview else { return "no bar" }
         // What a press at Back's centre reaches: the strip, or something over it (the traffic lights' group).
@@ -563,7 +566,7 @@ extension LittleWindowController {
             let x = LittleNavButtons.backLeft + LittleNavButtons.size / 2
             // The frame view has no superview: hitTest takes window coordinates.
             let v = frameView.hitTest(NSPoint(x: x, y: window.frame.height - 8 - LittleMetrics.controlHeight / 2))
-            return v === bar ? "bar" : v.map { String(describing: type(of: $0)) } ?? "none"
+            return v === bar || v?.superview === bar ? "bar" : v.map { String(describing: type(of: $0)) } ?? "none"
         }
         return "\(bar.debugNav) hitBack=\(hitBack())"
     }

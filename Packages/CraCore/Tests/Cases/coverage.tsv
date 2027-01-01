@@ -178,7 +178,6 @@ FloatingSidebarUnderSheet.swift	SheetBeginning.hanging(_:_:)	SidebarAskedSheet i
 FloatingSidebarUnderSheet.swift	SidebarAskedSheet.askedFromSidebar	asked for by a protocol
 FolderIconSuggestion.swift	FolderIconSuggestion.candidates(keywords:catalog:)	OperatingSystemVersion has no written form here
 FolderIntoSpace.swift	FolderIntoSpace.menuTitle(_:)	FolderIntoSpace.Plan has no public initializer
-FolderIntoSpace.swift	FolderIntoSpace.plan(_:cards:item:)	new: not looked at yet
 FolderPreviewEntry.swift	FolderPreviewEntry.isSplit	FolderPreviewEntry has no public initializer
 FolderPreviewEntry.swift	FolderPreviewEntry.lastVisit	FolderPreviewEntry has no public initializer
 FolderPreviewEntry.swift	FolderPreviewEntry.matches(_:)	FolderPreviewEntry has no public initializer
@@ -560,7 +559,6 @@ ScrollGestureAxis.swift	ScrollGestureAxis.route(phase:momentum:dx:dy:)	ScrollGes
 SecureDNS.swift	SecureDNSProvider.id	SecureDNSProvider has no public initializer
 SelectionTranslation.swift	SelectionTranslation.Answer.note(locale:)	Locale has no written form here
 SelectionTranslation.swift	SelectionTranslation.route(detected:target:)	waits or works in the background
-SettingsMerge.swift	SettingsMerge.copySnapshot(local:remote:remoteData:)	new: not looked at yet
 SettingsTabBarLook.swift	SettingsTabBarLook.readout	SettingsTabBarLook has no public initializer
 SharedExtensions.swift	SharedExtensions.Share.encode(to:)	Encoder has no written form here
 SharedExtensions.swift	SharedExtensions.encode(to:)	Encoder has no written form here

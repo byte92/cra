@@ -1730,6 +1730,13 @@ extension AppDelegate {
         if let count = dict["attachThrows"].flatMap(Int.init) {
             DockedWindowAccessibility.debugAttachThrows(count, windowClass: dict["window"]); return true
         }
+        // writingToolsThrows=<label>: a menu's Writing Tools row pressed, whose action raises as macOS's does when the text it
+        // was opened for is gone (crash-writing-tools-no-view).
+        if let label = dict["writingToolsThrows"] {
+            NSApp.sendAction(CraBrowserApplication.writingTools, to: WritingToolsThrower.shared, from: nil)
+            CraLog.note("writing tools \(label): still running")
+            return true
+        }
         // tooltipAttachThrows=<n>: the next n tips throw while AppKit orders them in (crash-tooltip-attach-exception).
         if let count = dict["tooltipAttachThrows"].flatMap(Int.init) { ArcTooltipController.shared.debugAttachThrows(count); return true }
         // settingsShortcut=<id>: Settings ▸ Shortcuts with that action chosen (#2348).
@@ -1967,5 +1974,15 @@ private final class DebugHeldDownload: CraDownloadInfo {
         suggestedName = name
         (receivedBytes, totalBytes, percent) = (4_200_000, 4_200_000, 100)
         state = .held
+    }
+}
+
+/// Stands in for macOS's Writing Tools with nothing to open from (`cra://debug?writingToolsThrows=`).
+@MainActor private final class WritingToolsThrower: NSObject {
+    static let shared = WritingToolsThrower()
+
+    @objc func showWritingTools(_ sender: Any?) {
+        NSException(name: .invalidArgumentException,
+                    reason: "-[NSPopover showRelativeToRect:ofView:preferredEdge:]: nil view provided. You must supply a view.").raise()
     }
 }

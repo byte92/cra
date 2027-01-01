@@ -5,6 +5,22 @@ import CraEngine
 /// typing to the new bar's field editor before AppKit can discard it on the way to the key window (#1318).
 @objc(CraBrowserApplication)
 final class CraBrowserApplication: CraApplication {
+    /// The action of the Writing Tools rows macOS puts in text menus.
+    static let writingTools = Selector(("showWritingTools:"))
+
+    /// Writing Tools raises when the text it was opened for has gone by the time its row is picked. Nothing opens then,
+    /// and Cra goes on (crash-writing-tools-no-view). Every other action goes its usual way. AppKit's own sendAction, not
+    /// Chrome's, which ends the app on any exception that passes through it, before a catch outside it is reached.
+    override func sendAction(_ action: Selector, to target: Any?, from sender: Any?) -> Bool {
+        guard action == Self.writingTools else { return super.sendAction(action, to: target, from: sender) }
+        var sent: ObjCBool = false
+        if let thrown = craSendActionCatching(self, NSApplication.self, action, target, sender, &sent) {
+            CraLog.note("Cra Writing Tools didn't open: \(thrown)")
+            return true
+        }
+        return sent.boolValue
+    }
+
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown { ArcTooltipController.shared.keyDown(event) }
         // The bar drawn in its browser window (#1927) has the keys there: the event is the browser window's.
@@ -211,9 +227,8 @@ MainActor.assumeIsolated {
     ReplacedAtLaunch.check()
     // The everyday profile takes no --remote-debugging switch (ChromiumArguments), nor does a copy of it (OutsideControl).
     let chromiumArguments = ChromiumArguments.forChromium(ProcessInfo.processInfo.arguments, everydayProfile: !LaunchControl.current.switches)
+    CraEngineRuntime.setArguments(ChromiumStartFeatures.arguments(chromiumArguments.kept))
     if !chromiumArguments.leftOut.isEmpty {
-        // Engine -28 and later.
-        if CraEngineRuntime.responds(to: #selector(CraEngineRuntime.setArguments(_:))) { CraEngineRuntime.setArguments(chromiumArguments.kept) }
         let folder = LaunchControl.profileIsEveryday ? "the everyday profile" : "a profile with Cra's Keychain key"
         CraLog.note("launch: left out on \(folder): \(chromiumArguments.leftOut.joined(separator: " "))")
     }

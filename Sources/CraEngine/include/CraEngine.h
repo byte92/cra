@@ -1072,6 +1072,14 @@ FOUNDATION_EXTERN NSString *_Nullable CraCallAttachChildWindow(IMP original, NSW
                                                                NSInteger place)
     NS_SWIFT_NAME(craCallAttachChildWindow(_:_:_:_:));
 
+/// `app` sends `action` through `superclass`'s own `sendAction:to:from:` (what `super` does in an override; NSApplication for AppKit's), with an
+/// exception the action raises caught: its name and reason, or nil when nothing threw; `sent` is then the answer. Writing
+/// Tools raised from a page's menu when the text it was opened for was gone, and Cra quit (crash-writing-tools-no-view).
+/// Swift can't catch it.
+FOUNDATION_EXTERN NSString *_Nullable CraSendActionCatching(NSApplication *app, Class superclass, SEL action,
+                                                            id _Nullable target, id _Nullable sender, BOOL *sent)
+    NS_SWIFT_NAME(craSendActionCatching(_:_:_:_:_:_:));
+
 /// Crash reports name the Objective-C exception that stopped Cra (crash-window-layout-exception): takes over AppKit's
 /// +[NSApplication _crashOnException:] and ends the app with the exception's name, reason and thrown-at frames as its
 /// termination reason, which macOS puts in the report (`termination.reasons`). NO when AppKit's method is missing or

@@ -81,6 +81,19 @@ struct CustomSearchEngineTests {
         #expect(try added("https://www.youtube.com/results?search_query=%s", others: [E.autoYouTube]).keyword == "youtube.com")
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3267"))
+    func searchPathsAndParametersCanDifferOnlyInCase() throws {
+        let original = try added("https://docs.test/Find?team=Home&q=%s")
+        for address in ["https://docs.test/find?team=Home&q=%s", "https://docs.test/Find?team=home&q=%s",
+                        "https://docs.test/Find?team=Home&Q=%s"] {
+            let other = try added(address, existing: [original])
+            #expect(other.keyword == "docs.test2")
+            #expect(other.chromium.searchURL("a") == address.replacingOccurrences(of: "%s", with: "a"))
+        }
+        #expect(CustomSearchEngine.parse("HTTPS://DOCS.TEST/Find?team=Home&q=%s", existing: [original])
+            == .failure(.alreadyAdded(original.name)))
+    }
+
     @Test func chromiumHoldsItAsAnEngineWithItsOwnGUID() throws {
         let engine = try added("https://github.com/search?q=%s&type={code}")
         let chromium = engine.chromium

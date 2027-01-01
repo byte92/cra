@@ -1,4 +1,9 @@
 {"format": 1, "source": "SpellCheck.swift", "functions": [
+{"id": "SpellCheck.containerChange(containerJSON:profileIsOn:)", "takes": [["containerJSON", "String?"], ["profileIsOn", "Bool"]], "gives": "String?", "cases": [
+  {"name": "edge 1", "in": {"containerJSON":"false","profileIsOn":true}, "out": "true"},
+  {"name": "edge 2", "in": {"containerJSON":"browser.enable_spellchecking","profileIsOn":true}, "out": null},
+  {"name": "edge 3", "in": {"containerJSON":null,"profileIsOn":false}, "out": "false"}
+]},
 {"id": "SpellCheck.isOn(prefJSON:)", "takes": [["prefJSON", "String?"]], "gives": "Bool", "cases": [
   {"name": "from the tests 1", "in": {"prefJSON":null}, "out": true},
   {"name": "from the tests 2", "in": {"prefJSON":"true"}, "out": true},

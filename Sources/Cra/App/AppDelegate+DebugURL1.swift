@@ -179,9 +179,18 @@ extension AppDelegate {
             return true
         }
         // spellCheck=on|off: Settings ▸ Profiles' "Check spelling while typing" for the current space's profile (#715).
+        // spellCheck=state&container=<name>: whether a container's pages check spelling now (#3253).
         if let v = dict["spellCheck"] {
+            if let name = dict["container"] {
+                let on = store.tabContainers.first { $0.name == name }.map { SpellCheckSetting.isOn(profilePath: store.containerPath($0)) }
+                CraLog.note("spell check in container \(name): \(on.map { $0 ? "on" : "off" } ?? "no such container")")
+                return true
+            }
             let path = store.profilePath(profile: store.focusedSpace(window: main.windowID).profileID)
-            if v == "on" || v == "off" { SpellCheckSetting.set(v == "on", profilePath: path) }
+            if v == "on" || v == "off" {
+                SpellCheckSetting.set(v == "on", profilePath: path)
+                SpellCheckSetting.applyToContainers(store: store)
+            }
             CraLog.note("spell check setting: \(SpellCheckSetting.isOn(profilePath: path) ? "on" : "off")")
             return true
         }

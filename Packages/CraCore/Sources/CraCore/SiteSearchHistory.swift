@@ -66,7 +66,9 @@ public struct SiteSearchHistory: Equatable, Sendable {
             raw = page.percentEncodedPath.dropFirst(prefix.count).prefix { $0 != "/" }
         case .fragment(let prefix):
             guard Self.trimmed(page.percentEncodedPath) == path, let fragment = page.percentEncodedFragment, fragment.hasPrefix(prefix) else { return nil }
-            raw = fragment.dropFirst(prefix.count).prefix { $0 != "/" }
+            // An & ends a parameter value (such as #/find?q=…&sort=date), but is text in Gmail's #search/…/thread.
+            let parameter = prefix.last(where: { "/?&=".contains($0) }) == "="
+            raw = fragment.dropFirst(prefix.count).prefix { $0 != "/" && !(parameter && $0 == "&") }
         }
         guard let raw else { return nil }
         // Replace + before percent decoding so %2B always stays a literal plus.

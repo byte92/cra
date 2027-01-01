@@ -8,6 +8,21 @@ struct SiteSearchHistoryTests {
     private static func custom(_ url: String) -> SiteSearch { SiteSearch(name: "Docs", host: "docs", url: url, color: nil) }
     private static func day(_ n: Double) -> Date { Date(timeIntervalSince1970: n * 86400) }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3266"))
+    func fragmentSearchesCompleteOnlyTheSearchWords() throws {
+        let docs = try #require(SiteSearchHistory(Self.custom("https://docs.test/#/find?q=%s&sort=date")))
+        #expect(docs.words(in: "https://docs.test/#/find?q=green+taxi&sort=date") == "green taxi")
+        #expect(docs.words(in: "https://docs.test/#/find?q=R%26D%2B&sort=date") == "R&D+")
+        #expect(docs.words(in: "https://docs.test/#/find?q=&sort=date") == nil)
+        #expect(docs.words(in: "https://docs.test/#/other?q=green&sort=date") == nil)
+        let tagged = try #require(SiteSearchHistory(Self.custom("https://docs.test/#/find?q=tag%3A%s&sort=date")))
+        #expect(tagged.words(in: "https://docs.test/#/find?q=tag%3AR%26D&sort=date") == "R&D")
+        let thread = try #require(SiteSearchHistory(Self.custom("https://docs.test/#q=%s/thread")))
+        #expect(thread.words(in: "https://docs.test/#q=A%2FB/thread") == "A/B")
+        let mail = try #require(SiteSearchHistory(Self.site("mail.google.com")))
+        #expect(mail.words(in: "https://mail.google.com/mail/u/0/#search/R&D/thread") == "R&D")
+    }
+
     @Test func keepsPlusSignsInSearchPaths() throws {
         let docs = Self.custom("https://docs.test/search/%s")
         let history = try #require(SiteSearchHistory(docs))

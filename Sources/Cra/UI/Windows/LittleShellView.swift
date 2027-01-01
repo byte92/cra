@@ -359,6 +359,8 @@ extension StackedWindow {
 struct BrowserWindowsBehind {
     static let none = BrowserWindowsBehind(pairs: [])
     private let pairs: [(window: NSWindow, anchor: Int)]
+    /// The Little Windows in front of each browser window then, by its number: it stays behind them too (#1771).
+    private var littlesInFront: [Int: [Int]] = [:]
 
     private init(pairs: [(window: NSWindow, anchor: Int)]) { self.pairs = pairs }
 
@@ -370,6 +372,10 @@ struct BrowserWindowsBehind {
         pairs = windows.compactMap { w in
             guard w.isVisible, !inStrip.contains(w.windowNumber), let anchor = LittleWindowRaise.anchor(for: w.windowNumber, in: stack, pid: pid) else { return nil }
             return (w, anchor)
+        }
+        let littles = Set(NSApp.windows.filter { ($0.windowController as? LittleWindowController)?.isPeek == false }.map(\.windowNumber))
+        for (w, _) in pairs {
+            littlesInFront[w.windowNumber] = stack.prefix { $0.number != w.windowNumber }.map(\.number).filter(littles.contains)
         }
     }
 
@@ -412,7 +418,7 @@ struct BrowserWindowsBehind {
         for (w, anchor) in pairs where w.isVisible
             && LittleWindowRaise.goesBack(w.windowNumber, behind: anchor, in: stack, isKey: w.isKeyWindow, clickedIfKey: clickedIfKey) {
             guard let front = LittleWindowRaise.goesBehind(w.windowNumber, anchor: anchor, littleWindow: littleWindow?.windowNumber,
-                                                           in: stack) else { continue }
+                                                           olderInFront: littlesInFront[w.windowNumber] ?? [], in: stack) else { continue }
             w.order(.below, relativeTo: front)
         }
     }

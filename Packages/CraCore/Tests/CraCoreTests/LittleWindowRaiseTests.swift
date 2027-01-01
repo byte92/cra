@@ -50,6 +50,29 @@ struct LittleWindowRaiseTests {
         #expect(behind([Self.browser(), Self.slackOverBrowser()], little: nil) == 30)
     }
 
+    /// #1771: a second Little Window while another app's window is in front. Just behind the new one, the browser window
+    /// was over the first one, which it had been behind.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/1771"))
+    func theBrowserWindowStaysBehindAnOlderLittleWindowToo() {
+        let older = StackedWindow(number: 21, pid: Self.cra, bounds: Self.left)
+        func behind(_ stack: [StackedWindow], older: [Int] = [21]) -> Int? {
+            LittleWindowRaise.goesBehind(10, anchor: 30, littleWindow: 20, olderInFront: older, in: stack)
+        }
+        // Risen over one or both of them: behind the older one.
+        #expect(behind([Self.slackOverBrowser(), Self.browser(), Self.little(), older]) == 21)
+        #expect(behind([Self.slackOverBrowser(), Self.little(), Self.browser(), older]) == 21)
+        // Behind both already: it stays there.
+        #expect(behind([Self.slackOverBrowser(), Self.little(), older, Self.browser()]) == nil)
+        // The other app's window between the two: just behind it would be over the older one.
+        #expect(behind([Self.little(), Self.slackOverBrowser(), Self.browser(), older]) == 21)
+        // Both in front of the other app's window: back behind that, as ever (#607).
+        #expect(behind([Self.little(), older, Self.browser(), Self.slackOverBrowser()]) == 30)
+        // One the browser window was in front of before doesn't count.
+        #expect(behind([Self.slackOverBrowser(), Self.browser(), Self.little(), older], older: []) == 20)
+        // One that closed meanwhile doesn't either.
+        #expect(behind([Self.slackOverBrowser(), Self.browser(), Self.little()]) == 20)
+    }
+
     @Test(.bug("https://github.com/crabrowser/cra/issues/607"))
     func itGoesBackBehindTheNearestWindowOverIt() {
         // Mail over Slack over the browser window: it goes back just behind Slack, the window in front of it.

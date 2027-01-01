@@ -602,7 +602,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             MainActor.assumeIsolated { self?.commandBarCraLeft() }
             Task { @MainActor in
                 self?.refreshMaterialActive()
-                self?.sidebarUI.appActive = false
+                // macOS tells a test copy behind the user's apps so when it likes, and a download then came in dimmed or not
+                // by chance; a scenario that wants it says so (cra://debug?appActive=0).
+                if !HitchMonitor.background { self?.sidebarUI.appActive = false }
                 if let self { LinkSummaryPreviewController.shared.stop(windowID: self.windowID) }
             }
         }

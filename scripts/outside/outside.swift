@@ -143,6 +143,12 @@ func windowNumbers(_ pid: pid_t) -> [Int] {
 }
 
 func film(_ pid: pid_t, seconds: Double, to out: String, commands: String, command: String) async throws {
+    // ScreenCaptureKit can leave a call without an answer for ever: one film of 1 January 2027 held its round for five hours.
+    let late = DispatchSource.makeTimerSource(queue: .global())
+    late.schedule(deadline: .now() + seconds + 60)
+    late.setEventHandler { fail("no film: macOS's screen recording gave no answer in \(Int(seconds) + 60) s") }
+    late.resume()
+    defer { late.cancel() }
     let (filter, rect, display, windows) = try await target(pid)
     let c = configuration(rect, on: display)
     c.minimumFrameInterval = CMTime(value: 1, timescale: 120)
@@ -238,7 +244,17 @@ func place(_ f: Film, at t: Double) -> Place {
     let on = (a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k)
     // A frame is 8.3 ms at 120 Hz, so up to 9 nothing is missing.
     if gap <= 9 || t == a[0] { return only(on.0, on.1) }
-    return Place(p: min(a[1], b[1])...max(a[1], b[1]), q: min(a[2], b[2])...max(a[2], b[2]))
+    // Rows that slide over each other go far out and back in one frame. When that is the one the camera left out, the pictures
+    // on both sides still say so: over a frame or two it may have gone on as it was going before, and as it came after.
+    func reach(_ n: Int) -> ClosedRange<Double> {
+        var ends = [a[n], b[n]]
+        if gap <= 26 {
+            if i > 0, case let before = f.frames[i - 1], a[0] - before[0] <= 9 { ends.append(a[n] + (a[n] - before[n]) * min(1, (t - a[0]) / 8.4)) }
+            if i + 2 < f.frames.count, case let after = f.frames[i + 2], after[0] - b[0] <= 9 { ends.append(b[n] + (b[n] - after[n]) * min(1, (b[0] - t) / 8.4)) }
+        }
+        return ends.min()!...ends.max()!
+    }
+    return Place(p: reach(1), q: reach(2))
 }
 
 func compareFilms(_ a: Film, _ b: Film) -> String? {
@@ -252,10 +268,11 @@ func compareFilms(_ a: Film, _ b: Film) -> String? {
     if min(a.duration, b.duration) < 60 {
         return abs(a.duration - b.duration) > 60 ? "it takes \(Int(b.duration)) ms, took \(Int(a.duration))" : nil
     }
-    // The camera sends a frame for every change, so a leap after a long gap is frames it lost, or an app that hung.
+    // The camera sends a frame for every change, so a leap after a long gap is frames it lost, or an app that hung. Along the
+    // way or beside it: rows that slide over each other end mostly beside.
     for (f, which) in [(a, "the reference"), (b, "this film")] {
-        if let i = f.frames.indices.dropFirst().first(where: { f.frames[$0][0] - f.frames[$0 - 1][0] >= 60 && abs(f.frames[$0][1] - f.frames[$0 - 1][1]) > 0.15 }) {
-            return "\(which) leaps from \(f.frames[i - 1][1]) to \(f.frames[i][1]) of the way in \(Int(f.frames[i][0] - f.frames[i - 1][0])) ms: the Mac was too busy to film, or the app hung"
+        if let i = f.frames.indices.dropFirst().first(where: { f.frames[$0][0] - f.frames[$0 - 1][0] >= 60 && max(abs(f.frames[$0][1] - f.frames[$0 - 1][1]), abs(f.frames[$0][2] - f.frames[$0 - 1][2])) > 0.15 }) {
+            return "\(which) leaps from \(f.frames[i - 1][1]) (\(f.frames[i - 1][2]) beside it) to \(f.frames[i][1]) (\(f.frames[i][2])) of the way in \(Int(f.frames[i][0] - f.frames[i - 1][0])) ms: the Mac was too busy to film, or the app hung"
         }
     }
     // How much slower or faster it is, and what is left of the difference at that pace. Not frame against frame: a busy Mac
@@ -266,16 +283,19 @@ func compareFilms(_ a: Film, _ b: Film) -> String? {
     func between(_ x: ClosedRange<Double>, _ y: ClosedRange<Double>) -> Double { max(0, x.lowerBound - y.upperBound, y.lowerBound - x.upperBound) }
     func apart(_ x: Place, _ y: Place) -> Double { max(between(x.p, y.p), between(x.q, y.q)) / far }
     let frameBeside = [-8.0, -4, 0, 4, 8]
-    var best = (mean: Double.infinity, worst: 0.0, pace: 1.0)
+    // Two ways to be off. A picture the reference doesn't have (`shown`) is wrong however short it is. One of the reference's
+    // that this film hasn't (`gone`) is a frame the screen skipped, up to two of them: scripts/perf counts those as late.
+    var best = (mean: Double.infinity, shown: 0.0, gone: 0.0, pace: 1.0)
+    func off(_ shown: Double, _ gone: Double) -> Bool { shown > 0.25 || gone > 0.3 }
     // A pace off by a frame or two at each end is the camera's; more is the app's.
     let slack = max(0.2, 34 / a.duration)
     /// The best fit at a pace that counts as the same.
-    var asRecorded = (mean: Double.infinity, worst: 0.0)
+    var asRecorded = (mean: Double.infinity, shown: 0.0, gone: 0.0, late: 0.0)
     // From the same pace outwards: with frames missing several fit alike, and the nearest is what it was.
     for pace in stride(from: 0.4, through: 2.6, by: 0.05).sorted(by: { abs(log($0)) < abs(log($1)) }) {
         for shift in stride(from: -34.0, through: 34.0, by: 4) {
             let end = max(a.duration, b.duration / pace)
-            var worst = 0.0, sum = 0.0, n = 0.0
+            var shown = 0.0, gone = 0.0, skipped = 0.0, sum = 0.0, n = 0.0
             for t in stride(from: 0.0, through: end, by: 4) {
                 // A frame is shown up to 8 ms from when it was drawn, so each film is held to the other at that moment or a
                 // frame beside it. Both ways: a picture only one of them has is far from everything in the other.
@@ -284,20 +304,23 @@ func compareFilms(_ a: Film, _ b: Film) -> String? {
                     onA = min(onA, apart(place(a, at: t + beside), place(b, at: (t + shift) * pace)))
                     onB = min(onB, apart(place(a, at: t), place(b, at: (t + shift + beside) * pace)))
                 }
-                let d = max(onA, onB)
-                worst = max(worst, d); sum += d; n += 1
+                sum += max(onA, onB); n += 1
+                shown = max(shown, onA)
+                skipped = onB > 0.3 ? skipped + 4 : 0
+                if skipped == 0 || skipped > 20 { gone = max(gone, onB) }
             }
-            if sum / n < best.mean - 0.002 { best = (sum / n, worst, pace) }
-            if pace <= 1 + slack, pace >= 1 / (1 + slack), sum / n < asRecorded.mean { asRecorded = (sum / n, worst) }
+            if sum / n < best.mean - 0.002 { best = (sum / n, shown, gone, pace) }
+            if pace <= 1 + slack, pace >= 1 / (1 + slack), sum / n < asRecorded.mean { asRecorded = (sum / n, shown, gone, max(0, -shift)) }
         }
     }
-    if best.mean > 0.05 || best.worst > 0.3 {
-        return "it moves another way: \(Int(best.mean * 100)) % off on average, \(Int(best.worst * 100)) % at most, \(Int(b.duration)) ms long, was \(Int(a.duration))"
+    if best.mean > 0.05 || off(best.shown, best.gone) {
+        return "it moves another way: \(Int(best.mean * 100)) % off on average, \(Int(max(best.shown, best.gone) * 100)) % at most, \(Int(b.duration)) ms long, was \(Int(a.duration))"
     }
     // With frames missing, a slow end fits at several paces almost alike. Then the film's own length decides: one that lasts
     // as long as the reference, and fits it nearly as well at its pace, doesn't run at another.
-    let asLong = abs(b.duration - a.duration) <= max(17, a.duration * 0.1)
-    let another = !asLong || asRecorded.mean > best.mean + 0.01 || asRecorded.worst > 0.3
+    // The first pictures can be the ones left out: then it starts that much later, and is that much shorter.
+    let asLong = min(abs(b.duration - a.duration), abs(b.duration + asRecorded.late - a.duration)) <= max(17, a.duration * 0.1)
+    let another = !asLong || asRecorded.mean > best.mean + 0.01 || off(asRecorded.shown, asRecorded.gone)
     if another, best.pace > 1 + slack || best.pace < 1 / (1 + slack) {
         return "it takes \(String(format: "%.2f", best.pace)) times as long: \(Int(b.duration)) ms, was \(Int(a.duration))"
     }
@@ -539,6 +562,15 @@ func hover(_ name: String, pid: pid_t) {
 
 let a = CommandLine.arguments
 guard a.count >= 3 else { fail("outside film|look|axtree|named|keys|type|scroll|press|drag|hover|compare-film|add-film …") }
+/// How a film is damaged, if it is: it holds under three quarters of the pictures a recorded one has for the same time. A busy
+/// Mac leaves them out, or gives one twice. What such a film shows of a movement is no proof that it changed, so scenario.sh
+/// (films_with_holes) films it again; a whole film decides the first time.
+func damage(_ new: Film, beside known: [Film]) -> String? {
+    func pictures(_ f: Film) -> Int { f.frames.indices.filter { $0 == 0 || f.frames[$0][1...] != f.frames[$0 - 1][1...] }.count }
+    guard new.duration >= 60, let whole = known.filter({ $0.duration >= 60 }).max(by: { Double(pictures($0)) / $0.duration < Double(pictures($1)) / $1.duration }) else { return nil }
+    let expected = Double(pictures(whole)) / whole.duration * new.duration
+    return Double(pictures(new)) < expected * 0.75 ? "a damaged film: \(pictures(new)) pictures, the recorded one has \(Int(expected.rounded())) in that time" : nil
+}
 func films(_ path: String) -> [Film]? {
     guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)) else { return nil }
     return (try? JSONDecoder().decode([Film].self, from: data)) ?? (try? JSONDecoder().decode(Film.self, from: data)).map { [$0] }
@@ -559,7 +591,8 @@ if a[1] == "compare-film" || a[1] == "add-film" {
         print(known.count == 1 ? "recorded" : "recorded as well, \(known.count) now: \(differences[0]!)")
         exit(0)
     }
-    fail(differences[0]! + (known.count > 1 ? " (and unlike the other \(known.count - 1) recorded)" : ""), 1)
+    fail(differences[0]! + (known.count > 1 ? " (and unlike the other \(known.count - 1) recorded)" : "")
+         + (damage(new, beside: known).map { " [\($0)]" } ?? ""), 1)
 }
 guard let pid = pid_t(a[2]) else { fail("no process id") }
 if a.count >= 4, a[1] == "named" {

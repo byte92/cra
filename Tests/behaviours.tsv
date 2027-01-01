@@ -489,7 +489,7 @@ motion	EaselTile.refresh	scenarios easel
 motion	Edge.refreshScale	scenarios sidebar-jump-button-arc
 motion	Edge.show	tests PageTopDragTests,SettingsGateTests,FloatingSidebarTests
 motion	EmojiCategoryBar.body	scenarios icon-picker-russian-tabs
-motion	Ext.apply	scenarios toolbar-address-edit-centred
+motion	Ext.apply	scenarios toolbar-colour-dark-loading
 motion	ExtensionPopupWindow.dragTitleBar	tests ExtensionPopupWindowTests
 motion	ExtensionsPreview.body	scenarios outside-first-start
 motion	FavoritePeekBadge.move	tests MCPAgentPresenceTests

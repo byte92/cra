@@ -10,6 +10,12 @@ built release app with a test profile. Note anything that fails in the release's
 
 ## Manual checks
 
+### Speed
+
+- On a Mac nobody uses, hold the release build to the baseline ([speed.md](speed.md)): `python3 scripts/perf/slower.py judge
+  Tests/Speed/m2-max.json <1.0.8's Cra.app> <the new Cra.app> build/perf/judge`. It lists what got slower, heavier or less
+  smooth and exits 1. That holds no release up by itself; each row it names gets a fix or a sentence on why it costs that.
+
 ### Locked spaces
 
 - **Discussion #929:** the `space-lock` scenario answers macOS's prompt itself, so the real one needs a person. Right-click a

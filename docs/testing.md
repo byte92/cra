@@ -202,9 +202,15 @@ the same:
 
 Each is held against `Tests/Outside/<name>`; `CRA_OUTSIDE_RECORD=new` records it. Frames never fall the same way twice, so
 a film's reference holds several: `CRA_OUTSIDE_RECORD=1` adds this run's when none there matches it, and a new film has to
-match one of them. A run that fails records nothing. They need Screen Recording and
+match one of them. A film with a hole (60 ms and more without a picture while the window moved) or under three quarters
+of the recorded one's pictures can't say how it moved. When that is all that went wrong, the scenario says so and runs again,
+three times at most; a whole film decides the first time. An app that hangs there fails all three.
+A run that failed while another macOS Space was in front as Cra started (an app in full screen: the launch shimmer logs
+`not on screen, none`) runs again the same way, half a minute later.
+A run that fails records nothing. They need Screen Recording and
 Accessibility for the terminal, and a display that is on.
-A scenario with a film first waits for a quieter Mac, five minutes at most (`CRA_FILM_WAIT`, in seconds).
+A scenario with a film first waits for a quieter Mac, five minutes at most (`CRA_FILM_WAIT`, in seconds). One that times
+something itself asks for the same with a line `requires quiet-mac <why>`.
 
 And these act on it as a person or VoiceOver does:
 

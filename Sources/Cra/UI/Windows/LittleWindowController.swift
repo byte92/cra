@@ -1259,7 +1259,9 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         browser = nil
         let fullscreen = pageFullscreen
         // The page arrives styled: the tab keeps what was put on it rather than running its boost's script again.
-        destination.browsers.adopt(page, for: tab, style: pageStyle)
+        destination.browsers.adopt(page, for: tab, style: pageStyle,
+                                   toolbarColor: stripColor.isRead ? stripColor.hex : nil,
+                                   backgroundColor: pageBackground)
         // What it asked for and nobody answered, its tab asks, once the move is done (as BrowserManager.handOffPermissions).
         if !asked.isEmpty {
             DispatchQueue.main.async {

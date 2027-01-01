@@ -710,6 +710,7 @@ enum BrowserManagerLifecycleTests {
         await captureFreezeOverlayCase()
         pageColoursCase()
         await toolbarSampleCase()
+        await toolbarHandoffCase()
         await pagePictureCopyCase()
         await toolbarDirectSampleCase()
         await toolbarLiveAppearanceCase()
@@ -7062,6 +7063,82 @@ enum BrowserManagerLifecycleTests {
         await settle(rb, to: "#FF0000")
         expect(rb.themeColor == "#203040", "a reading of the page before a new load doesn't colour the new one")
         manager.closeAll()
+    }
+
+    /// A live page keeps its toolbar colour when its Peek becomes a tab, and a page that loaded behind opens in its own
+    /// background, not the canvas, until its corner is read (golfettina, #3309). A page on screen as its load ends waits
+    /// for the reading, as Arc does: a white header over a coloured body never shows the body's colour first (#1704).
+    @MainActor
+    private static func toolbarHandoffCase() async {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let source = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let a = store.createTab(url: "https://example.test/front").id, b = store.createTab(url: "https://example.test/behind").id
+        let ra = manager.ensureRuntime(for: a)!, rb = manager.ensureRuntime(for: b)!
+        func captures(_ browser: CraBrowser) -> Int { browser.replies.filter { $0.method == "Page.captureScreenshot" }.count }
+        func settle(_ rt: TabRuntime, to hex: String) async {
+            for _ in 0..<200 where rt.themeColor != hex {
+                try? await Task.sleep(nanoseconds: 10_000_000)
+            }
+        }
+
+        // On screen from the start: nothing stands in between the load's end and the reading.
+        manager.show(a, focus: false)
+        ra.browser.setLoading(true)
+        manager.browser(ra.browser, didReportBackgroundColor: "#EAD3BE")
+        ra.browser.setLoading(false)
+        expect(captures(ra.browser) == 1 && ra.toolbarDisplayColor.isEmpty,
+               "a page on screen shows no stand-in colour while its corner is read (got \(ra.toolbarDisplayColor))")
+
+        // Loaded behind: its background stands in, unsaved, until it is on screen and read.
+        rb.browser.setLoading(true)
+        manager.browser(rb.browser, didReportBackgroundColor: "#FFFFFF")
+        expect(rb.toolbarDisplayColor.isEmpty, "a page still loading behind has no stand-in colour")
+        rb.browser.setLoading(false)
+        expect(rb.toolbarDisplayColor == "#FFFFFF" && rb.themeColor.isEmpty && store.item(b)?.tab?.themeColor == nil,
+               "a page loaded behind has its background to open in, and it isn't saved as its colour")
+        manager.show(b, focus: false)
+        expect(rb.toolbarDisplayColor == "#FFFFFF" && captures(rb.browser) == 1, "it opens in its background and is read")
+        rb.browser.reply(to: "Page.captureScreenshot", with: screenshot(header: (0x20, 0x30, 0x40), below: (0xFF, 0xFF, 0xFF)))
+        await settle(rb, to: "#203040")
+        expect(rb.toolbarDisplayColor == "#203040", "the reading takes over (got \(rb.toolbarDisplayColor))")
+
+        /// A loaded page out of a Little Window, as its Peek lets go of it.
+        func peeked(_ path: String) -> (id: UUID, page: CraBrowser) {
+            let id = store.createTab(url: "https://example.test/\(path)").id
+            let page = source.ensureRuntime(for: id)!.browser
+            page.setLoading(true)
+            page.setLoading(false)
+            _ = source.release(id)
+            return (id, page)
+        }
+        let read = peeked("read"), starts = read.page.navigationStarts, before = captures(read.page)
+        let rc = manager.adopt(read.page, for: read.id, toolbarColor: "#F6F8FA", backgroundColor: "#FFFFFF")
+        expect(rc.toolbarDisplayColor == "#F6F8FA" && store.item(read.id)?.tab?.themeColor == "#F6F8FA" && rc.toolbarReadLoad == starts,
+               "a Peek's read colour goes to its tab before the tab shows")
+        manager.show(read.id, focus: false)
+        read.page.setFrameLoading(true)
+        read.page.setFrameLoading(false)
+        expect(rc.toolbarDisplayColor == "#F6F8FA" && captures(read.page) == before && read.page.navigationStarts == starts,
+               "the page was read: neither the move nor a frame's load reads it again, wherever it is scrolled to")
+
+        let unread = peeked("unread"), unreadBefore = captures(unread.page)
+        let rd = manager.adopt(unread.page, for: unread.id, backgroundColor: "#0D1117")
+        expect(rd.toolbarDisplayColor == "#0D1117" && rd.themeColor.isEmpty, "a Peek not read yet keeps the background its bar showed")
+        manager.show(unread.id, focus: false)
+        expect(captures(unread.page) == unreadBefore + 1, "and its tab reads it")
+        unread.page.reply(to: "Page.captureScreenshot", with: screenshot(header: (0x10, 0x20, 0x30), below: (0x0D, 0x11, 0x17)))
+        await settle(rd, to: "#102030")
+        expect(rd.toolbarDisplayColor == "#102030", "the reading takes over in the tab too (got \(rd.toolbarDisplayColor))")
+
+        // A pinned tab's page moved to Today was read as well: its colour goes along, and showing it reads nothing.
+        let today = store.createTab(url: "https://example.test/unread").id, movedBefore = captures(unread.page)
+        expect(manager.separatePage(from: unread.id, to: today), "the page moves to a tab of its own")
+        manager.show(today, focus: false)
+        expect(manager.runtime(for: today)?.toolbarDisplayColor == "#102030" && captures(unread.page) == movedBefore,
+               "a page separated from its pinned tab keeps its colour and isn't read again")
+        manager.closeAll()
+        source.closeAll()
     }
 
     /// The toolbar's colour and the switcher's thumbnail copied from the frame on screen, no screenshot taken; a copy

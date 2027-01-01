@@ -1624,7 +1624,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     func toolbarColors(panes: [UUID]) -> [UUID: String] {
         var bars: [UUID: String] = [:]
         for id in Set(browsers.runtimes.keys).union(panes) {
-            bars[id] = ToolbarColor.hex(reported: browsers.runtime(for: id)?.themeColor, remembered: store.item(id)?.tab?.themeColor,
+            bars[id] = ToolbarColor.hex(reported: browsers.runtime(for: id)?.toolbarDisplayColor, remembered: store.item(id)?.tab?.themeColor,
                                         canvas: ToolbarSampler.canvasHex)
         }
         return bars

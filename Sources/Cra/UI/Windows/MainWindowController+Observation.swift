@@ -945,7 +945,7 @@ extension MainWindowController {
         let loading = b?.showsPageLoading ?? false
         if sidebarUI.isLoading != loading { sidebarUI.isLoading = loading }
         syncLoadingBar()
-        let themeColor = browsers.visibleRuntime?.themeColor ?? ""
+        let themeColor = browsers.visibleRuntime?.toolbarDisplayColor ?? ""
         if sidebarUI.pageThemeColor != themeColor { sidebarUI.pageThemeColor = themeColor }
         // A colour read while the page is up (its load ended, a reload) reaches the sidebar too.
         if syncPageTint() { refreshSpaceAppearance(for: focusedSpace) }
@@ -985,7 +985,7 @@ extension MainWindowController {
         for id in ids {
             guard let rt = browsers.runtime(for: id) else { continue }
             nav[id] = TabNavState(canGoBack: canNavigateBack(id, rt.browser), canGoForward: rt.browser.canGoForward, isLoading: rt.browser.showsPageLoading,
-                                  themeColor: rt.themeColor, protectedMedia: PageEngines.protectedMediaService(of: rt.browser),
+                                  themeColor: rt.toolbarDisplayColor, protectedMedia: PageEngines.protectedMediaService(of: rt.browser),
                                   translation: rt.translation, blockedPopups: rt.blockedPopups.waiting.count,
                                   reader: rt.reader != nil ? .open : ReaderArticle.offersReader(score: rt.readerScore) ? .offered : .none)
         }

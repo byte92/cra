@@ -172,6 +172,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// The home page's extras as last gathered: the space and choices they were for (they gather again on a change).
     var homeExtrasKey = ""
     var commandBarClosingClick = DismissingClick()
+    /// The last left mouse-down's own NSEvent.timestamp, for DismissingClick's same-clock check (#3240).
+    var lastMouseDownAt: TimeInterval?
     /// The window that took the keys from the bar and closed it (#429); nil when the bar closed itself.
     var commandBarLostKeysTo: CommandBarClosing.KeyHolder?
     /// Cra came forward on another desktop than the open bar's: it takes the keys once its window has them (#1930).
@@ -936,8 +938,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     private func wireActions() {
         sidebarActions.titleBarDoubleClick = { [weak self] in (self?.window as? CraWindow)?.performTitleDoubleClickAction() }
         sidebarActions.openCommandBar = { [weak self] mode in
+            guard let self else { return }
+            // A second click on "+ New Tab" closes the ⌘T bar as a second ⌘T does, even when the press did not take
+            // the keys from the bar (#3240). DismissingClick still handles the press that closed it itself.
+            if mode == .newTab, self.newTabClosesCommandBar {
+                CraLog.note("command bar: New Tab again, the bar closes")
+                self.commandBar.close()
+                return
+            }
             // A click on the address field while it shows a Peek edits the Peek's address, as ⌘L there does (#648).
-            if mode == .editURL, let peek = self?.sidebarPeek { peek.openCommandBar() } else { self?.openCommandBar(mode) }
+            if mode == .editURL, let peek = self.sidebarPeek { peek.openCommandBar() } else { self.openCommandBar(mode) }
         }
         sidebarActions.newTabInGroup = { [weak self] group in self?.openCommandBar(.newTab, group: group) }
         sidebarActions.addressEditor = { [weak self] in

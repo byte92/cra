@@ -379,6 +379,9 @@ extension MainWindowController {
     func installChildClickMonitor() {
         childClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
             if let self, self.pressEndsSpaceSwipe(event) { return nil }
+            // Keep the press's own NSEvent.timestamp, the same clock panelClosed(byMouseDownAt:) records, so a
+            // release on macOS 27 recognizes the click that closed the bar (#3240).
+            if event.type == .leftMouseDown { self?.lastMouseDownAt = event.timestamp }
             self?.sidebarAddressOutsideClick(event)
             // A press on a Peek's card drawn in this window gives its page the keys, as making its own window key did.
             if let self, event.window === self.window, let peek = self.peeks.first(where: { $0.inWindowTakes(event) }), !peek.hasKeysInWindow { peek.focusPage() }

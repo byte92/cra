@@ -28,9 +28,8 @@ extension MainWindowController {
         // The bar takes over from the sidebar's address field edited in place (#344).
         (shell.sidebarHost as? SidebarView)?.endAddressEditing()
         // A click on the address that closed the bar leaves it closed (Arc, GitHub #88), and so does one on New Tab (#3240).
-        if group == nil, NSApp.currentEvent?.type == .leftMouseUp,
-           commandBarClosingClick.isClosingClick(lastMouseDown: ProcessInfo.processInfo.systemUptime
-                - CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown),
+        if group == nil, NSApp.currentEvent?.type == .leftMouseUp, let down = lastMouseDownAt,
+           commandBarClosingClick.isClosingClick(lastMouseDown: down,
                                                  onNewTab: mode == .newTab && !fromSidebarAddress) {
             CraLog.note("command bar: the click that closed it leaves it closed")
             return

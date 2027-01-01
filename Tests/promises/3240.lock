@@ -5,4 +5,5 @@
 #3240  Packages/CraCore/Tests/CraCoreTests/DismissingClickTests.swift::newTabOverTheAddressBarOpensItsOwn  6cb1af9baba0
 #3240  Tests/Scenarios/command-bar-corners.scenario  a861f678f67c
 #3240  Tests/Scenarios/command-bar-rim.scenario  740434ac4385
+#3240  Tests/Scenarios/new-tab-row-ax-click-closes.scenario  bf86028c75e6
 #3240  Tests/Scenarios/new-tab-row-second-click-closes.scenario  c50b330048f7

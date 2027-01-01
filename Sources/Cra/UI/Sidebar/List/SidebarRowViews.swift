@@ -4684,9 +4684,17 @@ final class NewTabRowView: SidebarRowView {
         preview.frame = NSRect(x: x - SidebarText.inset, y: label.frame.maxY, width: w, height: ph)
     }
 
-    override func click(_ event: NSEvent, at point: NSPoint, clickCount: Int) {
+    override func click(_ event: NSEvent, at point: NSPoint, clickCount: Int) { open(pasting: event.modifierFlags.contains(.command)) }
+
+    /// VoiceOver's press does what the row's name says. macOS 26 gives a row that only takes clicks no press of its own (#3240).
+    override func accessibilityPerformPress() -> Bool {
+        open(pasting: true)
+        return true
+    }
+
+    private func open(pasting: Bool) {
         // Read on the click: the user asked for the paste, so macOS lets it through or asks once.
-        if paste != nil, event.modifierFlags.contains(.command), let text = ClipboardPaste.read() {
+        if paste != nil, pasting, let text = ClipboardPaste.read() {
             show(nil)
             list?.actions.openTyped(text)
         } else {

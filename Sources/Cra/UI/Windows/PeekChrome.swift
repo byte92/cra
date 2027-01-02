@@ -805,12 +805,13 @@ final class PeekTransition {
         guard let label = Self.motionLabel else { return }
         let behind = Self.backdropTravels ? "moves" : "still"
         var narrowest = CGFloat.greatestFiniteMagnitude
-        for ms in stride(from: 0, through: Int(duration * 1000), by: 10) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + Self.lead + Double(ms) / 1000) { [clip] in
-                narrowest = min(narrowest, clip.presentation()?.bounds.width ?? narrowest)
-            }
-        }
+        // Strict, as the bounce's: late, all the reads came after the card was open and said it never grew.
+        let timer = DispatchSource.makeTimerSource(flags: .strict, queue: .main)
+        timer.schedule(deadline: .now() + Self.lead, repeating: .milliseconds(5), leeway: .nanoseconds(0))
+        timer.setEventHandler { [clip] in narrowest = min(narrowest, clip.presentation()?.bounds.width ?? narrowest) }
+        timer.resume()
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.lead + duration + 0.05) { [cardFrame] in
+            timer.cancel()
             CraLog.note(String(format: "Cra peek motion %@: %@ narrowest=%.2f behind=%@", label, way, narrowest / max(1, cardFrame.width), behind))
         }
     }

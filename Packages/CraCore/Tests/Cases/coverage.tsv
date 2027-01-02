@@ -104,7 +104,7 @@ DevToolsPipeDescriptors.swift	DevToolsPipeDescriptors.logLine(found:freed:fds:)	
 DevToolsPipeDescriptors.swift	DevToolsPipeDescriptors.release(_:)	reads or writes files
 DevToolsPipeDescriptors.swift	DevToolsPipeDescriptors.reserve(_:)	reads or writes files
 DirectoryEntry.swift	DirectoryEntry.name(_:)	dirent has no written form here
-DismissingClick.swift	DismissingClick.isClosingClick(lastMouseDown:onNewTab:)	DismissingClick shows none of what it holds
+DismissingClick.swift	DismissingClick.isClosingClick(lastMouseDown:onNewTab:inDoubleClick:)	DismissingClick shows none of what it holds
 DismissingClick.swift	DismissingClick.panelClosed(byMouseDownAt:newTabBar:)	DismissingClick shows none of what it holds
 DownloadList.swift	DownloadList.library(entries:live:query:incognito:fileExists:)	reads or writes files
 DownloadList.swift	DownloadList.tray(entries:live:screenshots:folder:limit:incognito:fileExists:)	reads or writes files

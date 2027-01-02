@@ -1278,7 +1278,7 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         dev-extensions) ask="devExtensionsPoint=${3:-}"; mark="dev extensions point:" ;;
         *) problem "click: unknown target ${2:-}"; continue ;;
       esac
-      count=1; [ "${3:-}" = "double" ] && count=2
+      count=1; { [ "${3:-}" = "double" ] || { [ "${2:-}" = "toolbar-button" ] && [ "${4:-}" = "double" ]; }; } && count=2
       case "${2:-}" in row|pane|member-card|toolbar-button) [ "${4:-}" = "move" ] && count=0 ;; page-top|screen-top|new-tab-row|today-clear|space-name|sidebar-edge|peek-page) [ "${3:-}" = "move" ] && count=0 ;; pip-edge) count=0 ;; esac
       helper click click-build.log "$ROOT/scripts/hid-click/click.m" clang -fobjc-arc -framework AppKit
       [ -x "$OUT/click" ] || { problem "the click helper did not build (click-build.log)"; continue; }

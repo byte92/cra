@@ -1530,7 +1530,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc private func handleGetURLEvent(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let s = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue else { return }
-        if bootstrapped { openExternalURL(s) } else { pendingURLs.append(s) }
+        receivedLinks([s])
+    }
+
+    /// Links from other apps.
+    func receivedLinks(_ links: [String], trying: Bool = false) {
+        guard !TestCopyLinks.passOn(links, trying: trying) else { return }
+        for link in links {
+            if bootstrapped { openExternalURL(link) } else { pendingURLs.append(link) }
+        }
     }
 
     /// The zone's subscription (CloudSync.subscriptionID): another Mac saved, so a sync round runs now.
@@ -1549,9 +1557,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func application(_ application: NSApplication, open urls: [URL]) {
         guard !isHeadless else { return }
-        for u in urls {
-            if bootstrapped { openExternalURL(u.absoluteString) } else { pendingURLs.append(u.absoluteString) }
-        }
+        receivedLinks(urls.map(\.absoluteString))
     }
 
     /// The Dock icon clicked, or Cra opened again by a launcher (Raycast, Spotlight, `open -a`): the window with the

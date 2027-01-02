@@ -353,6 +353,8 @@ extension AppDelegate {
         // littleOrder=<label>: Cra's browser and Little Windows, front to back, as the window server has them.
         if let n = dict["littleKey"].flatMap(Int.init), littleWindows.indices.contains(n) { littleWindows[n].debugPick(); return true }
         // littleBackground=<url>: open on the test display without activating Cra for the double click (#3170).
+        // linkFromAnotherApp=<address>: arrives as a link clicked in another app does; a test copy never keeps it (TestCopyLinks).
+        if let url = dict["linkFromAnotherApp"] { receivedLinks([url], trying: true); return true }
         if let url = dict["littleBackground"] { openLittleWindow(url: url, activate: false); return true }
         // mainFrame=x,y,w,h / littleFrame=x,y,w,h: the browser window or the newest Little Window placed at that
         // frame, in points from the top left of its screen's visible area, so a scenario can keep them apart

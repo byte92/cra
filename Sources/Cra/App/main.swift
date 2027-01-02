@@ -158,13 +158,20 @@ MainActor.assumeIsolated {
     let host = gethostname(&hostBytes, hostBytes.count) == 0 ? String(cString: hostBytes) : ""
     let profileIsFree = DataFolderOwner.isFree(lockTarget: lockTarget, host: host, me: me) { kill($0, 0) == 0 }
     CraLog.startSession(owner: profileIsFree)
+    // Cra.app replaced since this Cra started: macOS refuses it the Keychain item everything below needs (#3313).
+    ReplacedAtLaunch.check()
     // Cookies and passwords move from the mock keychain to Cra's Keychain item first,
     // staged imports included, so everything below writes with the key Chromium reads.
     // A Cra something outside may drive never uses that item (LaunchControl).
     SafeStorage.prepare(profileIsFree: profileIsFree && noOtherCra && !isHeadless, mayUseKeychainKey: LaunchControl.mayUseKeychainKey)
     let restartedByChromium = ChromiumArguments.restartedByChromium(ProcessInfo.processInfo.arguments)
     if restartedByChromium { CraLog.note("launch: Chromium started Cra again (its flags page)") }
-    if profileIsFree, !isHeadless, !SafeStorage.canStartChromium(automaticUpdate: automaticUpdate, restartedByChromium: restartedByChromium) {
+    let updateIsComing = SoftwareUpdater.updateIsComing()
+    if updateIsComing { CraLog.note("launch: an update has yet to install") }
+    if profileIsFree, !isHeadless, !SafeStorage.canStartChromium(automaticUpdate: automaticUpdate, restartedByChromium: restartedByChromium,
+                                                                 updateIsComing: updateIsComing) {
+        // Refused because the app was replaced just now: the new copy opens, and nobody has to do anything.
+        ReplacedAtLaunch.check()
         CraLog.note("launch: the \(automaticUpdate ? "updated" : "restarted") Cra could not read its existing Keychain item, leaving Chromium closed")
         CraLog.flush()
         // Opening Cra again is the person's own launch, where macOS can ask for the Keychain's password.

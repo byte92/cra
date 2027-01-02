@@ -586,6 +586,7 @@
   "LocalAgentsListener": {"source": "LocalAgentsListener.swift", "enum": {"off": null, "listening": null, "failed": [["reason", "String"]]}},
   "LocalAgentsSwitch": {"source": "LocalAgentsSwitch.swift", "struct": {"saved": "Bool", "relinks": "Bool"}},
   "LogHistogram": {"source": "Perf/LogHistogram.swift", "file form": true, "struct": {"buckets": "[Int]", "count": "Int", "totalMs": "Double", "maxMs": "Double"}},
+  "LogRotation.Session": {"source": "LogRotation.swift", "struct": {"bytes": "Int", "ended": "Date"}, "made from": [["bytes", "Int"], ["ended", "Date"]]},
   "LoginItemChoice": {"source": "LoginItemChoice.swift", "struct": {"picked": "Bool?"}, "made from": []},
   "LoopbackOrigin": {"source": "MCPMock.swift", "struct": {"scheme": "String", "host": "String", "port": "Int"}, "made from": [["urlString", "String"]]},
   "MCPAgent": {"source": "MCPAgents.swift", "file form": true, "struct": {"id": "String", "name": "String", "via": "String", "allowed": "Bool", "decided": "Date", "path": "String?", "signingID": "String?"}},

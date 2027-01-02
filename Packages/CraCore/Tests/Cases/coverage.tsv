@@ -276,6 +276,7 @@ LiveFolderPluginPackage.swift	LiveFolderPluginPackage.resource(_:)	reads or writ
 LiveFolderPluginProcess.swift	LiveFolderPluginProcess.invoke(executable:script:method:input:origins:posts:timeout:fetch:)	a closure that throws or waits
 LiveFolderPluginProcess.swift	LiveFolderPluginProcess.shutdownWorkers()	answers nothing
 LoadingIndicator.swift	LoadingIndicator.Clock.update(isLoading:now:)	LoadingIndicator.Clock shows none of what it holds
+LogRotation.swift	LogRotation.rotate(_:into:now:)	answers nothing
 MCPAgentAids.swift	MCPDownloadObservation.record(id:state:firstReport:)	MCPDownloadObservation shows none of what it holds
 MCPAgentPresence.swift	MCPAgentPresence.PillTabs.clear(session:)	part of a generic type
 MCPAgentPresence.swift	MCPAgentPresence.PillTabs.follow(shown:before:watched:at:linger:)	part of a generic type

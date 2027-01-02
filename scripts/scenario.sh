@@ -204,6 +204,9 @@
 #                               that is starting (crash-app-replaced-at-launch), and puts the file back 3 s later; fails
 #                               unless that Cra ends without a signal and a new one from the same bundle reads commands.
 #                               The scenario runs its own copy of the app, as replace-app does
+#   app-swapped                 as app-framework-gone, but the engine is whole and Cra's binary on disk is another build
+#                               from before the second Cra's first line of code (#3313): an update that installed as Cra
+#                               opened. Debug builds only: a release refuses the inserted scripts/app-swapped
 #   headless-external-launch    starts Cra without CRA_DATA_DIR, only --headless=new --no-first-run
 #                               --remote-debugging-port=0 --user-data-dir=<dir>, as Playwright/Puppeteer do (#2658);
 #                               checks <dir>/DevToolsActivePort and <dir>/Default sit directly in <dir>, Cra isolates
@@ -476,10 +479,10 @@ fi
 
 OUT="${CRA_SCENARIO_OUT:-$ROOT/build/scenarios}/$NAME${CRA_FLAGS:+-${CRA_FLAGS//[^a-z]/}}"
 rm -rf "$OUT" && mkdir -p "$OUT"
-# replace-app replaces the app it runs and info-plist-unreadable, helper-framework-gone and app-framework-gone change
-# it, so that is a copy
+# replace-app replaces the app it runs and info-plist-unreadable, helper-framework-gone, app-framework-gone and app-swapped
+# change it, so that is a copy
 # of the build.
-if grep -qE '^(replace-app|info-plist-unreadable|helper-framework-gone|app-framework-gone)' "$FILE"; then
+if grep -qE '^(replace-app|info-plist-unreadable|helper-framework-gone|app-framework-gone|app-swapped)' "$FILE"; then
   if ! mkdir -p "$OUT/app" || ! cp -c -R "$APP" "$OUT/app/Cra.app"; then
     echo "No copy of $APP"; exit 2
   fi
@@ -1435,22 +1438,31 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         elif [ "$hs" -gt 128 ]; then problem "$helper with its framework gone ended on signal $((hs - 128))"
         fi
       fi ;;
-    app-framework-gone)
+    app-framework-gone|app-swapped)
+      gone="with its framework gone"; back="its framework came back"
+      swap=(); [ "$line" = app-swapped ] && { gone="as its app is replaced"; back="its app was replaced"; }
       icu="$APP/Contents/Frameworks/Cra Framework.framework/Versions/Current/Resources/icudtl.dat"
       second="$DATA/second"; mkdir -p "$second"; : > "$OUT/second-commands"
+      if [ "$line" = app-swapped ]; then
+        helper swap.dylib swap-build.log "$ROOT/scripts/app-swapped/swap.c" clang -dynamiclib -arch arm64 -arch x86_64
+        # The same program signed again on its own: another build to macOS, which would start as well.
+        cp "$EXE" "$APP/Contents/MacOS/next" && codesign -f -s - --preserve-metadata=identifier,entitlements "$APP/Contents/MacOS/next" 2>"$OUT/swap-sign.log"
+        swap=(DYLD_INSERT_LIBRARIES="$OUT/swap.dylib" CRA_TEST_SWAP_FROM="$APP/Contents/MacOS/next" CRA_TEST_SWAP_TO="$EXE")
+      fi
       if [ ! -f "$icu" ]; then problem "no ICU data in the engine"
+      elif [ "$line" = app-swapped ] && [ ! -f "$OUT/swap.dylib" ]; then problem "swap.dylib did not build (swap-build.log)"
       else
-        mv "$icu" "$icu.gone"
-        CRA_DATA_DIR="$second" CRA_COMMAND_FILE="$OUT/second-commands" CRA_TEST_BACKGROUND=1 \
-          "$EXE" -ApplePersistenceIgnoreState YES >"$OUT/app-framework-gone.log" 2>&1 & ap=$!
+        [ "$line" = app-swapped ] || mv "$icu" "$icu.gone"
+        env ${swap[@]+"${swap[@]}"} CRA_DATA_DIR="$second" CRA_COMMAND_FILE="$OUT/second-commands" CRA_TEST_BACKGROUND=1 \
+          "$EXE" -ApplePersistenceIgnoreState YES >"$OUT/$line.log" 2>&1 & ap=$!
         PIDS+=("$ap")
         sleep 3
-        mv "$icu.gone" "$icu"
+        [ "$line" = app-swapped ] || mv "$icu.gone" "$icu"
         for _ in $(seq 1 100); do kill -0 "$ap" 2>/dev/null || break; sleep 0.2; done
         if kill -0 "$ap" 2>/dev/null; then as=-1; else wait "$ap"; as=$?; fi
-        echo "  Cra starting with its framework gone: exit $as"
-        if [ "$as" -lt 0 ]; then problem "Cra starting with its framework gone still runs 20 s after the files came back"
-        elif [ "$as" -gt 128 ]; then problem "Cra starting with its framework gone ended on signal $((as - 128))"
+        echo "  Cra starting $gone: exit $as"
+        if [ "$as" -lt 0 ]; then problem "Cra starting $gone still runs 20 s later"
+        elif [ "$as" -gt 128 ]; then problem "Cra starting $gone ended on signal $((as - 128))"
         else
           np=""
           for _ in $(seq 1 150); do
@@ -1459,7 +1471,7 @@ while IFS= read -r raw || [ -n "$raw" ]; do
             sleep 0.2
           done
           if [ -z "$np" ] || ! grep -q "pid $np reads commands" "$second"/cra*.log 2>/dev/null; then
-            problem "no new Cra read commands after its framework came back"
+            problem "no new Cra read commands after $back"
           else
             PIDS+=("$np"); echo "  reopened: pid $np"
             printf '%s\n' "cra://debug?quit=1" >> "$OUT/second-commands"

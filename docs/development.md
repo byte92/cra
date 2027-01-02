@@ -127,7 +127,8 @@ twelve seconds after it was shown also gets a line for each extension whose back
 (`no answer in 3 s`): one with a blocking `webRequest` listener holds every page of its profile. If it still doesn't
 ten seconds later and the page still waits, Cra turns it off and on again (`restarted in <profile>`), at most once in
 ten minutes. `chromium.log` holds Chromium's warnings,
-failed page loads and crashed renderers. Each launch keeps the last one's as `*.previous.log`.
+failed page loads and crashed renderers. Each launch keeps the last one's as `*.previous.log` and the four before it
+as `*.previous-2.log` and on, up to 20 MB and 14 days (`LogRotation`).
 Logs name sites by host only. Help ▸ Export Diagnostics… zips both with the GPU report,
 the displays and their refresh rates, whether Stage Manager is on, the on-screen pages' state, settings, extensions (which are off where, whether each one's
 background answers, and each extension process's CPU) and the last week's crash reports, with

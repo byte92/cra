@@ -56,9 +56,10 @@ enum SafeStorage {
     /// After an unattended restart, check the actual item before Chromium can discard cookies
     /// it cannot decrypt. The default Keychain being unlocked doesn't guarantee access to this
     /// item. Never create a replacement here. A normal launch keeps its lazy lookup.
+    /// Chromium's own restart (its flags page's Relaunch) is checked as well: nobody opened that Cra either (#3313).
     /// No item at all (a reset Keychain, a data folder from another Mac) starts as ever: no unlocking brings it back.
-    static func canStartChromium(automaticUpdate: Bool, readExisting: () -> StoredSecret = { storedSecret() }) -> Bool {
-        guard automaticUpdate, usesKeychain else { return true }
+    static func canStartChromium(automaticUpdate: Bool, restartedByChromium: Bool = false, readExisting: () -> StoredSecret = { storedSecret() }) -> Bool {
+        guard automaticUpdate || restartedByChromium, usesKeychain else { return true }
         switch readExisting() {
         case .found(let secret): return !secret.isEmpty
         case .missing: return true

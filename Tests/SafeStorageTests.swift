@@ -207,6 +207,9 @@ struct SafeStorageTests {
             expect(SafeStorage.usesKeychain, "the profile is the Keychain's")
             expect(SafeStorage.canStartChromium(automaticUpdate: true) { .missing }, "a missing item doesn't keep Cra closed")
             expect(!SafeStorage.canStartChromium(automaticUpdate: true) { .refused }, "one that is there and refused does")
+            // The flags page's Relaunch (#3313): Chromium starts Cra again by itself, and deletes what it can't decrypt.
+            expect(!SafeStorage.canStartChromium(automaticUpdate: false, restartedByChromium: true) { .refused }, "a refused item stops Chromium's own restart")
+            expect(SafeStorage.canStartChromium(automaticUpdate: false, restartedByChromium: true) { .found(testSecret) }, "a readable one lets it start")
         }
     }
 

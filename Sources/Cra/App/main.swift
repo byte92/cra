@@ -162,8 +162,10 @@ MainActor.assumeIsolated {
     // staged imports included, so everything below writes with the key Chromium reads.
     // A Cra something outside may drive never uses that item (LaunchControl).
     SafeStorage.prepare(profileIsFree: profileIsFree && noOtherCra && !isHeadless, mayUseKeychainKey: LaunchControl.mayUseKeychainKey)
-    if profileIsFree, !isHeadless, !SafeStorage.canStartChromium(automaticUpdate: automaticUpdate) {
-        CraLog.note("launch: the updated Cra could not read its existing Keychain item, leaving Chromium closed")
+    let restartedByChromium = ChromiumArguments.restartedByChromium(ProcessInfo.processInfo.arguments)
+    if restartedByChromium { CraLog.note("launch: Chromium started Cra again (its flags page)") }
+    if profileIsFree, !isHeadless, !SafeStorage.canStartChromium(automaticUpdate: automaticUpdate, restartedByChromium: restartedByChromium) {
+        CraLog.note("launch: the \(automaticUpdate ? "updated" : "restarted") Cra could not read its existing Keychain item, leaving Chromium closed")
         CraLog.flush()
         // Opening Cra again is the person's own launch, where macOS can ask for the Keychain's password.
         SoftwareUpdater.forgetAutomaticRestart()
